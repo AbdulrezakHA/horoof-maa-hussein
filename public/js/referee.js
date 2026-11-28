@@ -424,7 +424,6 @@ const TABS = {
     ["log", "السجل", "scroll", "p-log"],
   ],
   ghareeb: [
-    ["settings", "الإعدادات", "sliders", "p-gsettings"],
     ["teams", "الفرق", "users", "p-teams"],
     ["screen", "الشاشة", "tv", "p-screen"],
     ["log", "السجل", "scroll", "p-log"],

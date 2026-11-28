@@ -246,7 +246,6 @@ function letterButton(label, count, on, empty, onClick) {
   b.type = "button";
   b.className = "ds-btn ds-btn--sm";
   b.setAttribute("aria-pressed", String(on));
-  if (empty) b.classList.add("ds-btn--ghost");
   const n = document.createElement("span");
   n.className = "ds-hint";
   n.textContent = String(count);

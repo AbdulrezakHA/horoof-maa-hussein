@@ -65,7 +65,7 @@ function myTeam(state, g) {
 
 function send(type, targetId) {
   phone?.sendRaw?.({ t: type, targetId: targetId || "" });
-  phone?.sfx?.("tap");
+  phone?.sfx?.play?.("click");
   hidden = false;
   renderGhareebPhone(phone?.getState?.());
 }
@@ -103,6 +103,16 @@ export function renderGhareebPhone(state) {
 
   if (g.phase === "setup" || g.phase === "rules") {
     host.appendChild(banner("info", "timer", "انتظر الحكم…", "سيوزّع الكلمات بعد قليل."));
+    const rules = el("div", "ds-card ds-stack ds-stack--tight");
+    rules.appendChild(withIcon("h3", "ds-card-title", "scroll", " قوانين اللعبة"));
+    for (const t of [
+      "كل لاعب يرى كلمته على جواله، والغريب يرى كلمة قريبة مختلفة.",
+      "لا أحد يعرف من الغريب — ولا الغريب نفسه.",
+      "نسأل بعضنا بالدور، ومن الدور الثالث يُفتح التصويت السرّي.",
+      "الأغلبية نصف الفريق + واحد. التصويت الخطأ يحرق إحدى محاولتين.",
+      "من يكشف غريب الخصم يكسب النقطة.",
+    ]) rules.appendChild(el("p", "ds-text", t));
+    host.appendChild(rules);
     return;
   }
 
@@ -180,7 +190,7 @@ function renderWordCard(g, team) {
   card.appendChild(withIcon("span", "ds-pill ds-pill--dark", "eye", " كلمتك"));
   card.appendChild(el("div", "ds-word", hidden ? "•••" : g.myWord || "—"));
   card.appendChild(
-    btn(hidden ? "أظهر كلمتي" : "أخفِ كلمتي", "ds-btn--ghost ds-btn--sm", () => {
+    btn(hidden ? "أظهر كلمتي" : "أخفِ كلمتي", "ds-btn--sm", () => {
       hidden = !hidden;
       renderGhareebPhone(phone?.getState?.());
     }, { iconName: hidden ? "eye" : "hush" }),
@@ -198,9 +208,9 @@ function renderTargets(state, g, targets, type) {
   }
   for (const p of targets) {
     wrap.appendChild(
-      btn(` ${p.name || "لاعب"}`, "ds-btn--ghost", () => send(type, p.id), { iconName: "hand" }),
+      btn(` ${p.name || "لاعب"}`, "", () => send(type, p.id), { iconName: "hand" }),
     );
   }
-  wrap.appendChild(btn(" تخطّي", "ds-btn--ghost ds-btn--sm", () => send(type, ""), { iconName: "skip" }));
+  wrap.appendChild(btn(" تخطّي", "ds-btn--sm", () => send(type, ""), { iconName: "skip" }));
   return wrap;
 }

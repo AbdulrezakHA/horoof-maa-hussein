@@ -61,7 +61,7 @@ function pill(tone, iconName, text) {
 }
 
 function title(text, iconName) {
-  return withIcon("h3", "ds-title ds-title--sm", iconName, text);
+  return withIcon("h3", "ds-section-title", iconName, text);
 }
 
 function hint(iconName, text) {
@@ -135,6 +135,7 @@ export function renderGhareeb() {
   }
 
   host.appendChild(renderHeader(state, g));
+  if (!["rules", "over"].includes(g.phase)) host.appendChild(renderWords(state, g));
 
   if (g.phase === "rules") host.appendChild(renderRules(state, g));
   else if (g.phase === "deal") host.appendChild(renderDeal(state, g));
@@ -207,7 +208,7 @@ function renderSetup() {
     }, { iconName: "play" }),
   );
   actions.appendChild(
-    btn("تعديل الكلمات", "ds-btn--ghost", () => window.open("/ghareeb-words", "_blank"), { iconName: "pen" }),
+    btn("تعديل الكلمات", "", () => window.open("/ghareeb-words", "_blank"), { iconName: "pen" }),
   );
   wrap.appendChild(actions);
   return wrap;
@@ -226,6 +227,33 @@ function renderHeader(state, g) {
     head.appendChild(pill("sun", "target", ` محاولات ${SHORT.a} ${g.chances?.a ?? 0} / ${SHORT.b} ${g.chances?.b ?? 0}`));
   }
   return head;
+}
+
+/* ------------- الغريب وكلمات اللاعبين (للحكم وحده، في كل المراحل) ------------- */
+
+function renderWords(state, g) {
+  const box = el("div", "ds-stack ds-stack--tight");
+  box.appendChild(title("الغريب وكلمات اللاعبين (لك وحدك)", "eye"));
+  if (g.word) box.appendChild(hint("shapes", `الكلمة المشتركة: ${g.word}${g.fieldName ? ` — المجال: ${g.fieldName}` : ""}`));
+  const teams = g.mode === "ffa" ? [["all", "كل اللاعبين"]] : [["a", TEAM.a], ["b", TEAM.b]];
+  for (const [team, label] of teams) {
+    const list = Object.values(state?.players || {}).filter((p) => p && !p.pseudo && (team === "all" || p.team === team));
+    const group = el("div", "ds-stack ds-stack--tight");
+    group.appendChild(el("span", "ds-label", label));
+    if (!list.length) group.appendChild(el("span", "ds-hint", "لا يوجد لاعبون"));
+    for (const p of list) {
+      const oddId = g.mode === "ffa" ? g.odd?.a : g.odd?.[p.team];
+      const isOdd = !!oddId && oddId === p.id;
+      const word = isOdd ? (g.mode === "ffa" ? g.oddWord?.a : g.oddWord?.[p.team]) : g.word;
+      const row = el("div", "ds-row");
+      row.appendChild(playerTag(p.name));
+      row.appendChild(el("span", "ds-text", word || "—"));
+      if (isOdd) row.appendChild(pill("coral", "eye", " الغريب"));
+      group.appendChild(row);
+    }
+    box.appendChild(group);
+  }
+  return box;
 }
 
 /* ------------------------------ القواعد ------------------------------ */
@@ -251,7 +279,7 @@ function renderRules(state, g) {
 
   const actions = el("div", "ds-cluster");
   actions.appendChild(btn("توزيع الكلمات", "ds-btn--primary", () => ctx.act("ghareebDeal"), { iconName: "gift" }));
-  actions.appendChild(btn("تغيير الإعدادات", "ds-btn--ghost", () => ctx.act("ghareebReset"), { iconName: "undo" }));
+  actions.appendChild(btn("تغيير الإعدادات", "", () => ctx.act("ghareebReset"), { iconName: "undo" }));
   wrap.appendChild(actions);
   return wrap;
 }
@@ -264,7 +292,7 @@ function renderDeal(state, g) {
   if (g.fieldName) wrap.appendChild(hint("shapes", ` المجال: ${g.fieldName}`));
 
   wrap.appendChild(
-    btn(revealOdd ? "إخفاء هوية الغريب" : "اكشف لي الغريب (الحكم فقط)", "ds-btn--ghost", () => {
+    btn(revealOdd ? "إخفاء هوية الغريب" : "اكشف لي الغريب (الحكم فقط)", "", () => {
       revealOdd = !revealOdd;
       renderGhareeb();
     }, { iconName: revealOdd ? "hush" : "eye" }),
@@ -301,10 +329,11 @@ function renderTurn(state, g) {
   }
 
   const actions = el("div", "ds-cluster");
-  actions.appendChild(btn("الدور التالي", "ds-btn--primary", () => ctx.act("ghareebNextTurn"), { iconName: "swap" }));
+  const canVote = g.n >= 3;
   actions.appendChild(
-    btn("فتح تصويت", "ds-btn--ghost", () => ctx.act("ghareebVoteOpen"), { iconName: "target", disabled: g.n < 3 }),
+    btn(canVote ? "ابدأ التصويت" : "ابدأ التصويت (من الدور 3)", canVote ? "ds-btn--primary ds-btn--lg" : "", () => ctx.act("ghareebVoteOpen"), { iconName: "target", disabled: !canVote }),
   );
+  actions.appendChild(btn("الدور التالي", canVote ? "" : "ds-btn--primary", () => ctx.act("ghareebNextTurn"), { iconName: "swap" }));
   wrap.appendChild(actions);
   if (g.n < 3) wrap.appendChild(hint("timer", "الدوران الأول والثاني بلا تصويت — دعوا الأسئلة تتكشّف أولاً."));
   return wrap;
@@ -458,7 +487,7 @@ function renderOver(state, g) {
     const grid = el("div", "ds-grid");
     rounds.forEach((r, i) => {
       const card = el("div", "ds-card");
-      card.appendChild(withIcon("h4", "ds-title ds-title--xs", r.winner ? "trophy" : "info", ` الجولة ${r.n ?? i + 1}`));
+      card.appendChild(withIcon("h4", "ds-section-title", r.winner ? "trophy" : "info", ` الجولة ${r.n ?? i + 1}`));
       card.appendChild(el("p", "ds-hint", r.reason || "بلا تصويت"));
       grid.appendChild(card);
     });
@@ -470,18 +499,18 @@ function renderOver(state, g) {
     wrap.appendChild(title("كل التصويتات", "lock"));
     const list = el("ul", "ds-list");
     history.forEach((h) => {
-      const votes = h?.votes && typeof h.votes === "object" ? h.votes : {};
+      const votes = { ...(h?.ballots?.a || {}), ...(h?.ballots?.b || {}), ...(h?.ballots?.all || {}) };
       const parts = Object.entries(votes).map(([voterId, targetId]) =>
         targetId ? `${playerName(state, voterId)} صوّت لـ ${playerName(state, targetId)}` : `${playerName(state, voterId)} تخطّى`,
       );
-      if (parts.length) list.appendChild(el("li", "ds-list-item", `الدور ${h.n ?? "—"}: ${parts.join(" • ")}`));
+      if (parts.length) list.appendChild(el("li", "ds-list-item", `جولة تصويت ${h.round ?? "—"}${h.p2 ? " (المرحلة 2)" : ""}: ${parts.join(" • ")}`));
     });
     if (list.children.length) wrap.appendChild(list);
   }
 
   const actions = el("div", "ds-cluster");
   actions.appendChild(btn("لعبة جديدة", "ds-btn--primary", () => ctx.act("ghareebReset"), { iconName: "refresh" }));
-  actions.appendChild(btn("العودة للألعاب", "ds-btn--ghost", () => ctx?.goHome?.(), { iconName: "arrow" }));
+  actions.appendChild(btn("العودة للألعاب", "", () => ctx?.goHome?.(), { iconName: "arrow" }));
   wrap.appendChild(actions);
   return wrap;
 }
@@ -490,7 +519,7 @@ function renderOver(state, g) {
 
 function renderFooter() {
   const foot = el("div", "ds-cluster");
-  foot.appendChild(btn("تصفير اللعبة", "ds-btn--ghost", () => ctx.act("ghareebReset"), { iconName: "undo" }));
-  foot.appendChild(btn("العودة للألعاب", "ds-btn--ghost", () => ctx?.goHome?.(), { iconName: "arrow" }));
+  foot.appendChild(btn("تصفير اللعبة", "", () => ctx.act("ghareebReset"), { iconName: "undo" }));
+  foot.appendChild(btn("العودة للألعاب", "", () => ctx?.goHome?.(), { iconName: "arrow" }));
   return foot;
 }

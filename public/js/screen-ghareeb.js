@@ -54,6 +54,57 @@ function nameOf(state, id) {
   return state?.players?.[id]?.name || "لاعب";
 }
 
+/* قوانين اللعبة: شرائح تتبدّل وحدها (ثلاث بطاقات في كل شريحة) */
+const RULES = [
+  ["eye", "كل لاعب يرى كلمته على جواله"],
+  ["hush", "الغريب يرى كلمة قريبة مختلفة"],
+  ["question", "لا أحد يعرف الغريب — ولا هو نفسه"],
+  ["chat", "نسأل بعضنا بالدور عن الكلمة"],
+  ["users", "السؤال يكون للفريق الآخر"],
+  ["target", "التصويت يُفتح من الدور الثالث"],
+  ["lock", "التصويت سرّي تماماً"],
+  ["hash", "الأغلبية = نصف الفريق + واحد"],
+  ["warning", "التصويت الخطأ يحرق محاولة"],
+  ["bolt", "لكل فريق محاولتان"],
+  ["swap", "إصابة الفريقين معاً = مرحلة ثانية"],
+  ["trophy", "من يكشف الغريب يكسب النقطة"],
+];
+let rulesPage = 0;
+let rulesTimer = null;
+
+function showRulesPage() {
+  const grid = document.getElementById("gbRules");
+  const pager = document.getElementById("gbPager");
+  if (!grid || !pager) return stopRules();
+  grid.replaceChildren();
+  RULES.slice(rulesPage * 3, rulesPage * 3 + 3).forEach(([ic, text], i) => {
+    const card = el("div", "ds-rule ds-pop-in");
+    card.style.setProperty("--i", i);
+    card.appendChild(withIcon("span", "ds-rule-icon", ic));
+    card.appendChild(el("span", "ds-rule-text", text));
+    grid.appendChild(card);
+  });
+  [...pager.children].forEach((s, i) => s.classList.toggle("is-on", i === rulesPage));
+  rulesPage = (rulesPage + 1) % (RULES.length / 3);
+}
+
+function stopRules() {
+  clearInterval(rulesTimer);
+  rulesTimer = null;
+}
+
+function renderRulesSlides(host) {
+  const grid = el("div", "ds-rules");
+  grid.id = "gbRules";
+  const pager = el("div", "ds-pager");
+  pager.id = "gbPager";
+  for (let i = 0; i < RULES.length / 3; i++) pager.appendChild(el("span"));
+  host.append(bigTitle("scroll", "قوانين «في بينا غريب»"), grid, pager);
+  rulesPage = 0;
+  showRulesPage();
+  if (!rulesTimer) rulesTimer = setInterval(showRulesPage, 4000);
+}
+
 export function renderGhareebScreen(state) {
   const host = document.getElementById("ghareebScreen");
   if (!host) return;
@@ -61,8 +112,10 @@ export function renderGhareebScreen(state) {
   host.replaceChildren();
   if (!g) return;
 
+  if (g.phase !== "setup" && g.phase !== "rules") stopRules();
+
   if (g.phase === "setup" || !g.phase) {
-    host.appendChild(bigTitle("eye", "في بينا غريب"));
+    renderRulesSlides(host);
     host.appendChild(line("الحكم يجهّز الجولة…", true));
     return;
   }
@@ -70,8 +123,8 @@ export function renderGhareebScreen(state) {
   host.appendChild(renderTop(state, g));
 
   if (g.phase === "rules") {
-    host.appendChild(banner("info", "info", "كلمة واحدة للجميع… وغريب واحد بينكم"));
-    host.appendChild(line("اسألوا، لاحظوا، ثم صوّتوا في السرّ."));
+    renderRulesSlides(host);
+    host.appendChild(line("اسألوا، لاحظوا، ثم صوّتوا في السرّ.", true));
     return;
   }
 
@@ -200,7 +253,7 @@ function renderReveal(state, g) {
   const history = Array.isArray(g.history) ? g.history : [];
   const rows = [];
   history.forEach((h) => {
-    const votes = h?.votes && typeof h.votes === "object" ? h.votes : {};
+    const votes = { ...(h?.ballots?.a || {}), ...(h?.ballots?.b || {}), ...(h?.ballots?.all || {}) };
     for (const [voterId, targetId] of Object.entries(votes)) {
       rows.push(targetId ? `${nameOf(state, voterId)} صوّت لـ ${nameOf(state, targetId)}` : `${nameOf(state, voterId)} تخطّى`);
     }
