@@ -315,6 +315,7 @@ function ghareebFor(st, client) {
     },
     rounds: (g.rounds || []).map((r) => ({ n: r.n, winner: r.winner, reason: r.reason })),
     history: [],
+    requestsBy: {},
     myWord,
     myTeam: team,
     myVote,
@@ -1090,6 +1091,14 @@ wss.onconnection = (conn) => {
           type: "ghareebVote",
           payload: { playerId: conn.meta.playerId, targetId: String(msg.targetId || "") },
         });
+        break;
+      }
+
+      // اللاعب يطلب بدء التصويت من جواله (الخادم يتحقق من المرحلة والدور)
+      case "ghareebVoteRequest": {
+        if (!room || conn.meta.role !== "player") return;
+        if (room.state.game !== "ghareeb" || room.state.ghareeb?.phase !== "turn") return;
+        handleAction(room, { type: "ghareebVoteRequest", payload: { playerId: conn.meta.playerId } });
         break;
       }
 

@@ -92,10 +92,55 @@ export function initGhareebPhone(context) {
   phone = context || {};
 }
 
+/* زر «اطلب التصويت» أسفل الشاشة: ضغط مطوّل لثانية ونصف كي لا يُضغط بالخطأ */
+const HOLD_MS = 1500;
+let voteDock = null;
+let holdTimer = null;
+
+function ensureVoteDock() {
+  if (voteDock) return voteDock;
+  voteDock = el("button", "ds-btn ds-btn--primary ds-btn--lg ds-dock");
+  voteDock.type = "button";
+  voteDock.hidden = true;
+  const label = el("span", null, "اطلب التصويت — اضغط مطوّلاً");
+  voteDock.append(icon("target"), label);
+  const start = (e) => {
+    e.preventDefault();
+    if (holdTimer) return;
+    label.textContent = "استمر بالضغط…";
+    voteDock.setAttribute("aria-pressed", "true");
+    holdTimer = setTimeout(() => {
+      holdTimer = null;
+      voteDock.removeAttribute("aria-pressed");
+      label.textContent = "اطلب التصويت — اضغط مطوّلاً";
+      phone?.sendRaw?.({ t: "ghareebVoteRequest" });
+      phone?.sfx?.play?.("click");
+      navigator.vibrate?.(40);
+    }, HOLD_MS);
+  };
+  const stop = () => {
+    clearTimeout(holdTimer);
+    holdTimer = null;
+    voteDock.removeAttribute("aria-pressed");
+    label.textContent = "اطلب التصويت — اضغط مطوّلاً";
+  };
+  voteDock.addEventListener("pointerdown", start);
+  for (const ev of ["pointerup", "pointerleave", "pointercancel"]) voteDock.addEventListener(ev, stop);
+  voteDock.addEventListener("contextmenu", (e) => e.preventDefault());
+  document.body.appendChild(voteDock);
+  return voteDock;
+}
+
+export function hideGhareebDock() {
+  if (voteDock) voteDock.hidden = true;
+}
+
 export function renderGhareebPhone(state) {
   const host = document.getElementById("ghareebPhone");
   if (!host) return;
   const g = state?.ghareeb;
+  const dock = ensureVoteDock();
+  dock.hidden = !(g && g.phase === "turn" && g.n >= 3);
   host.replaceChildren();
   if (!g) return;
 
@@ -140,6 +185,9 @@ export function renderGhareebPhone(state) {
     if (g.askerId === me) host.appendChild(banner("success", "chat", "دورك في السؤال!", `اسأل ${nameOf(state, g.targetId)} سؤالاً عن الكلمة.`));
     else if (g.targetId === me) host.appendChild(banner("info", "chat", "دورك في الإجابة", `${nameOf(state, g.askerId)} يسألك الآن.`));
     else host.appendChild(banner("info", "timer", "استمع للأسئلة", "راقب إجابات الآخرين… كل كلمة قد تفضح الغريب."));
+    // مساحة تحت المحتوى كي لا يغطّي زر طلب التصويت شيئاً
+    host.appendChild(el("div", "ds-center", " ")).appendChild(el("p", "ds-hint", g.n >= 3 ? "يمكنك طلب التصويت من الزر أسفل الشاشة." : ""));
+    host.appendChild(el("div", "ds-stack ds-stack--loose", " "));
     return;
   }
 

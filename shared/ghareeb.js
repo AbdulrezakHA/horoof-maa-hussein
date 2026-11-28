@@ -54,6 +54,8 @@ export function createGhareeb() {
     // --- التصويت (سرّي بالكامل) ---
     ballots: { a: {}, b: {}, all: {} }, // { team: { playerId: targetId|"" } }
     chances: { a: GHAREEB_CHANCES, b: GHAREEB_CHANCES },
+    requests: { a: 0, b: 0 }, // طلبات بدء التصويت من اللاعبين (تُحسب لكل فريق)
+    requestsBy: {}, // { playerId: عدد } — للحكم وحده
     p2: false, // هل نحن في المرحلة ٢؟
     // --- النتائج ---
     rounds: [], // [{ n, winner: 'a'|'b'|'draw', reason, word, fieldName, odd }]
@@ -80,6 +82,8 @@ export function cloneGhareeb(g) {
       all: { ...(src.ballots?.all || {}) },
     },
     chances: { ...(src.chances || {}) },
+    requests: { a: 0, b: 0, ...(src.requests || {}) },
+    requestsBy: { ...(src.requestsBy || {}) },
     bag: {
       askers: { a: [...(src.bag?.askers?.a || [])], b: [...(src.bag?.askers?.b || [])] },
       targets: { a: [...(src.bag?.targets?.a || [])], b: [...(src.bag?.targets?.b || [])] },
@@ -341,6 +345,18 @@ export function applyGhareeb(st, type, p = {}) {
       g.phase = "turn";
       if (type === "ghareebBegin") return log("بدأت الأدوار", "info", "eye");
       return null;
+    }
+
+    // اللاعب يطلب بدء التصويت من جواله (من الدور الثالث): يُحسب الطلب ويُفتح التصويت
+    case "ghareebVoteRequest": {
+      if (g.phase !== "turn" || g.n < GHAREEB_VOTE_FROM_TURN) return null;
+      const who = st.players?.[p.playerId];
+      if (!who || who.pseudo) return null;
+      if (who.team === "a" || who.team === "b") g.requests[who.team] = (g.requests[who.team] || 0) + 1;
+      g.requestsBy[who.id] = (g.requestsBy[who.id] || 0) + 1;
+      g.ballots = { a: {}, b: {}, all: {} };
+      g.phase = "vote";
+      return log(`${who.name} طلب بدء التصويت (الدور ${g.n})`, "warn", "target");
     }
 
     case "ghareebVoteOpen": {

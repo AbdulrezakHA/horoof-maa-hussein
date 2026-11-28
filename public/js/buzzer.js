@@ -17,7 +17,7 @@ import { sfx } from "/js/sfx.js";
 import { applyGameColors } from "/shared/ds-theme.js";
 import { icon, hydrateIcons, confetti, replay, ring } from "/js/ds.js";
 import { initTabooPhone, renderTabooPhone } from "/js/phone-taboo.js";
-import { initGhareebPhone, renderGhareebPhone } from "/js/phone-ghareeb.js";
+import { initGhareebPhone, renderGhareebPhone, hideGhareebDock } from "/js/phone-ghareeb.js";
 
 window.__appStarted = true; // انظر /js/diag.js
 
@@ -529,6 +529,7 @@ function render() {
 
   const ghareebOn = game === "ghareeb" && !inJoin && joined();
   show(el.ghareeb, ghareebOn);
+  if (!ghareebOn) hideGhareebDock();
   if (ghareebOn) {
     show(el.stage, false);
     renderGhareebPhone(state);

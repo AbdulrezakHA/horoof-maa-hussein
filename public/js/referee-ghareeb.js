@@ -223,6 +223,7 @@ function renderHeader(state, g) {
   if (g.mode === "teams") {
     head.appendChild(pill("mint", "crown", ` النقاط ${g.points?.a ?? 0} — ${g.points?.b ?? 0}`));
   }
+  head.appendChild(pill("coral", "hand", ` طلبات التصويت ${SHORT.a} ${g.requests?.a ?? 0} / ${SHORT.b} ${g.requests?.b ?? 0}`));
   if (["turn", "vote", "p2", "result"].includes(g.phase)) {
     head.appendChild(pill("sun", "target", ` محاولات ${SHORT.a} ${g.chances?.a ?? 0} / ${SHORT.b} ${g.chances?.b ?? 0}`));
   }
@@ -235,6 +236,8 @@ function renderWords(state, g) {
   const box = el("div", "ds-stack ds-stack--tight");
   box.appendChild(title("الغريب وكلمات اللاعبين (لك وحدك)", "eye"));
   if (g.word) box.appendChild(hint("shapes", `الكلمة المشتركة: ${g.word}${g.fieldName ? ` — المجال: ${g.fieldName}` : ""}`));
+  const reqs = Object.entries(g.requestsBy || {});
+  if (reqs.length) box.appendChild(hint("hand", "طلبات التصويت: " + reqs.map(([id, n]) => `${playerName(state, id)} (${n})`).join("، ")));
   const teams = g.mode === "ffa" ? [["all", "كل اللاعبين"]] : [["a", TEAM.a], ["b", TEAM.b]];
   for (const [team, label] of teams) {
     const list = Object.values(state?.players || {}).filter((p) => p && !p.pseudo && (team === "all" || p.team === team));
@@ -329,13 +332,11 @@ function renderTurn(state, g) {
   }
 
   const actions = el("div", "ds-cluster");
-  const canVote = g.n >= 3;
-  actions.appendChild(
-    btn(canVote ? "ابدأ التصويت" : "ابدأ التصويت (من الدور 3)", canVote ? "ds-btn--primary ds-btn--lg" : "", () => ctx.act("ghareebVoteOpen"), { iconName: "target", disabled: !canVote }),
-  );
-  actions.appendChild(btn("الدور التالي", canVote ? "" : "ds-btn--primary", () => ctx.act("ghareebNextTurn"), { iconName: "swap" }));
+  actions.appendChild(btn("الدور التالي", "ds-btn--primary", () => ctx.act("ghareebNextTurn"), { iconName: "swap" }));
   wrap.appendChild(actions);
-  if (g.n < 3) wrap.appendChild(hint("timer", "الدوران الأول والثاني بلا تصويت — دعوا الأسئلة تتكشّف أولاً."));
+  wrap.appendChild(
+    hint("target", g.n < 3 ? "التصويت يبدأ من جوالات اللاعبين ابتداءً من الدور 3." : "التصويت يبدأ حين يطلبه أحد اللاعبين من جواله (زر أسفل شاشته)."),
+  );
   return wrap;
 }
 
