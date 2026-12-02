@@ -20,21 +20,53 @@
         <p class="ds-text ds-text--dim">لعبة حروف تنافسية — فريقان، حَكَم، وشاشة كبيرة</p>
       </div>
 
-      <div class="ds-stack">
-        <a class="ds-btn ds-btn--primary ds-btn--lg ds-btn--block" href="/screen" id="linkScreen"><span data-i="tv"></span>الشاشة الكبيرة</a>
-        <p class="ds-hint">افتحها على جهاز العرض أو التلفاز — تعرض اللوحة والسؤال والمؤقّت.</p>
-        <a class="ds-btn ds-btn--success ds-btn--lg ds-btn--block" href="/referee" id="linkReferee"><span data-i="judge"></span>لوحة الحكم</a>
-        <p class="ds-hint">افتحها على جوالك — تتحكم بالجولة وتكشف الجواب (لا يظهر للاعبين).</p>
-        <a class="ds-btn ds-btn--info ds-btn--lg ds-btn--block" href="/play"><span data-i="phone"></span>جوال اللاعب</a>
-        <p class="ds-hint">كل لاعب يفتحها على جواله، يكتب اسمه ويختار فريقه.</p>
+      <!-- أونلاين: إنشاء غرفة أو الانضمام إليها -->
+      <div class="ds-stack" id="onlineHome" hidden>
+        <div class="ds-stack" id="roomPick">
+          <button class="ds-btn ds-btn--primary ds-btn--lg ds-btn--block" id="createBtn" type="button"><span data-i="gamepad"></span>إنشاء غرفة جديدة</button>
+          <form class="ds-card ds-stack" id="joinForm">
+            <div class="ds-card-title"><span data-i="users"></span> الانضمام إلى غرفة</div>
+            <input class="ds-input ds-code" id="joinCode" inputmode="numeric" autocomplete="off" maxlength="5" placeholder="00000" aria-label="رمز الغرفة" />
+            <button class="ds-btn ds-btn--info ds-btn--lg ds-btn--block" type="submit"><span data-i="check"></span>انضمام</button>
+          </form>
+        </div>
+        <div class="ds-stack" id="roomPanel" hidden>
+          <div class="ds-card ds-center">
+            <div class="ds-card-title">رمز الغرفة</div>
+            <b class="ds-code" id="roomCode"></b>
+            <button class="ds-btn ds-btn--sm" id="inviteBtn" type="button"><span data-i="globe"></span>نسخ رابط الدعوة</button>
+          </div>
+          <a class="ds-btn ds-btn--info ds-btn--lg ds-btn--block" id="goPlay" href="/play"><span data-i="phone"></span>ألعب من جوالي</a>
+          <p class="ds-hint">تكتب اسمك وتختار فريقك.</p>
+          <a class="ds-btn ds-btn--primary ds-btn--lg ds-btn--block" id="goScreen" href="/screen"><span data-i="tv"></span>الشاشة الكبيرة</a>
+          <p class="ds-hint" id="screenHint"></p>
+          <a class="ds-btn ds-btn--success ds-btn--lg ds-btn--block" id="goReferee" href="/referee"><span data-i="judge"></span>أنا الحكم</a>
+          <p class="ds-hint" id="refereeHint"></p>
+          <button class="ds-btn ds-btn--sm" id="otherRoomBtn" type="button"><span data-i="undo"></span>غرفة أخرى</button>
+        </div>
+        <p class="ds-hint ds-hint--error ds-center" id="roomNote" role="alert" hidden></p>
       </div>
 
-      <div class="ds-card ds-center">
-        <div class="ds-card-title"><span data-i="qr"></span> افتح «لوحة الحكم» على جوالك</div>
-        <p class="ds-text ds-text--soft">تأكد أن الجوال والكمبيوتر على نفس شبكة الواي-فاي، ثم افتح:</p>
-        <code id="lanUrl">http://localhost:3000/referee</code>
-        <div class="ds-qr"><div class="ds-qr-frame"><canvas id="qrCanvas"></canvas></div></div>
-        <p class="ds-hint" id="qrFallback" hidden>امسح الرمز بكاميرا الجوال، أو انسخ الرابط أعلاه</p>
+      <!-- محلياً: على هذا الكمبيوتر -->
+      <div class="ds-stack ds-stack--loose" id="localHome" hidden>
+        <div class="ds-stack">
+          <a class="ds-btn ds-btn--primary ds-btn--lg ds-btn--block" href="/screen" id="linkScreen"><span data-i="tv"></span>الشاشة الكبيرة</a>
+          <p class="ds-hint">افتحها على جهاز العرض أو التلفاز — تعرض اللوحة والسؤال والمؤقّت.</p>
+          <a class="ds-btn ds-btn--success ds-btn--lg ds-btn--block" href="/referee" id="linkReferee"><span data-i="judge"></span>لوحة الحكم</a>
+          <p class="ds-hint">افتحها على جوالك — تتحكم بالجولة وتكشف الجواب (لا يظهر للاعبين).</p>
+          <a class="ds-btn ds-btn--info ds-btn--lg ds-btn--block" href="/play"><span data-i="phone"></span>جوال اللاعب</a>
+          <p class="ds-hint">كل لاعب يفتحها على جواله، يكتب اسمه ويختار فريقه.</p>
+        </div>
+
+        <div class="ds-card ds-center">
+          <div class="ds-card-title"><span data-i="qr"></span> افتح «لوحة الحكم» على جوالك</div>
+          <p class="ds-text ds-text--soft">تأكد أن الجوال والكمبيوتر على نفس شبكة الواي-فاي، ثم افتح:</p>
+          <code id="lanUrl">http://localhost:3000/referee</code>
+          <div class="ds-qr"><div class="ds-qr-frame"><canvas id="qrCanvas"></canvas></div></div>
+          <p class="ds-hint" id="qrFallback" hidden>امسح الرمز بكاميرا الجوال، أو انسخ الرابط أعلاه</p>
+        </div>
+
+        <p class="ds-hint ds-center">كل سؤالات اللعبة مخزّنة محلياً — لا يحتاج إنترنت أثناء التشغيل.</p>
       </div>
 
       <div class="ds-cluster ds-cluster--center">
@@ -43,18 +75,8 @@
         <a class="ds-btn ds-btn--sm" href="/design"><span data-i="palette"></span>نظام التصميم</a>
       </div>
 
-      <p class="ds-hint ds-center">كل سؤالات اللعبة مخزّنة محلياً — لا يحتاج إنترنت أثناء التشغيل.</p>
     </div>
 
-    <script type="module">
-      import { hydrateIcons } from "/js/ds.js";
-      import { setupRefereeQR } from "/js/qr.js";
-
-      hydrateIcons();
-      const canvas = document.getElementById("qrCanvas");
-      const url = await setupRefereeQR(canvas, "main");
-      document.getElementById("lanUrl").textContent = url;
-      document.getElementById("qrFallback").hidden = false;
-    </script>
+    <script type="module" src="/js/home.js"></script>
   </body>
 </html>

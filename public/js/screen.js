@@ -199,6 +199,7 @@ for (let r = 0; r < 5; r++) {
 }
 
 const transport = new Transport("screen", room);
+let spectator = false; // شاشة مشاهدة (أونلاين): بلا رمز الحكم
 
 transport.onStatus = (s) => {
   // بعد كل اتصال (أو إعادة اتصال) نُبلغ الخادم بحالة ملء الشاشة
@@ -222,6 +223,11 @@ transport.onState = (msg) => {
   if (msg.pairing?.code) {
     if (el.lobbyPairCode) el.lobbyPairCode.textContent = msg.pairing.code;
   }
+  spectator = Boolean(msg.pairing?.spectator);
+  $("lobbyPairPill").hidden = spectator;
+  $("qrCardRef").hidden = spectator;
+  $("lobbyRoomPill").hidden = !msg.online;
+  $("lobbyRoomCode").textContent = room;
 
   onlinePlayers = new Set(msg.peers?.players || []);
   applyGameColors(state);
@@ -270,7 +276,9 @@ function updateLobby(peers) {
     setIcon(el.lobbyStatusIcon, connected ? "check" : "timer");
     el.lobbyStatusText.textContent = connected
       ? "تم اتصال الحكم — اضغط «ابدأ اللعب» من جوال الحكم"
-      : "بانتظار مسح الرمز من جوال الحكم…";
+      : spectator
+        ? "بانتظار الحكم…"
+        : "بانتظار مسح الرمز من جوال الحكم…";
   }
   applyScreenControls();
 }
@@ -349,6 +357,10 @@ async function initLobby() {
       const wait = $(`${id}Wait`);
       const box = canvas?.closest("[data-route]");
       if (!canvas || !box) continue;
+      if (kind === "lan" && r.lanHidden) {
+        box.remove();
+        continue;
+      }
       const target = r[kind];
       box.classList.toggle("is-pending", !target);
       if (target) {

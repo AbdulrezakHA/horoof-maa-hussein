@@ -128,7 +128,7 @@
 | `ds-duo` | عمودان متساويان (النتيجة، فريقان) |
 | `ds-sticky` | شريط علوي ثابت (رأس الحكم) |
 | `ds-row` | صف بلا التفاف: أيقونة ثم نص (`ds-text`) يأخذ الباقي |
-| `ds-grid` (+ `--min`) | شبكة بطاقات تتكيّف مع العرض |
+| `ds-grid` (+ `--min` / `--2` عمودان دائماً) | شبكة بطاقات تتكيّف مع العرض |
 | `ds-center` | محتوى في المنتصف |
 
 خلفية الشاشة: `ds-stage` لمساحة محدّدة، و`ds-page` لصفحة تتمرّر.
@@ -143,7 +143,8 @@
 - **الترتيب من الأعلى:** `ds-appbar` ← (داخل اللعبة) `ds-now` ← `ds-tabs` ← اللوحة النشطة.
 - **القوائم الطويلة** (اللاعبون، السجل، المجموعات، المواضيع) كل منها في تبويب مستقل، لا بجانب قائمة أخرى.
 - **رموز QR** صغيرة (`ds-qr--sm`) وتُكبَّر بالضغط داخل `ds-sheet`.
-- **النصوص القصيرة:** لا زر ولا بطاقة يلتفّ نصها على ثلاثة أسطر؛ بطاقات الألعاب في `ds-grid` بعمودين.
+- **النصوص القصيرة:** لا زر ولا بطاقة يلتفّ نصها على ثلاثة أسطر؛ بطاقات الألعاب في `ds-grid ds-grid--2` مع `ds-game-tile--fit`.
+- **الجوالات الرفيعة:** المقاس الأساسي يتقلّص وحده تحت عرض 390px (خطوط ومسافات وأزرار)؛ اكتب المقاسات بالـ `rem`/`em` أو متغيّرات `--sp-*`/`--fs-*`، واختبر على 320px.
 - **الألوان والثيم** تُضبط في الصفحة الرئيسية فقط (قبل اللعبة)؛ داخل اللعبة تُحرَّر الفرق فقط (الأسماء، نقل اللاعب، إخراجه).
 
 ---
@@ -155,10 +156,11 @@
 | زر | `ds-btn` + `--primary` / `--success` / `--danger` / `--info` / `--grape` / `--team` / `--ghost` / `aria-pressed="true"` (مختار) · `--sm` / `--lg` / `--block` / `--icon` · `is-loading` + `ds-spinner` |
 | الجرس الكبير | `ds-buzzer` (داخل `ds-team-a` / `ds-team-b`) |
 | بطاقة | `ds-card` (+ `--stage` / `--team` / `--sm`) · `ds-card-title` |
-| بطاقة لعبة | `ds-game-tile` (+ `--coral` / `--sky` / `--mint` / `--sm`) · `-art` · `-name` · `-tag` |
-| الفريق والنتيجة | `ds-team` (+ `is-turn` / `is-waiting`) · `ds-score` (+ `bump()`) · `ds-dots` / `ds-dot` |
+| بطاقة لعبة | `ds-game-tile` (+ `--coral` / `--sky` / `--mint` / `--sm` / `--fit`) · `-art` · `-name` · `-tag` |
+| الفريق والنتيجة | `ds-team` (+ `--stack` / `is-turn` / `is-waiting`) · `ds-score` (+ `bump()`) · `ds-dots` / `ds-dot` |
 | شارات ورقائق | `ds-pill` (+ `--team` / `--dark` / `--sun` / `--sky` / `--coral` / `--mint` / `--lg`) · `ds-chip` (+ `--right` / `--skip` / `--pass` / `--foul` / `--forbidden`) |
 | لاعب | `ds-player` · `ds-avatar` |
+| صف تصويت | `ds-vote` (+ `--right` / `--wrong` / `--skip` / `--waiting`) · `-arrow` / `-empty` / `-mark` · `ds-dock-space` تحت المحتوى عند وجود `ds-dock` |
 | العدّاد | `ds-ring` (+ `--sm`، و`ring()`) · `ds-timebar` (`--p`) |
 | لافتة / رسالة | `ds-banner` (+ `--success` / `--danger` / `--info` / `--team` / `--sm`، و`-text` / `-sub`) · `toast()` |
 | قالب الحكم | `ds-col` (عمود واحد) · `ds-appbar` (+ `-title` / `-tools`) · `ds-tabs` / `ds-tab` (`aria-selected`) / `ds-tab-panel` · `ds-section` (+ `-head` / `-title`) · `ds-now` (+ `--info` / `--success` / `--danger` / `--team`، و`-status` / `-body` / `-actions`) · `ds-sheet` (مع `ds-modal`) · `ds-qr--sm` |
@@ -169,9 +171,9 @@
 | رمز QR | `ds-qr` (+ `is-pending`) · `ds-qr-frame` · `ds-qr-wait` · `ds-card.is-compact` · `ds-code` (رمز التحقق) |
 | نافذة | `ds-modal` (+ `is-open`) · `ds-dock` (زر عائم أسفل الشاشة) |
 | نص | `ds-text` (+ `--dim`) · `ds-word` (الكلمة الكبيرة) |
-| شاشات | `ds-title` (+ `--sm` / `--xs`) · `ds-winner` · `ds-trophy` · `ds-rules` / `ds-rule` (+ `--foul`) · `ds-pager` |
+| شاشات | `ds-title` (+ `--sm` / `--xs`) · `ds-winner` · `ds-trophy` · `ds-rules` / `ds-rule` (+ `--foul`) · `ds-pager` · `ds-tvbody` (جسم متوسّط تحت ترويسة `ds-tvlayer--rows`) |
 | لوحة التلفاز | `ds-tvboard` (SVG) · `ds-tvcell` (+ `is-a` / `is-b` / `is-selected` / `is-claim` / `is-in` / `is-win`) · `-path` / `-text` / `-shine` / `-ripple` · `ds-tvbg-left` / `ds-tvbg-right` / `ds-tvgoal` |
-| حروف مع حسين | `ds-hex` (+ `is-selected` / `is-a` / `is-b` / `is-claim` / `is-win`) · `ds-board` · `ds-letter-badge` · `ds-qpanel` · `ds-answer` (+ `--team` / `--dark` / `--sun` / `--sky`، و`-label`) · `ds-steps` / `ds-step` · `ds-hexkeys` · `ds-letterbar` |
+| حروف مع حسين | `ds-hex` (+ `is-selected` / `is-a` / `is-b` / `is-claim` / `is-win`) · `ds-board` · `ds-letter-badge` (+ `--sm`) · `ds-qpanel` (+ `--sm` للجوال) · `ds-answer` (+ `--team` / `--dark` / `--sun` / `--sky`، و`-label`) · `ds-steps` / `ds-step` · `ds-hexkeys` |
 
 ---
 
@@ -185,6 +187,7 @@
 - **منحنيان:** `--ease-pop` (ارتداد مرن، كرتوني) و`--ease-out` (هادئ).
 - **حركات جاهزة:**
   - تُضاف كصنف عبر `replay()`: `ds-pop-in` و`ds-rise-in` و`ds-shake` و`ds-wiggle` و`ds-squash` و`ds-flip-in` و`ds-float` و`ds-glow-turn`.
+  - تبديل الصفحات: `ds-swap-out` على القديمة ثم `ds-swap-in` على الجديدة.
   - للتتابع: `style="--i: n"`.
 - **تقليل الحركة:** كل الحركات تتوقّف تلقائياً إن طلب الجهاز «تقليل الحركة».
 

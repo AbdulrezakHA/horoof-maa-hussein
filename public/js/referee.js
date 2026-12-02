@@ -7,6 +7,7 @@ import { drawQR, getRoutes } from "/js/qr.js";
 import { sfx } from "/js/sfx.js";
 import { findClashes, autoFixColors, COLOR_LABELS } from "/shared/colors.js";
 import { DS_THEMES, PAPER, applyGameColors } from "/shared/ds-theme.js";
+import { teamsLocked } from "/shared/engine.js";
 import { icon, hydrateIcons, toast as dsToast, replay } from "/js/ds.js";
 import { initTaboo, renderTaboo } from "/js/referee-taboo.js";
 import { initGhareeb, renderGhareeb } from "/js/referee-ghareeb.js";
@@ -211,13 +212,17 @@ transport.onStatus = (s) => {
 
 transport.onPairing = (msg) => {
   ui.pairingGate.classList.add("is-open");
-  ui.pairingNote.textContent = msg.status === "invalid"
-    ? "الرمز غير صحيح — راجعه من شاشة اللعبة."
-    : "أدخل رمز الأمان الظاهر على الشاشة.";
+  ui.pairingNote.textContent = msg.status === "locked"
+    ? "محاولات كثيرة — انتظر عشر دقائق."
+    : msg.status === "invalid"
+      ? "الرمز غير صحيح — راجعه من شاشة اللعبة."
+      : "أدخل رمز الأمان الظاهر على الشاشة.";
 };
 
 transport.onState = (msg) => {
   state = msg.state;
+  el("roomInfo").hidden = !msg.online;
+  el("roomCode").textContent = room;
   boardCfg = msg.board;
   peers = msg.peers || null;
   ui.pairingGate.classList.remove("is-open");
@@ -362,7 +367,7 @@ function renderHub() {
   HUB_GAMES.forEach((g, i) => {
     const b = document.createElement("button");
     b.type = "button";
-    b.className = `ds-game-tile${g.tone ? ` ds-game-tile--${g.tone}` : ""}`;
+    b.className = `ds-game-tile ds-game-tile--fit${g.tone ? ` ds-game-tile--${g.tone}` : ""}`;
     b.style.setProperty("--i", i);
     b.disabled = !!g.soon;
     const art = document.createElement("span");
@@ -597,6 +602,8 @@ function render() {
   // الإعدادات
   if (document.activeElement !== ui.nameA) ui.nameA.value = state.teams.a.name;
   if (document.activeElement !== ui.nameB) ui.nameB.value = state.teams.b.name;
+  el("colorNameA").textContent = state.teams.a.name;
+  el("colorNameB").textContent = state.teams.b.name;
   ui.colorA.value = state.teams.a.color;
   ui.colorB.value = state.teams.b.color;
   if (state.theme) {
@@ -756,6 +763,7 @@ async function drawPlayQrs() {
     const r = await getRoutes(room, "play");
     ui.playQr.replaceChildren();
     for (const kind of ["net", "lan"]) {
+      if (kind === "lan" && r.lanHidden) continue;
       const target = r[kind];
       const box = document.createElement("button");
       box.type = "button";
@@ -801,17 +809,32 @@ transport.onMessage = (msg) => {
 
 /* ---------------- اللاعبون ---------------- */
 
+el("teamShuffleBtn")?.addEventListener("click", () => {
+  if (!confirm("إعادة توزيع كل اللاعبين على الفريقين عشوائياً؟")) return;
+  act("playersShuffle");
+  toast("وُزّع اللاعبون على الفريقين", "dice");
+});
+
 let playersKey = "";
 function renderPlayers() {
   if (!ui.playersCols || !state) return;
   const online = new Set(peers?.players || []);
   const players = Object.values(state.players || {}).filter((pl) => !pl.pseudo);
-  const key = JSON.stringify([players, [...online], state.teams.a, state.teams.b]);
+  const locked = teamsLocked(state);
+  const key = JSON.stringify([players, [...online], state.teams.a, state.teams.b, locked]);
   if (key === playersKey) return;
   playersKey = key;
 
   const onlineCount = players.filter((pl) => online.has(pl.id)).length;
   if (ui.playersHint) ui.playersHint.textContent = `${onlineCount} متصل من ${players.length}`;
+
+  const shuffleBtn = el("teamShuffleBtn");
+  const shuffleHint = el("teamShuffleHint");
+  if (shuffleBtn) shuffleBtn.disabled = locked || players.length < 2;
+  if (shuffleHint) {
+    shuffleHint.hidden = !locked && players.length >= 2;
+    shuffleHint.textContent = locked ? "لا يمكن إعادة التوزيع أثناء جولة جارية." : "يلزم لاعبان على الأقل.";
+  }
 
   ui.playersCols.replaceChildren();
   for (const t of ["a", "b"]) {
@@ -842,7 +865,7 @@ function renderPlayers() {
       av.textContent = [...(pl.name || "؟")][0];
       chip.append(av, document.createTextNode(pl.name));
       const stats = document.createElement("span");
-      stats.className = "ds-text";
+      stats.className = "ds-hint";
       stats.textContent = `${pl.score} نقطة${pl.fastest != null ? ` · ${(pl.fastest / 1000).toFixed(1)}ث` : ""}`;
       const move = document.createElement("button");
       move.type = "button";
@@ -1510,7 +1533,7 @@ function syncPresetsFromState() {
 
 async function loadPresets() {
   try {
-    const res = await fetch("/api/presets");
+    const res = await fetch(`/api/presets?room=${encodeURIComponent(room)}`);
     const data = await res.json();
     presetFiles = data.presets || [];
   } catch {
@@ -1620,7 +1643,7 @@ loadPresets();
 /* ================= نهاية مجموعات الأسئلة ================= */
 
 /* ---------------- بيانات مساعدة ---------------- */
-fetch("/api/letters")
+fetch(`/api/letters?room=${encodeURIComponent(room)}`)
   .then((r) => r.json())
   .then((list) => {
     for (const item of list) letterStats[item.letter] = item.count;

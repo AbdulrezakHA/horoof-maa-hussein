@@ -1,0 +1,16 @@
+# نشر اللعبة على Render (الباقة المجانية) — Dashboard ← New ← Blueprint ← هذا المستودع
+services:
+  - type: web
+    name: horoof-maa-hussein
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: node --version
+    startCommand: node server/index.js --no-tunnel
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      # كلمة سر صفحات إدارة الأسئلة والكلمات — تكتبها أنت في لوحة Render ولا تُحفظ في المستودع
+      - key: ADMIN_PASSWORD
+        sync: false

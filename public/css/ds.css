@@ -137,6 +137,12 @@
   --pattern: 28px; /* نقاط خلفية المسرح */
 }
 
+/* مقاس مرن للجوالات الرفيعة: 16px من عرض 390 فما فوق، ويتقلّص حتى 13px عند 320.
+   الخطوط والمسافات (rem) والأزرار (em) كلها تتبعه، وأهداف اللمس تبقى بالبكسل (--tap). */
+html {
+  font-size: clamp(81.25%, 4.1vw, 100%);
+}
+
 /* القيم التي تكبر مع --scale تُعرَّف هنا (على :root و .ds-tv و .ds-scaled)
    كي تُحسب من جديد داخلها — المتغيّر المحسوب في :root لا يتغيّر بالوراثة.
    .ds-scaled: حاوية تصغّر/تكبّر كل ما فيها، مثل معاينة شاشة التلفاز داخل صفحة
@@ -145,16 +151,16 @@
 .ds-tv,
 .ds-scaled {
   /* سلّم المسافات: مضاعفات 4px فقط */
-  --sp-1: calc(4px * var(--scale));
-  --sp-2: calc(8px * var(--scale));
-  --sp-3: calc(12px * var(--scale));
-  --sp-4: calc(16px * var(--scale));
-  --sp-5: calc(20px * var(--scale));
-  --sp-6: calc(24px * var(--scale));
-  --sp-8: calc(32px * var(--scale));
-  --sp-10: calc(40px * var(--scale));
-  --sp-12: calc(48px * var(--scale));
-  --sp-16: calc(64px * var(--scale));
+  --sp-1: calc(0.25rem * var(--scale));
+  --sp-2: calc(0.5rem * var(--scale));
+  --sp-3: calc(0.75rem * var(--scale));
+  --sp-4: calc(1rem * var(--scale));
+  --sp-5: calc(1.25rem * var(--scale));
+  --sp-6: calc(1.5rem * var(--scale));
+  --sp-8: calc(2rem * var(--scale));
+  --sp-10: calc(2.5rem * var(--scale));
+  --sp-12: calc(3rem * var(--scale));
+  --sp-16: calc(4rem * var(--scale));
 
   /* سلّم الخطوط */
   --fs-xs: calc(0.8rem * var(--scale));
@@ -263,6 +269,10 @@
 .ds-page {
   background-attachment: fixed;
 }
+/* بلا هامش المتصفّح: صفحة بارتفاع الشاشة لا تتمرّر بلا داعٍ */
+body.ds-page {
+  margin: 0;
+}
 .ds-stage::before,
 .ds-page::before {
   content: "";
@@ -346,6 +356,7 @@
    كل لون له ثلاث درجات: --btn-hi (أعلى) / --btn-bg (الوجه) / --btn-side (الجدار).
    ================================================================ */
 .ds-btn {
+  box-sizing: border-box; /* الروابط أيضاً: كي لا يتجاوز الزر العريض حاويته */
   --btn-hi: var(--paper-hi);
   --btn-bg: var(--paper);
   --btn-side: var(--paper-side);
@@ -359,7 +370,9 @@
   justify-content: center;
   gap: 0.5em;
   min-height: max(2.9em, var(--tap));
-  padding: 0.5em 1.3em 0.6em;
+  max-width: 100%;
+  padding: 0.5em min(1.3em, 4.5vw) 0.6em;
+  text-align: center;
   font-family: var(--font-display);
   font-weight: 800;
   font-size: var(--fs-md);
@@ -556,23 +569,24 @@
 .ds-btn--sm {
   --depth: calc(var(--lift) - 1px);
   font-size: var(--fs-sm);
-  min-height: 2.5em;
-  padding: 0.35em 0.95em 0.45em;
+  min-height: max(2.5em, 38px);
+  padding: 0.35em min(0.95em, 3.4vw) 0.45em;
   border-radius: var(--r-sm);
 }
 .ds-btn--lg {
   --depth: calc(var(--lift) + 3px);
   font-size: var(--fs-lg);
   min-height: 3.1em;
-  padding-inline: 1.7em;
+  padding-inline: min(1.7em, 6vw);
   border-radius: var(--r-lg);
 }
 .ds-btn--block {
   width: 100%;
 }
 .ds-btn--icon {
-  width: 2.9em;
-  min-height: 2.9em;
+  flex: none;
+  width: max(2.9em, 42px);
+  min-height: max(2.9em, 42px);
   padding: 0;
   border-radius: 50%;
 }
@@ -580,13 +594,14 @@
   inset-inline: 0.55em;
 }
 .ds-btn--icon.ds-btn--sm {
-  width: 2.5em;
-  min-height: 2.5em;
+  width: max(2.5em, 36px);
+  min-height: max(2.5em, 36px);
 }
 
 /* الجرس الكبير (أجراس اللاعبين): كرة لامعة على قاعدة */
 .ds-buzzer {
-  --size: min(62vw, calc(280px * var(--scale)));
+  /* يتقلّص مع ارتفاع الشاشة كي يبقى الجرس ظاهراً دون تمرير */
+  --size: clamp(150px, min(62vw, 32svh), calc(280px * var(--scale)));
   position: relative;
   width: var(--size);
   height: var(--size);
@@ -599,6 +614,8 @@
   font-family: var(--font-display);
   font-weight: 800;
   font-size: var(--fs-2xl);
+  line-height: 1.15;
+  text-align: center;
   text-shadow: 0 2px 0 var(--ink-35);
   --d: 14px;
   box-shadow:
@@ -749,6 +766,29 @@
   font-weight: 700;
   color: var(--ink-soft);
 }
+/* بطاقة تتحجّم بعرضها هي (عمودان على جوال الحكم) فلا يُقصّ رمز ولا يطول اسم */
+.ds-game-tile--fit {
+  container-type: inline-size;
+  min-width: 0;
+  aspect-ratio: auto;
+  align-content: start;
+  gap: var(--sp-2);
+  padding: var(--sp-4) var(--sp-2);
+  border-radius: var(--r-lg);
+}
+.ds-game-tile--fit .ds-game-tile-art {
+  font-size: clamp(1.2rem, 14cqi, var(--fs-2xl));
+}
+.ds-game-tile--fit .ds-game-tile-name {
+  font-size: clamp(0.9rem, 11cqi, var(--fs-xl));
+  line-height: 1.25;
+  text-wrap: balance;
+}
+.ds-game-tile--fit .ds-game-tile-tag {
+  font-size: clamp(0.75rem, 8cqi, var(--fs-sm));
+  line-height: 1.35;
+  text-wrap: balance;
+}
 @keyframes dsFloat {
   50% {
     transform: translateY(-6px) rotate(0.6deg);
@@ -759,7 +799,9 @@
    الفرق والنقاط
    ================================================================ */
 .ds-team {
+  min-width: 0;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--sp-4);
@@ -782,9 +824,22 @@
   box-shadow: 0 calc(var(--lift) * 1.6) 0 var(--ink), 0 0 0 calc(var(--line) * 2) var(--paper);
 }
 .ds-team-name {
+  min-width: 0;
+  overflow-wrap: break-word;
   font-family: var(--font-display);
   font-weight: 800;
   font-size: var(--fs-lg);
+}
+/* بطاقة فريق عمودية: الاسم ثم النتيجة ثم الأزرار (عمودان على الجوال) */
+.ds-team--stack {
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-2);
+  text-align: center;
+}
+.ds-team--stack .ds-cluster {
+  justify-content: center;
 }
 .ds-team-meta {
   font-size: var(--fs-sm);
@@ -794,6 +849,7 @@
 .ds-score {
   font-family: var(--font-display);
   font-weight: 800;
+  flex: none;
   font-size: var(--fs-2xl);
   line-height: 1;
   min-width: 1.6em;
@@ -986,7 +1042,6 @@
   background: var(--white);
   border-color: var(--coral);
   color: var(--coral-side);
-  text-decoration: line-through 2px;
 }
 
 /* اللاعب: دائرة بالحرف الأول بلون فريقه */
@@ -1019,6 +1074,57 @@
 .ds-player.is-offline {
   opacity: 0.5;
   filter: grayscale(1);
+}
+
+/* صف تصويت: المصوِّت ← من صوّت عليه، والنتيجة */
+.ds-vote {
+  --vote: var(--paper);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-2);
+  background: var(--vote);
+  color: var(--ink);
+  border: var(--line-thin) solid var(--ink);
+  border-radius: var(--r-pill);
+  font-weight: 800;
+  font-size: var(--fs-sm);
+}
+.ds-vote .ds-player {
+  justify-self: start;
+  min-width: 0;
+  max-width: 100%;
+  animation: none;
+}
+.ds-vote .ds-player > span:last-child {
+  min-width: 0;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.ds-vote .ds-avatar {
+  flex: none;
+}
+.ds-vote-arrow,
+.ds-vote-mark {
+  display: inline-grid;
+  place-items: center;
+}
+.ds-vote-mark {
+  padding-inline-end: var(--sp-2);
+}
+.ds-vote--right {
+  --vote: var(--mint);
+}
+.ds-vote--wrong {
+  --vote: var(--coral);
+}
+.ds-vote--skip {
+  --vote: var(--paper-2);
+}
+.ds-vote--waiting {
+  --vote: var(--paper-2);
+  border-style: dashed;
 }
 
 /* ================================================================
@@ -1141,7 +1247,9 @@
 .ds-input {
   min-height: 2.9em;
   padding: 0.5em 0.9em;
-  font: 700 var(--fs-md) var(--font-body);
+  min-width: 0;
+  max-width: 100%;
+  font: 700 max(16px, var(--fs-md)) var(--font-body);
   color: var(--ink);
   background: var(--white);
   border: var(--line) solid var(--ink);
@@ -1291,6 +1399,7 @@
   inset: 0;
   z-index: 150;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   place-items: center;
   padding: var(--sp-6);
   background: var(--scrim);
@@ -1508,6 +1617,10 @@ button.ds-hex:focus-visible {
 .ds-letter-badge {
   --hw: calc(120px * var(--scale));
 }
+/* نسخة صغيرة فوق السؤال على الجوال */
+.ds-letter-badge--sm {
+  --hw: clamp(56px, 18vw, calc(76px * var(--scale)));
+}
 @media (max-width: 640px) {
   .ds-board {
     --hw: calc(50px * var(--scale));
@@ -1534,6 +1647,16 @@ button.ds-hex:focus-visible {
   font-size: var(--fs-xl);
   line-height: 1.35;
   overflow-wrap: break-word;
+}
+/* لوحة سؤال الجوال: بلا شارة جانبية، النص يأخذ العرض كله */
+.ds-qpanel--sm {
+  justify-content: center;
+  padding: var(--sp-4);
+  border-radius: var(--r-lg);
+  text-align: center;
+}
+.ds-qpanel--sm .ds-qpanel-text {
+  font-size: var(--fs-lg);
 }
 .ds-answer {
   display: inline-flex;
@@ -1626,26 +1749,6 @@ button.ds-hex:focus-visible {
 .ds-hexkeys .ds-hex {
   --hw: calc(50px * var(--scale));
   --hx-d: 4px;
-}
-
-/* شريط الحرف فوق جرس الجوال */
-.ds-letterbar {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--sp-3);
-  padding: 0.4em 1em;
-  background: var(--paper);
-  color: var(--ink);
-  border: var(--line) solid var(--ink);
-  border-radius: var(--r-pill);
-  box-shadow: 0 var(--lift-sm) 0 var(--ink);
-  font-weight: 800;
-}
-.ds-letterbar b {
-  font-family: var(--font-display);
-  font-size: var(--fs-xl);
-  line-height: 1;
 }
 
 /* ================================================================
@@ -1796,6 +1899,11 @@ button.ds-hex:focus-visible {
   width: min(var(--content-max), 100% - 2 * var(--sp-5));
   margin-inline: auto;
 }
+/* فراغ بارتفاع الزر العائم كي لا يغطّي آخر المحتوى */
+.ds-dock-space {
+  flex: none;
+  height: calc(var(--tap) + var(--sp-10) + var(--sp-8));
+}
 /* عمود بمسافات ثابتة */
 .ds-stack {
   display: flex;
@@ -1840,6 +1948,10 @@ button.ds-hex:focus-visible {
   gap: var(--sp-6);
   grid-template-columns: repeat(auto-fill, minmax(min(var(--min, 260px), 100%), 1fr));
 }
+.ds-grid--2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-4);
+}
 /* عنصر عائم أسفل الشاشة (زر «شغّل الصوت») */
 .ds-dock {
   position: fixed;
@@ -1870,6 +1982,30 @@ button.ds-hex:focus-visible {
 .ds-rise-in {
   animation: dsRise var(--dur-3) var(--ease-out) both;
   animation-delay: calc(var(--i, 0) * var(--stagger));
+}
+/* تبديل صفحة بأخرى (اتجاه القراءة العربي): القديمة تخرج يميناً والجديدة تدخل من اليسار.
+   --lag سالب يُكمل الحركة من حيث وصلت إن أُعيد رسم العنصر أثناءها. */
+.ds-swap-in {
+  animation: dsSwapIn var(--dur-3) var(--ease-pop) var(--lag, 0ms) both;
+}
+.ds-swap-out {
+  animation: dsSwapOut var(--dur-2) ease-in var(--lag, 0ms) both;
+}
+@keyframes dsSwapIn {
+  from {
+    opacity: 0;
+    transform: translateX(-18%) rotate(-2deg) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes dsSwapOut {
+  to {
+    opacity: 0;
+    transform: translateX(18%) rotate(2deg) scale(0.94);
+  }
 }
 .ds-shake {
   animation: dsShake 420ms var(--ease-out);
@@ -2009,6 +2145,20 @@ button.ds-hex:focus-visible {
   grid-template-rows: auto minmax(0, 1fr);
   place-items: stretch;
   align-content: stretch;
+}
+/* جسم الطبقة تحت الترويسة: عمود متوسّط (داخل ds-tvlayer--rows) */
+.ds-tvbody {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-6);
+  min-height: 0;
+  text-align: center;
+}
+.ds-tvbody > .ds-banner,
+.ds-tvbody > .ds-stack {
+  align-self: stretch;
 }
 .ds-tvlayer--solid {
   background-color: var(--stage);
@@ -2215,6 +2365,13 @@ button.ds-hex:focus-visible {
   letter-spacing: 0.18em;
   font-variant-numeric: tabular-nums;
   direction: ltr;
+}
+input.ds-code {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  text-align: center;
+  font-size: var(--fs-2xl);
 }
 /* رمز QR قيد التجهيز: نص فوق الإطار */
 .ds-qr-frame {
@@ -2510,7 +2667,11 @@ button.ds-hex:focus-visible {
 .ds-appbar-title > :first-child {
   font-family: var(--font-display);
   font-weight: 800;
-  font-size: var(--fs-lg);
+  font-size: min(var(--fs-lg), 4.8vw);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
   line-height: 1.2;
 }
 .ds-appbar-title > :last-child:not(:first-child) {

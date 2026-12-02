@@ -2,8 +2,10 @@
  * اختبار تكاملي للعبة عبر WebSocket (يحاكي الشاشة + الحكم).
  *   node scripts/test-game.mjs [port]
  */
-import { shuffleBoardLetters, normalizeBoardLetters, randomBoardLetters } from "../shared/engine.js";
-import { spawnSync } from "node:child_process";
+import { shuffleBoardLetters, normalizeBoardLetters, randomBoardLetters, createState, applyAction } from "../shared/engine.js";
+import { letterOfAnswer } from "../shared/letters.js";
+import { readFileSync, readdirSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
 import { parseTaboo } from "../server/taboo-packs.js";
 import { fileURLToPath } from "node:url";
 
@@ -41,7 +43,153 @@ const last = (ws) => ws.states[ws.states.length - 1];
 const lastOf = (ws, t) => [...ws.states].reverse().find((m) => m.t === t);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+/** اختبارات منطق خالصة (بلا خادم): الفرق، «في بينا غريب»، وقاعدة «ال». */
+function unitTests() {
+  log("\n\x1b[36m— توزيع الفرق و«في بينا غريب» —\x1b[0m");
+  const board = JSON.parse(readFileSync(new URL("../data/board.json", import.meta.url), "utf8"));
+  const run = (st, type, payload = {}) => applyAction(st, board, { type, payload });
+
+  let st = createState(board);
+  for (const [i, name] of ["أحمد", "بدر", "تالا", "ثامر", "جود"].entries()) {
+    st = run(st, "playerJoin", { id: `p${i}`, name, team: "a" });
+  }
+  st = run(st, "playersShuffle", { online: ["p0", "p1", "p2", "p3"] });
+  const size = (t) => Object.values(st.players).filter((p) => p.team === t).length;
+  check("التوزيع العشوائي متوازن", Math.abs(size("a") - size("b")) === 1, `${size("a")}/${size("b")}`);
+  check("المتصلون موزّعون بالتساوي", ["p0", "p1", "p2", "p3"].filter((id) => st.players[id].team === "a").length === 2);
+
+  st = createState(board);
+  for (const [id, team] of [["a1", "a"], ["a2", "a"], ["b1", "b"], ["b2", "b"]]) st = run(st, "playerJoin", { id, name: id, team });
+  st = run(st, "setGame", { game: "ghareeb" });
+  st = run(st, "ghareebNew", { mode: "teams" });
+  st = run(st, "ghareebDeal", { word: "كنافة", oddWordA: "قطايف", oddWordB: "بقلاوة", oddA: "a1", oddB: "b1" });
+  st = run(st, "ghareebBegin", { team: "a", askerId: "a1", targetId: "b1" });
+  check("الفرق مقفلة أثناء الجولة", Object.values(run(st, "playersShuffle").players).map((p) => p.team).join("") === "aabb");
+  check("«أجبت» للمسؤول وحده", run(st, "ghareebAnswered", { playerId: "a1" }).ghareeb.answered === false);
+  st = run(st, "ghareebAnswered", { playerId: "b1" });
+  check("المسؤول أجاب", st.ghareeb.answered === true);
+  st = run(st, "ghareebNextTurn", { team: "b", askerId: "b2", targetId: "a2" });
+  st = run(st, "ghareebNextTurn", { team: "a", askerId: "a2", targetId: "b2" });
+  check("الدور التالي يصفّر «أجبت»", st.ghareeb.n === 3 && st.ghareeb.answered === false);
+
+  st = run(st, "ghareebVoteRequest", { playerId: "a2" });
+  check("طالب التصويت محفوظ", st.ghareeb.calledBy?.id === "a2");
+  for (const [id, target] of [["a1", "b2"], ["a2", "b2"], ["b1", "a2"]]) st = run(st, "ghareebVote", { playerId: id, targetId: target });
+  check("التصويت مفتوح حتى يصوّت الجميع", st.ghareeb.phase === "vote");
+  st = run(st, "ghareebVote", { playerId: "b2", targetId: "a2" });
+  check("يُغلق وحده بعد آخر صوت", st.ghareeb.phase === "turn" && st.ghareeb.history.length === 1, st.ghareeb.phase);
+  check("السجل يحفظ الطالب والمصوّتين", st.ghareeb.history[0].calledBy?.id === "a2" && st.ghareeb.history[0].voters.length === 4);
+
+  st = run(st, "ghareebVoteRequest", { playerId: "b2" });
+  for (const [id, target] of [["a1", "b1"], ["a2", "b1"], ["b1", "a2"], ["b2", ""]]) st = run(st, "ghareebVote", { playerId: id, targetId: target });
+  check("كشف الغريب يحسم الجولة", st.ghareeb.phase === "result" && st.ghareeb.lastResult.winner === "a", st.ghareeb.phase);
+  check("السبب باسم الفريق", st.ghareeb.lastResult.reason.includes(st.teams.a.name), st.ghareeb.lastResult.reason);
+  check("تصويتا الجولة برقم جولة واحد", st.ghareeb.history.every((h) => h.round === st.ghareeb.lastResult.n));
+
+  log("\n\x1b[36m— قاعدة «ال» —\x1b[0m");
+  const cases = [["الزهايمر", "ز"], ["التهاب", "ت"], ["باليه", "ب"], ["والت ديزني", "و"], ["كالسيوم", "ك"], ["أمعاء", "ا"]];
+  for (const [word, letter] of cases) check(`«${word}» = ${letter}`, letterOfAnswer(word) === letter, letterOfAnswer(word));
+  // أسماء تبدأ بـ«أل» وتُنطق كأداة التعريف لا تُحفظ تحت الألف
+  const bad = [];
+  const dir = new URL("../presets/", import.meta.url);
+  for (const file of readdirSync(dir).filter((f) => f.endsWith(".tsv"))) {
+    for (const line of readFileSync(new URL(encodeURIComponent(file), dir), "utf8").split(/\r?\n/)) {
+      const answer = line.split("\t")[1] || "";
+      if (/^(ألزه|ألبو|ألكس|ألبر|ألما)/.test(answer)) bad.push(answer);
+    }
+  }
+  check("لا أجوبة معروفة تبدأ بـ«أل» في المجموعات", bad.length === 0, bad.join("، "));
+}
+
+/** وضع الأونلاين: خادم مستقل — غرف معزولة، ولا سرّ يصل لغير صاحبه. */
+async function onlineTests() {
+  log("\n\x1b[36m— الأونلاين: الغرف والحماية —\x1b[0m");
+  const port = Number(PORT) + 40;
+  const base = `http://127.0.0.1:${port}`;
+  const server = spawn(
+    process.execPath,
+    [fileURLToPath(new URL("../server/index.js", import.meta.url)), "--online", "--port", String(port), "--no-save"],
+    { stdio: "ignore", env: { ...process.env, ADMIN_PASSWORD: "test-admin-pass" } },
+  );
+  const sockets = [];
+  const open = async (room, hello) => {
+    const ws = new WebSocket(`ws://127.0.0.1:${port}/ws?room=${room}`);
+    ws.states = [];
+    ws.onmessage = (e) => ws.states.push(JSON.parse(e.data));
+    await new Promise((ok, fail) => { ws.onopen = ok; ws.onerror = fail; });
+    sockets.push(ws);
+    ws.send(JSON.stringify({ t: "hello", room, ...hello }));
+    await sleep(200);
+    return ws;
+  };
+  const send = async (ws, msg) => { ws.send(JSON.stringify(msg)); await sleep(150); };
+  const act = (ws, type, payload = {}) => send(ws, { t: "action", action: { type, payload } });
+
+  try {
+    for (let i = 0; i < 40; i++) {
+      try { await fetch(`${base}/api/health`); break; } catch { await sleep(200); }
+    }
+    const create = async () => (await fetch(`${base}/api/rooms`, { method: "POST" })).json();
+    const one = await create();
+    const two = await create();
+    check("إنشاء غرفتين برمزين مختلفين", one.ok && two.ok && one.room !== two.room && /^\d{5}$/.test(one.room));
+    check("رمز غرفة غير موجود → 404", (await fetch(`${base}/api/rooms/00000`)).status === 404);
+    const none = await open("main", { role: "screen" });
+    check("لا غرفة مشتركة «main» أونلاين", lastOf(none, "noroom") && !lastOf(none, "state"));
+
+    const host = await open(one.room, { role: "screen", hostKey: one.hostKey });
+    const watcher = await open(one.room, { role: "screen" });
+    const code = lastOf(host, "state").pairing.code;
+    check("رمز الحكم يظهر لشاشة المنشئ وحدها", /^\d{6}$/.test(code) && !lastOf(watcher, "state").pairing.code);
+    const thief = await open(one.room, { role: "screen", hostKey: two.hostKey });
+    check("مفتاح غرفة أخرى لا يكشف الرمز", !lastOf(thief, "state").pairing.code);
+
+    const intruder = await open(one.room, { role: "referee", pairCode: "000000x" });
+    await act(intruder, "setGame", { game: "taboo" });
+    check("حكم برمز خاطئ لا يتحكّم", lastOf(host, "state").state.game !== "taboo");
+    const turncoat = await open(one.room, { role: "screen" });
+    await send(turncoat, { t: "hello", role: "referee", room: one.room, pairCode: "111111x" });
+    await act(turncoat, "setGame", { game: "taboo" });
+    check("التحوّل من شاشة إلى حكم لا يرث التحقّق", lastOf(host, "state").state.game !== "taboo");
+
+    const ref = await open(one.room, { role: "referee", pairCode: code });
+    const ref2 = await open(two.room, { role: "referee", hostKey: two.hostKey });
+    check("الحكم يدخل بالرمز، والمنشئ يدخل بمفتاحه", lastOf(ref, "state") && lastOf(ref2, "state"));
+    await act(ref, "setGame", { game: "huroof" });
+    const cellId = Object.keys(lastOf(ref, "state").state.cells)[0];
+    await act(ref, "select", { cellId });
+    const question = lastOf(ref, "state").state.current.question;
+    const hidden = lastOf(host, "state").state.current.question;
+    check("الحكم يرى الجواب", Boolean(question?.answer), question?.letter);
+    check("الشاشة لا تستلم الجواب ولا السؤال قبل كشفهما", hidden && !hidden.answer && !hidden.text);
+    const api = await (await fetch(`${base}/api/state?room=${one.room}`)).json();
+    check("‏/api/state لا يكشف الجواب ولا الرمز", !api.state.current.question?.answer && !api.pairing.code);
+    check("غرفتان معاً بلا تداخل", lastOf(ref2, "state").state.current.cellId === null);
+
+    const player = await open(one.room, { role: "player", playerId: "playerAAAA", playerKey: "secret-a" });
+    await send(player, { t: "join", name: "سامي", team: "a" });
+    const fake = await open(one.room, { role: "player", playerId: "playerAAAA", playerKey: "wrong" });
+    check("لا يُنتحل لاعب بمعرّفه", !lastOf(fake, "state"));
+
+    check("ملف حالة اللعبة والأسئلة لا يُقدَّمان",
+      (await fetch(`${base}/data/state.json`)).status === 404 && (await fetch(`${base}/data/questions.json`)).status === 404);
+    const auth = (pass) => ({ headers: { Authorization: `Basic ${Buffer.from(`admin:${pass}`).toString("base64")}` } });
+    const exportUrl = `${base}/api/presets/get?id=x`;
+    check("محتوى المجموعات يحتاج كلمة سر", (await fetch(exportUrl)).status === 401 && (await fetch(exportUrl, auth("no"))).status === 401);
+    check("الحذف بلا كلمة سر مرفوض", (await fetch(`${base}/api/taboo/delete`, { method: "POST", body: "{}" })).status === 401);
+    check("كلمة السر الصحيحة تفتح الإدارة", (await fetch(`${base}/api/ghareeb/get?id=x`, auth("test-admin-pass"))).status === 200);
+    check("قائمة المجموعات للحكم بلا كلمة سر", (await fetch(`${base}/api/presets?room=${one.room}`)).status === 200);
+    const net = await (await fetch(`${base}/api/network`)).json();
+    check("لا عناوين شبكة محلية أونلاين", net.online === true && net.addresses.length === 0);
+  } finally {
+    sockets.forEach((ws) => ws.close());
+    server.kill();
+  }
+}
+
 async function main() {
+  unitTests();
+  await onlineTests();
   log("\n\x1b[35m▸ اختبار حروف مع حسين\x1b[0m\n");
 
   // --- الصفحات والملفات الثابتة ---
@@ -261,8 +409,9 @@ async function main() {
   check("السؤال لم يظهر بعد على الشاشة", st.current.revealed === false);
   check("السؤال يطابق حرف الخلية", st.current.question?.letter === st.cells.r2c2.letter,
     `${st.current.question?.letter} / ${st.cells.r2c2.letter}`);
-  check("الشاشة رأت نفس السؤال",
-    last(screen).state.current.question?.answer === st.current.question?.answer);
+  check("الشاشة رأت نفس الخلية بلا سؤال ولا جواب",
+    last(screen).state.current.question?.letter === st.current.question?.letter &&
+      !last(screen).state.current.question?.answer && !last(screen).state.current.question?.text);
 
   // --- إظهار السؤال ---
   ref.send(JSON.stringify({ t: "action", action: { type: "reveal" } }));
@@ -1014,6 +1163,10 @@ async function main() {
   const cellsA = Array.isArray(cellsRaw) ? cellsRaw : Object.values(cellsRaw || {});
   const cellS = cellsA.find((c) => c.letter === "س") || cellsA.find((c) => c.letter === "ط");
   if (cellS) {
+    // إعادة اختيار الخلية الحالية تُبقي سؤالها القديم (اللوحة عشوائية فقد تكون هي نفسها): ننتقل لغيرها أولاً
+    const other = cellsA.find((c) => c.id !== cellS.id);
+    ref2.send(JSON.stringify({ t: "action", action: { type: "select", payload: { cellId: other.id } } }));
+    await sleep(200);
     ref2.send(JSON.stringify({ t: "action", action: { type: "select", payload: { cellId: cellS.id } } }));
     await sleep(250);
     const ans = last(ref2).state.current.question?.answer;

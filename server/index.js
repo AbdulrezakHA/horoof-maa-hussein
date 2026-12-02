@@ -76,9 +76,13 @@ const HOST = getArg("host", process.env.HOST || "0.0.0.0");
 const OPEN_SCREEN = args.includes("--open-screen");
 // --no-save: لا يحفظ اللعبة على القرص (للاختبارات — حتى لا تُكتب فوق لعبتك الحقيقية)
 const SAVE_STATE = !args.includes("--no-save");
-const PUBLIC_URL = getArg("public-url", process.env.PUBLIC_URL || "").replace(/\/$/, "");
+// وضع الأونلاين (خادم خارجي مثل Render): كل سهرة في غرفتها برمز، ولا «main» مشتركة
+const ONLINE = args.includes("--online") || process.env.ONLINE === "1" || Boolean(process.env.RENDER);
+// كلمة سر صفحات الإدارة أونلاين (تعديل الأسئلة والكلمات)
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "";
+const PUBLIC_URL = getArg("public-url", process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || "").replace(/\/$/, "");
 // --no-tunnel: بلا رابط الإنترنت (الشبكة المحلية فقط — للاختبارات)
-const USE_TUNNEL = !args.includes("--no-tunnel") && !PUBLIC_URL;
+const USE_TUNNEL = !args.includes("--no-tunnel") && !PUBLIC_URL && !ONLINE;
 // حالة الطريق الثاني (رابط الإنترنت): off | downloading | starting | ok | error
 let TUNNEL = { status: USE_TUNNEL ? "starting" : "off", url: null, error: null };
 
@@ -233,6 +237,8 @@ function getRoom(id = "main") {
       pools: {},
       state: saved || createState(board),
       clients: new Set(),
+      playerKeys: new Map(), // سرّ كل جوال لاعب، كي لا ينتحل أحد هويته
+      emptySince: Date.now(),
       // يتغير عند إعادة تشغيل الخادم؛ لا يُرسل إلا إلى شاشة العرض.
       pairCode: String(crypto.randomInt(100000, 1000000)),
       timerHandle: null,
@@ -240,6 +246,92 @@ function getRoom(id = "main") {
     });
   }
   return rooms.get(id);
+}
+
+/** الغرفة المطلوبة. محلياً تُنشأ عند الطلب؛ أونلاين لا توجد إلا ما أُنشئ من شاشة البداية. */
+function findRoom(id = "main") {
+  return ONLINE ? rooms.get(String(id)) || null : getRoom(id);
+}
+
+const MAX_ROOMS = 100;
+const ROOM_IDLE_MS = 2 * 60 * 60 * 1000;
+
+/** غرفة أونلاين جديدة: رمز من ٥ أرقام، ومفتاح سري يبقى عند منشئها وحده. */
+function createOnlineRoom() {
+  if (rooms.size >= MAX_ROOMS) sweepRooms(0);
+  if (rooms.size >= MAX_ROOMS) return null;
+  let id;
+  do id = String(crypto.randomInt(10000, 100000));
+  while (rooms.has(id));
+  const room = getRoom(id);
+  room.hostKey = crypto.randomBytes(18).toString("base64url");
+  return room;
+}
+
+/** يحذف الغرف التي لا متصل بها منذ مدّة. */
+function sweepRooms(idleMs = ROOM_IDLE_MS) {
+  for (const [id, room] of rooms) {
+    if (room.clients.size || Date.now() - room.emptySince < idleMs) continue;
+    clearTimeout(room.timerHandle);
+    clearTimeout(room.tabooHandle);
+    rooms.delete(id);
+  }
+}
+if (ONLINE) setInterval(sweepRooms, 10 * 60 * 1000).unref();
+
+function sameSecret(given, secret) {
+  if (!secret || typeof given !== "string") return false;
+  const hash = (x) => crypto.createHash("sha256").update(x).digest();
+  return crypto.timingSafeEqual(hash(given), hash(secret));
+}
+
+/** عنوان صاحب الطلب (خلف وسيط الاستضافة يأتي في X-Forwarded-For). */
+function clientIp(req) {
+  const forwarded = ONLINE ? String(req.headers["x-forwarded-for"] || "").split(",")[0].trim() : "";
+  return forwarded || req.socket.remoteAddress || "?";
+}
+
+/* حدّ للمحاولات (تخمين الرموز وكلمة السر، وإغراق الخادم بالغرف) */
+const attempts = new Map();
+const ATTEMPT_WINDOW_MS = 10 * 60 * 1000;
+function attemptsOf(key) {
+  let a = attempts.get(key);
+  if (!a || Date.now() - a.since > ATTEMPT_WINDOW_MS) {
+    a = { n: 0, since: Date.now() };
+    attempts.set(key, a);
+  }
+  return a;
+}
+const tooMany = (key, max) => attemptsOf(key).n >= max;
+const countAttempt = (key) => void attemptsOf(key).n++;
+
+/** صفحات الإدارة أونلاين: كلمة سر (يطلبها المتصفح بنفسه). القوائم بلا محتوى تبقى للحكم. */
+const OPEN_ADMIN_LISTS = new Set(["/api/presets", "/api/taboo/packs", "/api/ghareeb/packs"]);
+function adminAllowed(req, res, pathname) {
+  if (!ONLINE) return true;
+  if (req.method === "GET" && OPEN_ADMIN_LISTS.has(pathname)) return true;
+  if (!ADMIN_PASSWORD) {
+    json(res, 403, { ok: false, error: "الإدارة مقفلة: لم تُضبط ADMIN_PASSWORD على الخادم" });
+    return false;
+  }
+  const key = `admin:${clientIp(req)}`;
+  if (tooMany(key, 15) || tooMany("admin:*", 200)) {
+    json(res, 429, { ok: false, error: "محاولات كثيرة — انتظر قليلاً" });
+    return false;
+  }
+  const header = String(req.headers.authorization || "");
+  if (header.startsWith("Basic ")) {
+    const decoded = Buffer.from(header.slice(6), "base64").toString("utf8");
+    if (sameSecret(decoded.slice(decoded.indexOf(":") + 1), ADMIN_PASSWORD)) return true;
+    countAttempt(key);
+    countAttempt("admin:*");
+  }
+  res.writeHead(401, {
+    "Content-Type": "application/json; charset=utf-8",
+    "WWW-Authenticate": 'Basic realm="admin", charset="UTF-8"',
+  });
+  res.end(JSON.stringify({ ok: false, error: "تلزم كلمة سر الإدارة" }));
+  return false;
 }
 
 /** المتصلون الآن من اللاعبين (وأجراس الفرق القديمة). */
@@ -275,7 +367,7 @@ function tabooFor(st, client) {
 /**
  * سرّية «في بينا غريب»:
  *  - الهوية (من الغريب) وكلمته تصل للحكم وحده — لا للشاشة ولا للاعبين ولا حتى للغريب نفسه.
- *  - أوراق التصويت وسجلها لا تُكشف أثناء اللعب؛ الكشف الكامل عند نهاية اللعبة فقط.
+ *  - أوراق التصويت وسجلها لا تُكشف أثناء الجولة؛ تُكشف للجميع حين تُحسم الجولة وعند نهاية اللعبة.
  */
 function ghareebFor(st, client) {
   const g = st.ghareeb;
@@ -283,6 +375,9 @@ function ghareebFor(st, client) {
   const role = client?.meta?.role || "";
   if (role === "referee") return g;
   if (g.phase === "over") return g;
+
+  // حُسمت الجولة: يُكشف للجميع من الغريب وكل التصويتات السابقة
+  const reveal = g.phase === "result";
 
   const pid = client?.meta?.playerId || null;
   const me = pid ? st.players?.[pid] : null;
@@ -300,6 +395,8 @@ function ghareebFor(st, client) {
   const myVote =
     (g.phase === "p2" ? (team && g.ballots?.[team]?.[pid]) || "" : g.ballots?.all?.[pid] || "") ||
     (team ? g.ballots?.[team]?.[pid] || "" : "");
+
+  if (reveal) return { ...g, requestsBy: {}, myWord, myTeam: team };
 
   return {
     ...g,
@@ -336,20 +433,21 @@ function stateFor(room, client) {
   return stateForHuroof(st0, client);
 }
 
-function stateForHuroof(stIn, client) {
-  // جوال اللاعب يرى السؤال لكن **لا يرى الجواب** إلا بعد كشفه على الشاشة الكبيرة
-  if (client?.meta?.role !== "buzzer" && client?.meta?.role !== "player") return stIn;
-  const st = stIn;
-  const q = st.current.question;
+function stateForHuroof(st, client) {
+  // الجواب لجهاز الحكم وحده؛ غيره (جوال، شاشة، طلب بلا اتصال) لا يرى إلا ما كُشف على الشاشة الكبيرة
+  if (client?.meta?.role === "referee") return st;
+  const c = st.current;
+  const q = c.question;
   return {
     ...st,
     current: {
-      ...st.current,
+      ...c,
       question: q
         ? {
             letter: q.letter,
-            text: q.text,
-            ...(st.current.answerRevealed ? { answer: q.answer } : {}),
+            ...(c.revealed ? { text: q.text, category: q.category } : {}),
+            ...(c.hintRevealed ? { hint: q.hint } : {}),
+            ...(c.answerRevealed ? { answer: q.answer } : {}),
           }
         : null,
     },
@@ -374,8 +472,10 @@ function roomSnapshot(room, client = null) {
       // آخر حالة أبلغت بها نافذة الشاشة (النافذة التي ضُغط عليها F11 هي آخر من يُبلغ)
       screenFullscreen: !!room.screenFullscreen,
     },
+    online: ONLINE,
+    // رمز الحكم: محلياً لكل شاشة؛ أونلاين لشاشة منشئ الغرفة وحده (غيرها مشاهدة فقط)
     pairing: client?.meta?.role === "screen"
-      ? { code: room.pairCode }
+      ? !ONLINE || client.meta.host ? { code: room.pairCode } : { spectator: true }
       : { required: true, verified: !!client?.meta?.verified },
   };
 }
@@ -523,7 +623,7 @@ function handleAction(room, action) {
   }
 
   // قرارات الأجراس تحتاج معرفة من هو متصل الآن (فريق بلا متصلين تُتخطّى جولته)
-  if (["playerBuzz", "buzzWrong", "buzzCorrect", "timerEnd"].includes(type)) {
+  if (["playerBuzz", "buzzWrong", "buzzCorrect", "timerEnd", "playersShuffle"].includes(type)) {
     action = { ...action, payload: { ...payload, online: onlinePlayerIds(room) } };
   }
 
@@ -768,15 +868,14 @@ function uniquePresetName(name) {
 
 async function handlePresetsApi(req, res, pathname, url) {
   try {
-    const roomId = url.searchParams.get("room") || "main";
-    const room = getRoom(roomId);
+    const room = findRoom(url.searchParams.get("room") || "main");
 
     if (pathname === "/api/presets" && req.method === "GET") {
       return json(res, 200, {
         ok: true,
         presets: listPresets(),
-        active: room.state?.presets?.active || [],
-        letters: countsFromBank(room.bank),
+        active: room?.state?.presets?.active || [],
+        letters: countsFromBank(room?.bank || buildBankFromPresets([])),
         dir: "presets/",
       });
     }
@@ -814,7 +913,7 @@ async function handlePresetsApi(req, res, pathname, url) {
 
     if (pathname === "/api/presets/delete") {
       deletePreset(body.id);
-      const active = room.state?.presets?.active || [];
+      const active = room?.state?.presets?.active || [];
       if (active.includes(body.id)) {
         room.state = applyAction(room.state, room.board, {
           type: "presets",
@@ -870,22 +969,44 @@ const server = http.createServer((req, res) => {
   }
 
   // ---------- API ----------
+  // الغرف (أونلاين): إنشاء غرفة، أو التأكد من وجود رمز قبل الانضمام
+  if (pathname === "/api/rooms" && req.method === "POST") {
+    if (!ONLINE) return json(res, 404, { ok: false, error: "الغرف للأونلاين فقط" });
+    const key = `create:${clientIp(req)}`;
+    if (tooMany(key, 10)) return json(res, 429, { ok: false, error: "أنشأت غرفاً كثيرة — انتظر قليلاً" });
+    const created = createOnlineRoom();
+    if (!created) return json(res, 503, { ok: false, error: "الخادم ممتلئ — حاول لاحقاً" });
+    countAttempt(key);
+    return json(res, 200, { ok: true, room: created.id, hostKey: created.hostKey });
+  }
+
+  if (pathname.startsWith("/api/rooms/") && req.method === "GET") {
+    const key = `find:${clientIp(req)}`;
+    if (tooMany(key, 30)) return json(res, 429, { ok: false, error: "محاولات كثيرة — انتظر قليلاً" });
+    if (findRoom(pathname.slice("/api/rooms/".length))) return json(res, 200, { ok: true });
+    countAttempt(key);
+    return json(res, 404, { ok: false, error: "لا توجد غرفة بهذا الرمز" });
+  }
+
   if (pathname === "/api/state") {
-    const room = getRoom(new URL(req.url, "http://x").searchParams.get("room") || "main");
+    const room = findRoom(new URL(req.url, "http://x").searchParams.get("room") || "main");
+    if (!room) return json(res, 404, { ok: false, error: "لا توجد غرفة بهذا الرمز" });
     res.writeHead(200, { "Content-Type": MIME[".json"] });
     return res.end(JSON.stringify(roomSnapshot(room)));
   }
 
   if (pathname === "/api/board") {
-    const room = getRoom("main");
+    const board = ONLINE ? DEFAULT_BOARD : getRoom("main").board;
     res.writeHead(200, { "Content-Type": MIME[".json"] });
-    return res.end(JSON.stringify(room.board));
+    return res.end(JSON.stringify(board));
   }
 
   if (pathname === "/api/letters") {
-    const room = getRoom(new URL(req.url, "http://x").searchParams.get("room") || "main");
-    return json(res, 200, countsFromBank(room.bank));
+    const room = findRoom(new URL(req.url, "http://x").searchParams.get("room") || "main");
+    return json(res, 200, countsFromBank(room?.bank || buildBankFromPresets([])));
   }
+
+  if (/^\/api\/(presets|taboo|ghareeb)(\/|$)/.test(pathname) && !adminAllowed(req, res, pathname)) return;
 
   if (pathname.startsWith("/api/presets")) {
     handlePresetsApi(req, res, pathname, new URL(req.url, "http://x"));
@@ -929,14 +1050,18 @@ const server = http.createServer((req, res) => {
   }
 
   if (pathname === "/api/network") {
+    // أونلاين: العنوان العام هو الطريق الوحيد
+    const proto = String(req.headers["x-forwarded-proto"] || "http").split(",")[0];
+    const publicUrl = PUBLIC_URL || (ONLINE ? `${proto}://${req.headers.host}` : null);
     res.writeHead(200, { "Content-Type": MIME[".json"] });
     return res.end(
       JSON.stringify({
         port: ACTIVE_PORT,
+        online: ONLINE,
         host: req.headers.host || `localhost:${ACTIVE_PORT}`,
-        addresses: lanAddresses(),
-        publicUrl: PUBLIC_URL || (TUNNEL.status === "ok" ? TUNNEL.url : null),
-        tunnel: PUBLIC_URL ? { status: "ok", url: PUBLIC_URL, error: null } : TUNNEL,
+        addresses: ONLINE ? [] : lanAddresses(),
+        publicUrl: publicUrl || (TUNNEL.status === "ok" ? TUNNEL.url : null),
+        tunnel: publicUrl ? { status: "ok", url: publicUrl, error: null } : TUNNEL,
       })
     );
   }
@@ -957,7 +1082,7 @@ const server = http.createServer((req, res) => {
     return serveFile(res, publicAbs);
   }
 
-  if (segments.length && ["shared", "data"].includes(segments[0])) {
+  if (segments[0] === "shared" || rel === "data/board.json") {
     const abs = safeJoin(path.join(ROOT, segments[0]), segments.slice(1).join("/"));
     if (abs && fs.existsSync(abs) && fs.statSync(abs).isFile()) {
       return serveFile(res, abs);
@@ -974,8 +1099,9 @@ const server = http.createServer((req, res) => {
 
 const wss = new WsServer(server, { path: "/ws" });
 
-wss.onconnection = (conn) => {
-  let room = getRoom("main");
+wss.onconnection = (conn, req) => {
+  const ip = clientIp(req || conn.req);
+  let room = null;
 
   conn.onmessage = (text) => {
     let msg;
@@ -985,10 +1111,14 @@ wss.onconnection = (conn) => {
       return;
     }
 
+    // لا يُقبل شيء غير «hello» والنبض قبل نجاح التعريف
+    if (msg.t !== "hello" && msg.t !== "ping" && !conn.meta.verified) return;
+
     switch (msg.t) {
       case "hello": {
-        conn.meta.role = msg.role || "screen";
-        conn.meta.room = msg.room || "main";
+        // كل «hello» يبدأ من الصفر: لا يرث الاتصال تحقّقاً سابقاً
+        room?.clients.delete(conn);
+        conn.meta = { role: msg.role || "screen", room: String(msg.room || "main") };
         // جرس فريق: 'a' أو 'b' — لا يحتاج رمز اقتران، وظيفته الضغط فقط
         if (conn.meta.role === "buzzer") conn.meta.team = msg.team === "b" ? "b" : "a";
         // لاعب (صفحة /play): هويته معرّف ثابت محفوظ في جواله
@@ -997,14 +1127,36 @@ wss.onconnection = (conn) => {
           if (!/^[A-Za-z0-9_-]{6,40}$/.test(pid)) return conn.close(1008, "bad player id");
           conn.meta.playerId = pid;
         }
-        room = getRoom(conn.meta.room);
 
-        if (conn.meta.role === "referee" && msg.pairCode !== room.pairCode) {
-          conn.send(JSON.stringify({
-            t: "pairing",
-            status: msg.pairCode ? "invalid" : "required",
-          }));
+        if (tooMany(`find:${ip}`, 30)) return conn.close(1008, "too many attempts");
+        room = findRoom(conn.meta.room);
+        if (!room) {
+          countAttempt(`find:${ip}`);
+          conn.send(JSON.stringify({ t: "noroom", room: conn.meta.room }));
           return;
+        }
+
+        if (conn.meta.role === "player") {
+          const key = typeof msg.playerKey === "string" ? msg.playerKey.slice(0, 64) : "";
+          const bound = room.playerKeys.get(conn.meta.playerId);
+          if (bound && bound !== key) return conn.close(1008, "player id taken");
+          if (key) room.playerKeys.set(conn.meta.playerId, key);
+          conn.meta.playerKey = key;
+        }
+
+        conn.meta.host = ONLINE && sameSecret(msg.hostKey, room.hostKey);
+
+        if (conn.meta.role === "referee" && !conn.meta.host) {
+          const guesses = [`pair:${ip}`, `pair-room:${room.id}`];
+          const locked = tooMany(guesses[0], 12) || tooMany(guesses[1], 60);
+          if (locked || !sameSecret(msg.pairCode, room.pairCode)) {
+            if (msg.pairCode && !locked) guesses.forEach(countAttempt);
+            conn.send(JSON.stringify({
+              t: "pairing",
+              status: locked ? "locked" : msg.pairCode ? "invalid" : "required",
+            }));
+            return;
+          }
         }
 
         conn.meta.verified = true;
@@ -1033,6 +1185,7 @@ wss.onconnection = (conn) => {
             (pl) => !pl.pseudo && norm(pl.name) === norm(msg.name) && !online.has(pl.id)
           );
           if (twin) {
+            room.playerKeys.delete(twin.id); // جواله الجديد يربط سرّه به
             conn.send(JSON.stringify({ t: "adopt", playerId: twin.id }));
             return;
           }
@@ -1094,6 +1247,24 @@ wss.onconnection = (conn) => {
         break;
       }
 
+      // المسؤول يضغط «أجبت» من جواله فيُفتح زر «سألت» عند السائل
+      case "ghareebAnswered": {
+        if (!room || conn.meta.role !== "player") return;
+        const g = room.state.ghareeb;
+        if (room.state.game !== "ghareeb" || g?.phase !== "turn" || g.targetId !== conn.meta.playerId) return;
+        handleAction(room, { type: "ghareebAnswered", payload: { playerId: conn.meta.playerId } });
+        break;
+      }
+
+      // السائل يضغط «سألت» بعد «أجبت»: ينتهي الدور ويبدأ التالي بلا تدخّل الحكم
+      case "ghareebAsked": {
+        if (!room || conn.meta.role !== "player") return;
+        const g = room.state.ghareeb;
+        if (room.state.game !== "ghareeb" || g?.phase !== "turn" || !g.answered || g.askerId !== conn.meta.playerId) return;
+        handleAction(room, { type: "ghareebNextTurn" });
+        break;
+      }
+
       // اللاعب يطلب بدء التصويت من جواله (الخادم يتحقق من المرحلة والدور)
       case "ghareebVoteRequest": {
         if (!room || conn.meta.role !== "player") return;
@@ -1128,7 +1299,9 @@ wss.onconnection = (conn) => {
   conn.onclose = () => {
     // نستدعي المعالج الأصلي أولاً حتى يُزال الاتصال من قائمة الخادم
     if (conn._wsCleanup) conn._wsCleanup();
+    if (!room) return;
     room.clients.delete(conn);
+    if (!room.clients.size) room.emptySince = Date.now();
     broadcast(room);
   };
 };
@@ -1310,6 +1483,9 @@ async function startServer(port) {
       console.log("\n  [!]  لم يُعثر على عنوان شبكة — الهاتف لن يستطيع الاتصال.");
     }
 
+    if (ONLINE) {
+      console.log(`  [ONLINE] وضع الأونلاين: غرف برموز${ADMIN_PASSWORD ? "" : " — الإدارة مقفلة (لا ADMIN_PASSWORD)"}`);
+    }
     console.log(
       USE_TUNNEL
         ? "\n  [NET]  رابط الإنترنت: جارٍ التجهيز… (يظهر هنا وعلى التلفاز عند جاهزيته)"

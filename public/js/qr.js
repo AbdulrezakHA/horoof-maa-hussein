@@ -166,8 +166,10 @@ export async function getRoutes(room = "main", path = "play") {
     out.netStatus = "ok";
   }
 
-  // الشبكة المحلية
-  if (!isLocal && !isTunnel) {
+  // الشبكة المحلية (لا وجود لها على خادم خارجي)
+  if (info?.online) {
+    out.lanHidden = true;
+  } else if (!isLocal && !isTunnel) {
     out.lan = { url: `${location.origin}/${path}?${qs}`, host: location.host };
   } else if (info?.addresses?.length) {
     const port = isLocal && location.port ? location.port : String(info.port || "");

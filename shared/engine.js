@@ -180,6 +180,13 @@ function clone(state) {
   };
 }
 
+/** هل الفرق مقفلة لأن دوراً أو جولة تعتمد على التوزيع الحالي؟ */
+export function teamsLocked(state) {
+  if (state?.game === "taboo") return ["turn", "paused"].includes(state.taboo?.phase);
+  if (state?.game === "ghareeb") return ["deal", "turn", "vote", "guess", "p2"].includes(state.ghareeb?.phase);
+  return false;
+}
+
 /** مؤقّت متوقف جاهز لإعادة الاستخدام. */
 const IDLE_TIMER = { running: false, total: 0, endsAt: 0, stage: null };
 
@@ -826,6 +833,30 @@ export function applyAction(state, board, action) {
       if (!pl || pl.pseudo) break;
       pl.team = p.team === "b" ? "b" : "a";
       pushLog(st, `${pl.name} انتقل إلى ${st.teams[pl.team].name}`, pl.team, "swap");
+      break;
+    }
+
+    // الحكم يعيد توزيع كل اللاعبين على الفريقين عشوائياً وبالتساوي.
+    // المتصلون يوزَّعون أولاً كي يبقى الفريقان متوازنين بمن هو حاضر فعلاً.
+    case "playersShuffle": {
+      if (teamsLocked(st)) break;
+      const list = Object.values(st.players || {}).filter((pl) => !pl.pseudo);
+      if (list.length < 2) break;
+      const online = new Set(Array.isArray(p.online) ? p.online : []);
+      const before = list.map((pl) => pl.team).join("");
+      let teams = new Map();
+      for (let attempt = 0; attempt < 20; attempt++) {
+        const order = [...shuffle(list.filter((pl) => online.has(pl.id))), ...shuffle(list.filter((pl) => !online.has(pl.id)))];
+        let team = Math.random() < 0.5 ? "a" : "b";
+        teams = new Map();
+        for (const pl of order) {
+          teams.set(pl.id, team);
+          team = otherTeam(team);
+        }
+        if (list.map((pl) => teams.get(pl.id)).join("") !== before) break; // توزيع جديد فعلاً
+      }
+      for (const pl of list) pl.team = teams.get(pl.id);
+      pushLog(st, "وُزّع اللاعبون على الفريقين عشوائياً", "info", "dice");
       break;
     }
 

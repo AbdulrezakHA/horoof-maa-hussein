@@ -602,6 +602,15 @@
           <span class="ds-chip ds-chip--forbidden">طائرة</span>
           <span class="ds-chip ds-chip--forbidden">سفر</span>
         </div>
+        <span class="dz-label">صف التصويت: من صوّت على من</span>
+        <div class="ds-stack ds-stack--tight">
+          <div class="ds-vote ds-vote--right"><span class="ds-player ds-team-a"><span class="ds-avatar">س</span><span>سامر</span></span><span class="ds-vote-arrow"><span data-i="arrow"></span></span><span class="ds-player ds-team-b"><span class="ds-avatar">ل</span><span>ليلى</span></span><span class="ds-vote-mark"><span data-i="check"></span></span></div>
+          <div class="ds-vote ds-vote--wrong"><span class="ds-player ds-team-a"><span class="ds-avatar">ه</span><span>هادي</span></span><span class="ds-vote-arrow"><span data-i="arrow"></span></span><span class="ds-player ds-team-b"><span class="ds-avatar">ر</span><span>رنا</span></span><span class="ds-vote-mark"><span data-i="close"></span></span></div>
+          <div class="ds-vote ds-vote--skip"><span class="ds-player ds-team-a"><span class="ds-avatar">م</span><span>مازن</span></span><span class="ds-vote-arrow"><span data-i="arrow"></span></span><span class="ds-vote-empty">تخطّى</span><span class="ds-vote-mark"><span data-i="skip"></span></span></div>
+          <div class="ds-vote ds-vote--waiting"><span class="ds-player ds-team-a"><span class="ds-avatar">ن</span><span>نور</span></span><span class="ds-vote-arrow"><span data-i="arrow"></span></span><span class="ds-vote-empty">لم يصوّت بعد</span><span class="ds-vote-mark"><span data-i="timer"></span></span></div>
+        </div>
+        <span class="dz-label">تبديل الصفحات: ds-swap-in / ds-swap-out</span>
+        <div class="ds-card ds-card--sm ds-center ds-swap-in">تصويت الدور ٣</div>
         <span class="dz-label">اللاعبون</span>
         <div class="ds-cluster" id="players"></div>
       </section>
@@ -763,7 +772,8 @@
               <button class="ds-btn ds-btn--sm" type="button" aria-pressed="true"><span class="ds-swatches"><i class="ds-swatch" style="--sw: var(--team-a)"></i><i class="ds-swatch" style="--sw: var(--team-b)"></i><i class="ds-swatch" style="--sw: var(--sun)"></i></span>قالب</button>
               <button class="ds-btn ds-btn--success" type="button"><span data-i="check"></span>صح <kbd class="ds-kbd">1</kbd></button>
             </div>
-            <div class="ds-duo"><div class="ds-team ds-team-a"><div class="ds-team-name">الأولاد</div><div class="ds-score">3</div></div><div class="ds-team ds-team-b"><div class="ds-team-name">البنات</div><div class="ds-score">5</div></div></div>
+            <div class="ds-duo"><div class="ds-team ds-team--stack ds-team-a"><div class="ds-team-name">الأولاد</div><div class="ds-score">3</div><div class="ds-cluster ds-cluster--tight"><button class="ds-btn ds-btn--icon ds-btn--sm" type="button" aria-label="تقليل"><span data-i="minus"></span></button><button class="ds-btn ds-btn--icon ds-btn--sm" type="button" aria-label="زيادة"><span data-i="plus"></span></button></div></div><div class="ds-team ds-team-b"><div class="ds-team-name">البنات</div><div class="ds-score">5</div></div></div>
+            <div class="ds-grid ds-grid--2"><button class="ds-game-tile ds-game-tile--fit" type="button"><span class="ds-game-tile-art"><span data-i="hexagon"></span></span><span class="ds-game-tile-name">حروف مع حسين</span><span class="ds-game-tile-tag">وصّل طرفيك</span></button><button class="ds-game-tile ds-game-tile--fit ds-game-tile--coral" type="button"><span class="ds-game-tile-art"><span data-i="hush"></span></span><span class="ds-game-tile-name">الكلمة الممنوعة</span><span class="ds-game-tile-tag">اشرح دون الممنوع</span></button></div>
             <div class="ds-banner ds-banner--sm ds-banner--info"><span class="ds-banner-icon"><span data-i="bell"></span></span><span class="ds-banner-text"><span>بانتظار أول ضغطة…</span><span class="ds-banner-sub">الجولة ١</span></span></div>
             <div class="ds-card ds-card--sm ds-card--preview ds-center"><span class="ds-chip"><span data-i="food"></span>أكل وشرب</span><div class="ds-word">كنافة</div><span class="ds-text ds-text--soft">معاينة تراها وحدك</span></div>
             <h3 class="ds-title ds-title--xs" style="color: var(--ink)">عنوان صغير جداً</h3>
@@ -812,7 +822,8 @@
           <div>
             <div class="dz-phone ds-stage">
               <div class="dz-phone-in">
-                <div class="ds-letterbar">السؤال بحرف <b>م</b></div>
+                <div class="ds-center"><div class="ds-hex ds-letter-badge ds-letter-badge--sm is-selected"><div class="ds-hex-in"><div class="ds-hex-face"><span class="ds-hex-letter">م</span></div></div></div></div>
+                <div class="ds-qpanel ds-qpanel--sm"><div class="ds-qpanel-text">مدينة سورية تُلقّب بالشهباء</div></div>
                 <div class="ds-center" style="margin-top: 1rem">
                   <button class="ds-buzzer dz-mini-buzzer ds-team-a" type="button">اضغط!</button>
                   <p class="dz-p dz-dim">أول من يضغط يجيب خلال ٣ ثوانٍ</p>
@@ -824,7 +835,8 @@
           <div>
             <div class="dz-phone ds-stage">
               <div class="dz-phone-in">
-                <div class="ds-letterbar">السؤال بحرف <b>م</b></div>
+                <div class="ds-center"><div class="ds-hex ds-letter-badge ds-letter-badge--sm is-selected"><div class="ds-hex-in"><div class="ds-hex-face"><span class="ds-hex-letter">م</span></div></div></div></div>
+                <div class="ds-qpanel ds-qpanel--sm"><div class="ds-qpanel-text">مدينة سورية تُلقّب بالشهباء</div></div>
                 <div class="ds-center" style="margin-top: 1.6rem">
                   <span class="ds-badge-icon ds-badge-icon--lg ds-glow-turn"><span data-i="bolt"></span></span>
                   <h3 style="font-size: var(--fs-xl)">أنت أولاً!</h3>

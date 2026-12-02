@@ -1,4 +1,7 @@
 import { icon } from "./ds.js";
+import {
+  el, nameOf, otherTeam, playerTag, teamPill, historyEntry, historyOf, oddBanners, ffaWinner,
+} from "./ghareeb-ui.js";
 
 /* =========================================================================
    في بينا غريب — جوال اللاعب
@@ -6,17 +9,8 @@ import { icon } from "./ds.js";
    أي شيء يدلّ على الغريب — ولا الغريب نفسه يعرف أنه غريب.
    ========================================================================= */
 
-const SHORT = { a: "الأزرق", b: "الأحمر" };
-
 let phone = {};
 let hidden = true;
-
-function el(tag, cls, text) {
-  const node = document.createElement(tag);
-  if (cls) node.className = cls;
-  if (text != null) node.textContent = text;
-  return node;
-}
 
 function withIcon(tag, cls, name, text) {
   const node = el(tag, cls);
@@ -68,10 +62,6 @@ function send(type, targetId) {
   phone?.sfx?.play?.("click");
   hidden = false;
   renderGhareebPhone(phone?.getState?.());
-}
-
-function nameOf(state, id) {
-  return state?.players?.[id]?.name || "لاعب";
 }
 
 function roster(state, team) {
@@ -153,7 +143,8 @@ export function renderGhareebPhone(state) {
     for (const t of [
       "كل لاعب يرى كلمته على جواله، والغريب يرى كلمة قريبة مختلفة.",
       "لا أحد يعرف من الغريب — ولا الغريب نفسه.",
-      "نسأل بعضنا بالدور، ومن الدور الثالث يُفتح التصويت السرّي.",
+      "نسأل بعضنا بالدور: المسؤول يضغط «أجبت» ثم السائل «سألت».",
+      "من الدور الثالث يُفتح التصويت، ولا تُكشف الاختيارات حتى تُحسم الجولة.",
       "الأغلبية نصف الفريق + واحد. التصويت الخطأ يحرق إحدى محاولتين.",
       "من يكشف غريب الخصم يكسب النقطة.",
     ]) rules.appendChild(el("p", "ds-text", t));
@@ -161,19 +152,14 @@ export function renderGhareebPhone(state) {
     return;
   }
 
-  if (g.phase === "over") {
-    host.appendChild(withIcon("h2", "ds-title ds-title--sm", "shapes", ` الكلمة كانت: ${g.word || "—"}`));
-    if (g.mode === "ffa") {
-      host.appendChild(banner("info", "eye", `الغريب: ${nameOf(state, g.odd?.a)}`, `كلمته: ${g.oddWord?.a || "—"}`));
-    } else {
-      host.appendChild(banner("info", "eye", `غريب ${SHORT.a}: ${nameOf(state, g.odd?.a)}`, `كلمته: ${g.oddWord?.a || "—"}`));
-      host.appendChild(banner("info", "eye", `غريب ${SHORT.b}: ${nameOf(state, g.odd?.b)}`, `كلمته: ${g.oddWord?.b || "—"}`));
-    }
+  // حُسمت الجولة أو انتهت اللعبة: يُكشف للجميع الغريب وكل التصويتات
+  if (g.phase === "over" || g.phase === "result") {
+    renderRevealPhone(host, state, g);
     return;
   }
 
   // كلمة اللاعب — تظهر له وحده
-  host.appendChild(renderWordCard(g, team));
+  host.appendChild(renderWordCard(state, g, team));
 
   if (g.phase === "deal") {
     host.appendChild(banner("info", "lock", "لا تُظهر جوالك لأحد", "اضغط على الكلمة لإخفائها في أي لحظة."));
@@ -181,20 +167,15 @@ export function renderGhareebPhone(state) {
   }
 
   if (g.phase === "turn") {
-    const me = myId();
-    if (g.askerId === me) host.appendChild(banner("success", "chat", "دورك في السؤال!", `اسأل ${nameOf(state, g.targetId)} سؤالاً عن الكلمة.`));
-    else if (g.targetId === me) host.appendChild(banner("info", "chat", "دورك في الإجابة", `${nameOf(state, g.askerId)} يسألك الآن.`));
-    else host.appendChild(banner("info", "timer", "استمع للأسئلة", "راقب إجابات الآخرين… كل كلمة قد تفضح الغريب."));
-    // مساحة تحت المحتوى كي لا يغطّي زر طلب التصويت شيئاً
-    host.appendChild(el("div", "ds-center", " ")).appendChild(el("p", "ds-hint", g.n >= 3 ? "يمكنك طلب التصويت من الزر أسفل الشاشة." : ""));
-    host.appendChild(el("div", "ds-stack ds-stack--loose", " "));
+    renderTurnPhone(host, state, g);
     return;
   }
 
   if (g.phase === "vote") {
     host.appendChild(
-      banner("danger", "lock", "التصويت مفتوح", "اختيارك سرّي: لا أحد — ولا الحكم على الشاشة — يعلن من صوّت لمن."),
+      banner("danger", "lock", "التصويت مفتوح", "لا يرى اللاعبون اختيارك حتى تُحسم الجولة."),
     );
+    host.appendChild(renderVoteStatus(state, g));
     const done = hasVoted(state, g, team);
     if (done) {
       host.appendChild(banner("success", "check", "تم تسجيل تصويتك", "لا يمكنك التغيير. انتظر بقية اللاعبين."));
@@ -203,7 +184,7 @@ export function renderGhareebPhone(state) {
     const targets =
       g.mode === "ffa"
         ? Object.values(state?.players || {}).filter((p) => p && p.id !== myId())
-        : roster(state, team === "a" ? "b" : "a");
+        : roster(state, otherTeam(team));
     host.appendChild(renderTargets(state, g, targets, "ghareebVote"));
     return;
   }
@@ -212,6 +193,7 @@ export function renderGhareebPhone(state) {
     host.appendChild(
       banner("danger", "bolt", "المرحلة الثانية", "سمِّ الغريب الذي داخلكم — محاولة واحدة فقط، فاختاروا بحكمة."),
     );
+    host.appendChild(renderVoteStatus(state, g));
     const done = hasVoted(state, g, team);
     if (done) {
       host.appendChild(banner("success", "check", "تم تسجيل تصويتك", "انتظر بقية الفريق."));
@@ -222,18 +204,74 @@ export function renderGhareebPhone(state) {
     return;
   }
 
-  if (g.phase === "result") {
-    const r = g.lastResult || {};
-    host.appendChild(banner(r.winner ? "success" : "info", r.winner ? "trophy" : "info", r.reason || "انتهت الجولة"));
-    return;
-  }
-
   if (g.phase === "guess") {
     host.appendChild(banner("info", "eye", "الغريب نجا هذه الجولة", "الحكم يسجّل تخمينه الآن."));
   }
 }
 
-function renderWordCard(g, team) {
+/* دوري: «أجبت» للمسؤول أولاً، ثم يُفتح «سألت» للسائل وينتقل الدور وحده */
+function renderTurnPhone(host, state, g) {
+  const me = myId();
+  const asker = nameOf(state, g.askerId);
+  const target = nameOf(state, g.targetId);
+  const act = (t) => {
+    phone?.sendRaw?.({ t });
+    phone?.sfx?.play?.("click");
+  };
+  const bigBtn = (label, iconName, t, disabled = false) =>
+    btn(label, "ds-btn--primary ds-btn--lg ds-btn--block", () => act(t), { iconName, disabled });
+
+  if (g.askerId === me) {
+    host.appendChild(banner("success", "chat", "دورك في السؤال!", `اسأل ${target} سؤالاً عن الكلمة.`));
+    host.appendChild(bigBtn("سألت", "check", "ghareebAsked", !g.answered));
+    host.appendChild(el("p", "ds-hint", g.answered ? `أجاب ${target} — اضغط «سألت» لينتقل الدور.` : `يُفتح الزر بعد أن يضغط ${target} «أجبت».`));
+  } else if (g.targetId === me) {
+    host.appendChild(banner("info", "chat", "دورك في الإجابة", `${asker} يسألك الآن.`));
+    host.appendChild(bigBtn(g.answered ? "سُجّلت إجابتك" : "أجبت", "check", "ghareebAnswered", g.answered));
+    if (g.answered) host.appendChild(el("p", "ds-hint", `بانتظار ${asker} ليضغط «سألت».`));
+  } else {
+    host.appendChild(banner("info", "timer", "استمع للأسئلة", `${asker} يسأل ${target}.`));
+  }
+
+  if (g.lastResult && !g.lastResult.winner) host.appendChild(banner("danger", "warning", g.lastResult.reason || "لم يكتمل أي تصويت"));
+  if (g.n >= 3) {
+    host.appendChild(el("p", "ds-hint", "يمكنك طلب التصويت من الزر أسفل الشاشة."));
+    // مساحة تحت المحتوى كي لا يغطّي زر طلب التصويت شيئاً
+    host.appendChild(el("div", "ds-dock-space"));
+  }
+}
+
+function renderVoteStatus(state, g) {
+  const box = el("div", "ds-cluster ds-cluster--tight");
+  if (g.calledBy) {
+    box.appendChild(el("span", "ds-hint", "طلب التصويت:"));
+    box.appendChild(playerTag(g.calledBy.name, g.calledBy.team));
+  }
+  const everyone = Object.values(state?.players || {}).filter((p) => p && !p.pseudo);
+  const done = g.mode === "ffa" ? g.voted?.all?.length || 0 : (g.voted?.a?.length || 0) + (g.voted?.b?.length || 0);
+  box.appendChild(pill("sun", "users", ` صوّت ${done} من ${everyone.length}`));
+  return box;
+}
+
+function renderRevealPhone(host, state, g) {
+  const over = g.phase === "over";
+  const r = g.lastResult || {};
+  if (!over) host.appendChild(banner(r.winner ? "success" : "info", r.winner ? "trophy" : "info", r.reason || "انتهت الجولة"));
+  host.appendChild(withIcon("h2", "ds-title ds-title--xs", "shapes", ` الكلمة كانت: ${g.word || "—"}`));
+  host.appendChild(oddBanners(state, g));
+
+  const winner = over ? g.winner : r.winner;
+  if (g.mode === "ffa") host.appendChild(pill("coral", "crown", ` الفائز: ${ffaWinner(winner)}`));
+  else {
+    const score = el("div", "ds-cluster ds-cluster--tight");
+    for (const team of ["a", "b"]) score.appendChild(teamPill(state, team, { iconName: "crown", text: String(g.points?.[team] ?? 0) }));
+    host.appendChild(score);
+  }
+
+  for (const h of historyOf(g, over ? null : r.n)) host.appendChild(historyEntry(state, h));
+}
+
+function renderWordCard(state, g, team) {
   const card = el("div", "ds-card ds-stack ds-stack--tight");
   card.appendChild(withIcon("span", "ds-pill ds-pill--dark", "eye", " كلمتك"));
   card.appendChild(el("div", "ds-word", hidden ? "•••" : g.myWord || "—"));
@@ -243,12 +281,13 @@ function renderWordCard(g, team) {
       renderGhareebPhone(phone?.getState?.());
     }, { iconName: hidden ? "eye" : "hush" }),
   );
-  if (team) card.appendChild(pill(team === "a" ? "sky" : "coral", "users", ` ${SHORT[team]}`));
+  if (team) card.appendChild(teamPill(state, team));
   return card;
 }
 
 function renderTargets(state, g, targets, type) {
   void g;
+  void state;
   const wrap = el("div", "ds-stack ds-stack--tight");
   if (!targets.length) {
     wrap.appendChild(banner("info", "warning", "لا يوجد من تصوّت عليه", "انتظر الحكم."));
@@ -256,7 +295,7 @@ function renderTargets(state, g, targets, type) {
   }
   for (const p of targets) {
     wrap.appendChild(
-      btn(` ${p.name || "لاعب"}`, "", () => send(type, p.id), { iconName: "hand" }),
+      btn(` ${p.name || "لاعب"}`, `ds-btn--team ds-btn--block ds-team-${p.team}`, () => send(type, p.id), { iconName: "hand" }),
     );
   }
   wrap.appendChild(btn(" تخطّي", "ds-btn--sm", () => send(type, ""), { iconName: "skip" }));

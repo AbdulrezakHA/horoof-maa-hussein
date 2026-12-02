@@ -18,12 +18,12 @@
   <body class="ds ds-page" data-view="off">
     <div class="ds-phone ds-team-a" id="app">
       <header class="ds-cluster ds-cluster--between">
-        <button class="ds-btn ds-btn--team" id="teamChip" type="button">
+        <button class="ds-btn ds-btn--team ds-btn--sm" id="teamChip" type="button">
           <span data-i="users"></span>
           <span id="teamName">الفريق</span>
         </button>
         <div class="ds-cluster ds-cluster--tight">
-          <button class="ds-btn ds-btn--icon" id="sfxBtn" type="button" data-sfx-toggle aria-label="كتم الأصوات">
+          <button class="ds-btn ds-btn--icon ds-btn--sm" id="sfxBtn" type="button" data-sfx-toggle aria-label="كتم الأصوات">
             <svg class="ds-icon" aria-hidden="true"><use href="/icons.svg#volume" /></svg>
           </button>
           <span class="ds-pill ds-pill--dark" id="connState" data-status="connecting">
@@ -67,17 +67,15 @@
       <section class="ds-stack" id="ghareebPhone" hidden></section>
 
       <main class="ds-stack" id="bzStage">
-        <!-- الحرف المختار (يظهر دائماً أثناء اختيار الحرف، حتى قبل كشف السؤال) -->
-        <section class="ds-letterbar" id="letterBar" hidden>
-          <span>الحرف المختار</span>
-          <b id="letterBarValue">؟</b>
-        </section>
+        <!-- خلية الحرف المختار فوق السؤال (تظهر أثناء اختيار الحرف، حتى قبل كشف السؤال) -->
+        <div class="ds-center" id="bzLetter" hidden>
+          <div class="ds-hex ds-letter-badge ds-letter-badge--sm is-selected">
+            <div class="ds-hex-in"><div class="ds-hex-face"><span class="ds-hex-letter" id="qLetter">؟</span></div></div>
+          </div>
+        </div>
 
         <!-- بطاقة السؤال (تظهر بعد كشف الحكم فقط) -->
-        <section class="ds-qpanel" id="bzQuestion" hidden>
-          <div class="ds-hex ds-letter-badge is-selected">
-            <div class="ds-hex-in"><div class="ds-hex-face"><span class="ds-hex-letter" id="qLetter">أ</span></div></div>
-          </div>
+        <section class="ds-qpanel ds-qpanel--sm" id="bzQuestion" hidden>
           <div class="ds-qpanel-text" id="qText"></div>
         </section>
 

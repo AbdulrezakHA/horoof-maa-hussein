@@ -44,6 +44,22 @@ function playerIdOnThisPhone() {
   return id;
 }
 
+/** سرّ هذا الجوال: لا يستطيع غيره الدخول بهويته. */
+function playerKeyOnThisPhone() {
+  const KEY = "horoof-player-key";
+  let key = "";
+  try {
+    key = localStorage.getItem(KEY) || "";
+  } catch {}
+  if (!key) {
+    key = [...crypto.getRandomValues(new Uint8Array(18))].map((b) => b.toString(16).padStart(2, "0")).join("");
+    try {
+      localStorage.setItem(KEY, key);
+    } catch {}
+  }
+  return key;
+}
+
 const ME = PLAYER_MODE ? playerIdOnThisPhone() : `team:${LEGACY_TEAM}`;
 
 hydrateIcons();
@@ -57,8 +73,7 @@ const el = {
   question: document.getElementById("bzQuestion"),
   qLetter: document.getElementById("qLetter"),
   qText: document.getElementById("qText"),
-  letterBar: document.getElementById("letterBar"),
-  letterBarValue: document.getElementById("letterBarValue"),
+  letter: document.getElementById("bzLetter"),
   center: document.getElementById("bzCenter"),
   bodyBox: document.getElementById("centerBody"),
   badge: document.getElementById("centerBadge"),
@@ -92,7 +107,7 @@ const el = {
 const ringCtl = ring(el.ring);
 
 const link = PLAYER_MODE
-  ? new Transport("player", room, "", { playerId: ME })
+  ? new Transport("player", room, "", { playerId: ME, playerKey: playerKeyOnThisPhone() })
   : new Transport("buzzer", room, "", { team: LEGACY_TEAM });
 
 initTabooPhone({
@@ -536,23 +551,19 @@ function render() {
     return;
   }
 
-  // السؤال: يظهر فقط بعد كشف الحكم
-  const q = state?.current?.question;
+  // الحرف والسؤال يخصّان «حروف مع حسين» وحدها: ينتهيان بانتهائها
+  const huroofOn = game === "huroof";
+  const q = huroofOn ? state?.current?.question : null;
   const revealed = !!state?.current?.revealed && !!q;
+  show(el.letter, !!q?.letter);
+  if (el.qLetter) el.qLetter.textContent = q?.letter || "؟";
   show(el.question, revealed);
-  if (el.qLetter) el.qLetter.textContent = revealed ? q.letter || "؟" : "";
   if (el.qText) el.qText.textContent = revealed ? q.text || "" : "";
-
-  // الحرف المختار يظهر دائماً
-  const selectedLetter = state?.current?.question?.letter || "";
-  if (el.letterBar) {
-    show(el.letterBar, !!selectedLetter);
-    if (el.letterBarValue) el.letterBarValue.textContent = selectedLetter || "؟";
-  }
+  if (el.stats && !huroofOn) show(el.stats, false);
 
   paint(derive(state));
 
-  const timer = state?.current?.timer;
+  const timer = huroofOn ? state?.current?.timer : null;
   if (timer?.running) {
     if (timer.endsAt !== clockEndsAt) {
       clockEndsAt = timer.endsAt;

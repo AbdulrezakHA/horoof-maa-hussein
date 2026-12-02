@@ -48,7 +48,19 @@ export class Transport {
     ws.onopen = () => {
       this.retry = 0;
       this.onStatus("online");
-      ws.send(JSON.stringify({ t: "hello", role: this.role, room: this.room, pairCode: this.pairCode, ...this.extra }));
+      // منشئ الغرفة (أونلاين) يحمل مفتاحها على جهازه: شاشته ترى رمز الحكم، ولوحة حكمه تدخل بلا رمز
+      let hostKey;
+      if (this.role === "screen" || this.role === "referee") {
+        try {
+          hostKey = localStorage.getItem(`hive-host-${this.room}`) || undefined;
+        } catch {}
+      }
+      ws.send(JSON.stringify({ t: "hello", role: this.role, room: this.room, pairCode: this.pairCode, hostKey, ...this.extra }));
+      // نبض دوري: يُبقي الاتصال حيّاً عبر وسطاء الاستضافة، ويمنع نوم الخادم أثناء الجلسة
+      clearInterval(this.heartbeat);
+      this.heartbeat = setInterval(() => {
+        if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ t: "ping" }));
+      }, 25000);
       while (this.queue.length) ws.send(this.queue.shift());
     };
 
@@ -64,6 +76,10 @@ export class Transport {
         this.onState(msg);
       } else if (msg.t === "pong") {
         this.serverOffset = msg.serverTime - Date.now();
+      } else if (msg.t === "noroom") {
+        // الغرفة انتهت أو الرمز خاطئ: نعود إلى شاشة البداية
+        this.closed = true;
+        location.replace(`/?missing=${encodeURIComponent(msg.room || "")}`);
       } else if (msg.t === "pairing") {
         this.onPairing(msg);
       } else if (msg.t === "buzzed") {
@@ -74,6 +90,7 @@ export class Transport {
     };
 
     ws.onclose = () => {
+      clearInterval(this.heartbeat);
       this.ws = null;
       this.onStatus("offline");
       this.scheduleReconnect();

@@ -49,9 +49,10 @@
           </defs>
 
           <!-- خلفية اللوحة: الجانبان للفريق الثاني، والأعلى والأسفل للفريق الأول (كالتصميم الأصلي) -->
+          <!-- الخلايا مصغّرة إلى 0.93، فيمتدّ طرفا القطرين الأيسرين حتى يختفيا تحت أول خلية -->
           <rect id="bgLeft" class="ds-tvbg-left" x="-200" y="-100" width="1336" height="1280" />
-          <polygon id="polyTop" class="ds-tvgoal" points="962.92 231.1 172.81 231.1 0 0 1135.72 0 962.92 231.1" />
-          <polygon id="polyBottom" class="ds-tvgoal" points="172.81 848.9 962.92 848.9 1135.72 1080 0 1080 172.81 848.9" />
+          <polygon id="polyTop" class="ds-tvgoal" points="962.92 231.1 282 253 215 287.5 0 0 1135.72 0 962.92 231.1" />
+          <polygon id="polyBottom" class="ds-tvgoal" points="215 792.5 282 827.7 962.92 848.9 1135.72 1080 0 1080 215 792.5" />
           <rect id="bgRight" class="ds-tvbg-right" x="1135.72" y="-100" width="1800" height="1280" />
 
           <!-- الخلايا الـ 25 -->
@@ -330,7 +331,10 @@
 
       <!-- الاستقبال: رموز الدخول للحكم واللاعبين -->
       <div class="ds-tvlayer ds-tvlayer--solid" id="lobby">
-        <span class="ds-pill ds-pill--sun"><svg class="ds-icon" aria-hidden="true"><use href="/icons.svg#qr" /></svg>لوحة التحكم للجوال</span>
+        <div class="ds-cluster ds-cluster--center">
+          <span class="ds-pill ds-pill--sun"><svg class="ds-icon" aria-hidden="true"><use href="/icons.svg#qr" /></svg>لوحة التحكم للجوال</span>
+          <span class="ds-pill ds-pill--dark" id="lobbyRoomPill" hidden><span>رمز الغرفة</span><b id="lobbyRoomCode"></b></span>
+        </div>
         <h2 class="ds-title">امسح الرموز للدخول</h2>
         <div class="ds-cluster ds-cluster--center">
           <div class="ds-card" id="qrCardRef">
@@ -375,7 +379,7 @@
           </div>
         </div>
         <div class="ds-cluster ds-cluster--center">
-          <span class="ds-pill ds-pill--dark"><span>رمز التحقق</span><b class="ds-code" id="lobbyPairCode">------</b></span>
+          <span class="ds-pill ds-pill--dark" id="lobbyPairPill"><span>رمز التحقق</span><b class="ds-code" id="lobbyPairCode">------</b></span>
           <div class="ds-banner ds-banner--info" id="lobbyStatus">
             <span class="ds-banner-icon"><svg class="ds-icon" id="lobbyStatusIcon" aria-hidden="true"><use href="/icons.svg#timer" /></svg></span>
             <span id="lobbyStatusText">بانتظار مسح الرمز من الجوال…</span>

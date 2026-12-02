@@ -1,4 +1,8 @@
 import { icon } from "./ds.js";
+import {
+  el, withIcon, playerTag, teamPill, teamName, nameOf, otherTeam,
+  voteGroups, voteRows, historyEntry, historyOf, oddBanners, ffaWinner,
+} from "./ghareeb-ui.js";
 
 /* =========================================================================
    في بينا غريب — لوحة الحكم
@@ -6,8 +10,6 @@ import { icon } from "./ds.js";
    لذلك هذا الملف هو المكان الوحيد الذي يُعرض فيه الغريب وكلمته.
    ========================================================================= */
 
-const TEAM = { a: "الفريق الأزرق", b: "الفريق الأحمر" };
-const SHORT = { a: "الأزرق", b: "الأحمر" };
 const MODES = [
   ["teams", "بالفرق", "لكل فريق غريب خاص به — والنقاط تُحسب لسهرة الفرق"],
   ["ffa", "الكل ضد الكل", "غريب واحد فقط — للّعب والتسلية بلا نقاط"],
@@ -19,23 +21,9 @@ let picked = null;
 let modeDraft = "teams";
 let revealOdd = false;
 let guessDraft = "";
+let votesOpen = false; // هل طيّة «تصويتات هذه الجولة» مفتوحة؟
 
 /* ------------------------------- أدوات ------------------------------- */
-
-function el(tag, cls, text) {
-  const node = document.createElement(tag);
-  if (cls) node.className = cls;
-  if (text != null) node.textContent = text;
-  return node;
-}
-
-function withIcon(tag, cls, name, text) {
-  const node = el(tag, cls);
-  const svg = name ? icon(name) : null;
-  if (svg) node.appendChild(svg);
-  if (text != null) node.appendChild(document.createTextNode(text));
-  return node;
-}
 
 function btn(label, cls, onClick, opts = {}) {
   const node = withIcon("button", ["ds-btn", cls].filter(Boolean).join(" "), opts.iconName || "", label);
@@ -70,31 +58,6 @@ function hint(iconName, text) {
 
 function chip(active, iconName, text) {
   return withIcon("span", `ds-chip${active ? " ds-chip--right" : " ds-chip--skip"}`, iconName, text);
-}
-
-function playerTag(name, online = true) {
-  const node = el("span", `ds-player${online ? "" : " is-offline"}`);
-  node.appendChild(el("span", "ds-avatar", (name || "؟").trim().charAt(0)));
-  node.appendChild(el("span", null, name || "لاعب"));
-  return node;
-}
-
-function playerName(state, id) {
-  if (!id) return "—";
-  return state?.players?.[id]?.name || "لاعب";
-}
-
-function members(state, team) {
-  return Object.values(state?.players || {}).filter((p) => p && p.team === team);
-}
-
-function needVotes(state, team) {
-  const count = members(state, team).length;
-  return Math.floor(count / 2) + 1;
-}
-
-function votedCount(g, team) {
-  return Object.keys(g?.ballots?.[team] || {}).length;
 }
 
 /* --------------------------- المجالات --------------------------- */
@@ -135,16 +98,17 @@ export function renderGhareeb() {
   }
 
   host.appendChild(renderHeader(state, g));
-  if (!["rules", "over"].includes(g.phase)) host.appendChild(renderWords(state, g));
 
   if (g.phase === "rules") host.appendChild(renderRules(state, g));
   else if (g.phase === "deal") host.appendChild(renderDeal(state, g));
   else if (g.phase === "turn") host.appendChild(renderTurn(state, g));
-  else if (g.phase === "vote") host.appendChild(renderVote(state, g));
+  else if (g.phase === "vote" || g.phase === "p2") host.appendChild(renderVote(state, g));
   else if (g.phase === "guess") host.appendChild(renderGuess(state, g));
-  else if (g.phase === "p2") host.appendChild(renderPhase2(state, g));
   else if (g.phase === "result") host.appendChild(renderResult(state, g));
   else if (g.phase === "over") host.appendChild(renderOver(state, g));
+
+  // تحت لوحة المرحلة كي يبقى الإجراء المطلوب ظاهراً أولاً على الجوال
+  if (!["rules", "result", "over"].includes(g.phase)) host.appendChild(renderWords(state, g));
 
   host.appendChild(renderFooter(state, g));
 }
@@ -221,11 +185,11 @@ function renderHeader(state, g) {
   head.appendChild(pill("sky", "eye", g.mode === "ffa" ? " الكل ضد الكل" : " بالفرق"));
   head.appendChild(pill("sky", "hash", ` الدور ${g.n || 0}`));
   if (g.mode === "teams") {
-    head.appendChild(pill("mint", "crown", ` النقاط ${g.points?.a ?? 0} — ${g.points?.b ?? 0}`));
-  }
-  head.appendChild(pill("coral", "hand", ` طلبات التصويت ${SHORT.a} ${g.requests?.a ?? 0} / ${SHORT.b} ${g.requests?.b ?? 0}`));
-  if (["turn", "vote", "p2", "result"].includes(g.phase)) {
-    head.appendChild(pill("sun", "target", ` محاولات ${SHORT.a} ${g.chances?.a ?? 0} / ${SHORT.b} ${g.chances?.b ?? 0}`));
+    for (const team of ["a", "b"]) {
+      head.appendChild(
+        teamPill(state, team, { text: `· نقاط ${g.points?.[team] ?? 0} · محاولات ${g.chances?.[team] ?? 0} · طلبات ${g.requests?.[team] ?? 0}` }),
+      );
+    }
   }
   return head;
 }
@@ -237,19 +201,19 @@ function renderWords(state, g) {
   box.appendChild(title("الغريب وكلمات اللاعبين (لك وحدك)", "eye"));
   if (g.word) box.appendChild(hint("shapes", `الكلمة المشتركة: ${g.word}${g.fieldName ? ` — المجال: ${g.fieldName}` : ""}`));
   const reqs = Object.entries(g.requestsBy || {});
-  if (reqs.length) box.appendChild(hint("hand", "طلبات التصويت: " + reqs.map(([id, n]) => `${playerName(state, id)} (${n})`).join("، ")));
-  const teams = g.mode === "ffa" ? [["all", "كل اللاعبين"]] : [["a", TEAM.a], ["b", TEAM.b]];
+  if (reqs.length) box.appendChild(hint("hand", "طلبات التصويت: " + reqs.map(([id, n]) => `${nameOf(state, id)} (${n})`).join("، ")));
+  const teams = g.mode === "ffa" ? [["all", "كل اللاعبين"]] : [["a", teamName(state, "a")], ["b", teamName(state, "b")]];
   for (const [team, label] of teams) {
     const list = Object.values(state?.players || {}).filter((p) => p && !p.pseudo && (team === "all" || p.team === team));
     const group = el("div", "ds-stack ds-stack--tight");
-    group.appendChild(el("span", "ds-label", label));
+    group.appendChild(team === "all" ? el("span", "ds-label", label) : teamPill(state, team));
     if (!list.length) group.appendChild(el("span", "ds-hint", "لا يوجد لاعبون"));
     for (const p of list) {
       const oddId = g.mode === "ffa" ? g.odd?.a : g.odd?.[p.team];
       const isOdd = !!oddId && oddId === p.id;
       const word = isOdd ? (g.mode === "ffa" ? g.oddWord?.a : g.oddWord?.[p.team]) : g.word;
       const row = el("div", "ds-row");
-      row.appendChild(playerTag(p.name));
+      row.appendChild(playerTag(p.name, p.team));
       row.appendChild(el("span", "ds-text", word || "—"));
       if (isOdd) row.appendChild(pill("coral", "eye", " الغريب"));
       group.appendChild(row);
@@ -271,7 +235,8 @@ function renderRules(state, g) {
   const items = [
     "كل لاعب يرى كلمته على هاتفه لثوانٍ ثم تختفي، فلا تبقى الكلمة أمام أحد.",
     "الأدوار تتبادل: لاعب عشوائي من فريق يسأل لاعباً عشوائياً من الفريق الآخر عن الكلمة.",
-    "من الدور الثالث يمكن فتح تصويت. التصويت سرّي تماماً: لا أحد يرى اختيار الآخرين.",
+    "المسؤول يضغط «أجبت» على جواله، ثم السائل «سألت»، فيبدأ الدور التالي وحده.",
+    "من الدور الثالث يمكن فتح تصويت. لا يرى اللاعبون اختيارات بعضهم حتى تُحسم الجولة، ويُغلق التصويت حين يصوّت الجميع.",
     "في وضع الفرق يصوّت كل فريق على غريب الفريق الآخر، والأغلبية = نصف الفريق + واحد.",
     "الإصابة تكسب النقطة. الخطأ يحرق محاولة من محاولتين، والثانية الخطأ تخسر النقطة فوراً.",
     "إذا كشف الفريقان غريب الخصم في جولة واحدة — أو أحرق كلاهما محاولته الثانية — تبدأ المرحلة الثانية.",
@@ -303,12 +268,7 @@ function renderDeal(state, g) {
 
   if (revealOdd) {
     const box = el("div", "ds-stack ds-stack--tight");
-    if (g.mode === "ffa") {
-      box.appendChild(banner("danger", "eye", `الغريب: ${playerName(state, g.odd?.a)}`, `كلمته: ${g.oddWord?.a || "—"}`));
-    } else {
-      box.appendChild(banner("danger", "eye", `غريب ${SHORT.a}: ${playerName(state, g.odd?.a)}`, `كلمته: ${g.oddWord?.a || "—"}`));
-      box.appendChild(banner("danger", "eye", `غريب ${SHORT.b}: ${playerName(state, g.odd?.b)}`, `كلمته: ${g.oddWord?.b || "—"}`));
-    }
+    box.appendChild(oddBanners(state, g));
     box.appendChild(hint("shapes", `الكلمة المشتركة: ${g.word || "—"}`));
     wrap.appendChild(box);
   }
@@ -321,60 +281,80 @@ function renderDeal(state, g) {
 
 function renderTurn(state, g) {
   const wrap = el("div", "ds-stack");
-  const asker = playerName(state, g.askerId);
-  const target = playerName(state, g.targetId);
-  wrap.appendChild(
-    banner("info", "chat", `دور ${g.n}: ${asker} يسأل ${target}`, `سؤال من ${SHORT[g.askTeam] || "—"} — ويتبادلون الأدوار بعدها.`),
-  );
+  const asker = nameOf(state, g.askerId);
+  const target = nameOf(state, g.targetId);
+  wrap.appendChild(banner("info", "chat", `دور ${g.n}: ${asker} يسأل ${target}`, `السؤال من ${teamName(state, g.askTeam)}`));
+
+  const status = el("div", "ds-cluster ds-cluster--tight");
+  status.appendChild(chip(g.answered, g.answered ? "check" : "timer", g.answered ? ` ${target}: أجاب` : ` ${target}: لم يضغط «أجبت»`));
+  status.appendChild(chip(false, "timer", g.answered ? ` ${asker}: بانتظار «سألت»` : ` ${asker}: «سألت» مقفل`));
+  wrap.appendChild(status);
 
   if (g.lastResult && !g.lastResult.winner) {
     wrap.appendChild(banner("danger", "warning", g.lastResult.reason || "لم يكتمل أي تصويت"));
   }
 
-  const actions = el("div", "ds-cluster");
-  actions.appendChild(btn("الدور التالي", "ds-btn--primary", () => ctx.act("ghareebNextTurn"), { iconName: "swap" }));
-  wrap.appendChild(actions);
+  wrap.appendChild(hint("info", "الدور ينتقل وحده من جوالي اللاعبين."));
+  wrap.appendChild(btn("تجاوز الدور", "ds-btn--sm", () => ctx.act("ghareebNextTurn"), { iconName: "skip" }));
   wrap.appendChild(
     hint("target", g.n < 3 ? "التصويت يبدأ من جوالات اللاعبين ابتداءً من الدور 3." : "التصويت يبدأ حين يطلبه أحد اللاعبين من جواله (زر أسفل شاشته)."),
   );
+
+  const past = historyOf(g, (g.rounds?.length || 0) + 1);
+  if (past.length) {
+    const fold = el("details", "ds-collapse");
+    fold.open = votesOpen;
+    fold.addEventListener("toggle", () => {
+      votesOpen = fold.open;
+    });
+    fold.appendChild(withIcon("summary", null, "scroll", ` تصويتات هذه الجولة (${past.length})`));
+    const list = el("div", "ds-stack");
+    for (const h of past) list.appendChild(historyEntry(state, h));
+    fold.appendChild(list);
+    wrap.appendChild(fold);
+  }
   return wrap;
 }
 
-/* ------------------------------ التصويت ------------------------------ */
+/* ------------------------- التصويت (والمرحلة ٢) ------------------------- */
 
 function renderVote(state, g) {
   const wrap = el("div", "ds-stack");
-  wrap.appendChild(
-    banner("danger", "lock", "التصويت مفتوح — سرّي تماماً.", "لا أحد يرى اختيار الآخرين، وكل التصويتات تُكشف بعد نهاية اللعبة."),
-  );
+  const p2 = g.phase === "p2";
+  const voters = Object.values(state?.players || {}).filter((p) => p && !p.pseudo && (g.mode === "ffa" || p.team === "a" || p.team === "b"));
+  const groups = voteGroups({ mode: g.mode, p2, odd: g.odd, voters, ballots: g.ballots });
+  const waiting = groups.flatMap((group) => group.voters.filter((v) => !Object.prototype.hasOwnProperty.call(group.ballots, v.id)));
 
-  if (g.mode === "ffa") {
-    const total = Object.keys(state?.players || {}).length;
-    wrap.appendChild(hint("info", `صوّت ${Object.keys(g.ballots?.all || {}).length} من ${total} — المطلوب ${Math.floor(total / 2) + 1}.`));
-  } else {
-    wrap.appendChild(hint("info", "الأغلبية المطلوبة: نصف الفريق + صوت واحد."));
-    for (const team of ["a", "b"]) {
-      const all = members(state, team);
-      const box = el("div", `ds-card ds-team-${team} ds-stack ds-stack--tight`);
-      box.appendChild(
-        withIcon("h4", "ds-team-name", "users", ` ${TEAM[team]} — صوّت ${votedCount(g, team)} من ${all.length} (المطلوب ${needVotes(state, team)})`),
-      );
-      const row = el("div", "ds-cluster ds-cluster--tight");
-      for (const p of all) {
-        const did = Object.prototype.hasOwnProperty.call(g.ballots?.[team] || {}, p.id);
-        row.appendChild(playerTag(p.name));
-        row.appendChild(chip(did, did ? "check" : "timer", did ? " صوّت" : " ينتظر"));
-      }
-      if (!all.length) row.appendChild(el("span", "ds-hint", "لا يوجد لاعبون في هذا الفريق"));
-      box.appendChild(row);
-      wrap.appendChild(box);
-    }
+  // الخلاصة أولاً: لا يحتاج الحكم أن يفتّش ليعرف من بقي
+  wrap.appendChild(
+    banner(
+      waiting.length ? "danger" : "success",
+      waiting.length ? "timer" : "check",
+      `${p2 ? "المرحلة الثانية — " : ""}صوّت ${voters.length - waiting.length} من ${voters.length}`,
+      waiting.length ? `ينتظر: ${waiting.map((v) => v.name).join("، ")}` : "صوّت الجميع",
+    ),
+  );
+  if (g.calledBy) {
+    const line = el("div", "ds-cluster ds-cluster--tight");
+    line.appendChild(el("span", "ds-hint", "طلب التصويت:"));
+    line.appendChild(playerTag(g.calledBy.name, g.calledBy.team));
+    wrap.appendChild(line);
   }
 
+  const lookup = (id) => ({ name: nameOf(state, id), team: state?.players?.[id]?.team });
+  for (const group of groups) {
+    const box = el("div", "ds-stack ds-stack--tight");
+    const done = group.voters.filter((v) => Object.prototype.hasOwnProperty.call(group.ballots, v.id)).length;
+    const count = `${done} / ${group.voters.length} (المطلوب ${Math.floor(group.voters.length / 2) + 1})`;
+    box.appendChild(group.team ? teamPill(state, group.team, { text: `· ${count}` }) : pill("sky", "users", ` ${count}`));
+    box.appendChild(voteRows(group, lookup, { open: true }));
+    wrap.appendChild(box);
+  }
+
+  wrap.appendChild(hint("info", p2 ? "كل فريق يسمّي الغريب الذي داخله. يُغلق التصويت وحده حين يصوّت الجميع." : "يُغلق التصويت وحده حين يصوّت الجميع."));
   wrap.appendChild(
-    btn("أغلق التصويت وأظهر النتيجة", "ds-btn--primary", () => ctx.act("ghareebVoteClose"), { iconName: "check" }),
+    btn("أغلق التصويت", "ds-btn--sm", () => ctx.act(p2 ? "ghareebP2Close" : "ghareebVoteClose"), { iconName: "check" }),
   );
-  wrap.appendChild(hint("timer", "من لم يصوّت يُحسب متخطياً — لا تنتظروا أحداً إن أردتم المضي."));
   return wrap;
 }
 
@@ -411,57 +391,39 @@ function renderGuess(state, g) {
   return wrap;
 }
 
-/* --------------------------- المرحلة الثانية --------------------------- */
+/* ------------------------------- النتيجة ------------------------------- */
 
-function renderPhase2(state, g) {
-  const wrap = el("div", "ds-stack");
-  wrap.appendChild(
-    banner("danger", "bolt", "المرحلة الثانية — موت مفاجئ.", "كل فريق يسمّي الغريب الذي داخله هو: محاولة واحدة، من يصب يكسب ومن يخطئ يخسر."),
-  );
-
-  for (const team of ["a", "b"]) {
-    const all = members(state, team);
-    const box = el("div", `ds-card ds-team-${team} ds-stack ds-stack--tight`);
-    box.appendChild(
-      withIcon("h4", "ds-team-name", "users", ` ${TEAM[team]} — صوّت ${votedCount(g, team)} من ${all.length} (المطلوب ${needVotes(state, team)})`),
-    );
-    const row = el("div", "ds-cluster ds-cluster--tight");
-    for (const p of all) {
-      const did = Object.prototype.hasOwnProperty.call(g.ballots?.[team] || {}, p.id);
-      row.appendChild(playerTag(p.name));
-      row.appendChild(chip(did, did ? "check" : "timer", did ? " صوّت" : " ينتظر"));
-    }
-    if (!all.length) row.appendChild(el("span", "ds-hint", "لا يوجد لاعبون في هذا الفريق"));
-    box.appendChild(row);
-    wrap.appendChild(box);
-  }
-
-  wrap.appendChild(btn("أغلق المرحلة الثانية", "ds-btn--primary", () => ctx.act("ghareebP2Close"), { iconName: "check" }));
-  return wrap;
+function scorePills(state, g) {
+  const score = el("div", "ds-cluster ds-cluster--tight");
+  for (const team of ["a", "b"]) score.appendChild(teamPill(state, team, { iconName: "crown", text: String(g.points?.[team] ?? 0) }));
+  return score;
 }
 
-/* ------------------------------- النتيجة ------------------------------- */
+function historyList(state, list) {
+  const box = el("div", "ds-stack");
+  for (const h of list) box.appendChild(historyEntry(state, h));
+  return box;
+}
 
 function renderResult(state, g) {
   const wrap = el("div", "ds-stack");
   const r = g.lastResult || {};
   wrap.appendChild(banner(r.winner ? "success" : "info", r.winner ? "trophy" : "info", r.reason || "انتهت الجولة"));
-
-  const score = el("div", "ds-cluster ds-cluster--tight");
-  if (g.mode === "teams") {
-    score.appendChild(pill("mint", "crown", ` ${SHORT.a} ${g.points?.a ?? 0}`));
-    score.appendChild(pill("mint", "crown", ` ${SHORT.b} ${g.points?.b ?? 0}`));
-    score.appendChild(pill("sun", "target", ` محاولات ${SHORT.a} ${g.chances?.a ?? 0} / ${SHORT.b} ${g.chances?.b ?? 0}`));
-  } else {
-    score.appendChild(pill("coral", "eye", ` الفائز: ${r.winner === "players" ? "اللاعبون" : r.winner === "odd" ? "الغريب" : "—"}`));
-    if (g.odd?.a) score.appendChild(pill("dark", "eye", ` الغريب: ${playerName(state, g.odd.a)}`));
-  }
-  wrap.appendChild(score);
+  if (g.mode === "teams") wrap.appendChild(scorePills(state, g));
+  else wrap.appendChild(pill("coral", "crown", ` الفائز: ${ffaWinner(r.winner)}`));
 
   const actions = el("div", "ds-cluster");
   actions.appendChild(btn("جولة جديدة", "ds-btn--primary", () => ctx.act("ghareebDeal"), { iconName: "gift" }));
-  actions.appendChild(btn("إنهاء اللعبة", "ds-btn--danger", () => ctx.act("ghareebEnd"), { iconName: "flag" }));
+  actions.appendChild(btn("إنهاء اللعبة", "ds-btn--danger", () => ctx.act("ghareebEnd"), { iconName: "close" }));
   wrap.appendChild(actions);
+
+  wrap.appendChild(oddBanners(state, g));
+  wrap.appendChild(hint("shapes", `الكلمة المشتركة: ${g.word || "—"}`));
+  const history = historyOf(g, r.n);
+  if (history.length) {
+    wrap.appendChild(title("من صوّت على من", "lock"));
+    wrap.appendChild(historyList(state, history));
+  }
   return wrap;
 }
 
@@ -469,50 +431,22 @@ function renderResult(state, g) {
 
 function renderOver(state, g) {
   const wrap = el("div", "ds-stack");
-  wrap.appendChild(banner("success", "trophy", "انتهت اللعبة — الآن يُكشف كل شيء.", "الكلمة، الغريب، وكل تصويت جرى في السرّ."));
+  wrap.appendChild(banner("success", "trophy", "انتهت اللعبة — الآن يُكشف كل شيء.", "الكلمة، الغريب، وكل تصويت جرى."));
 
-  if (g.mode === "ffa") {
-    wrap.appendChild(banner("info", "eye", `الغريب: ${playerName(state, g.odd?.a)}`, `كلمته: ${g.oddWord?.a || "—"}`));
-    wrap.appendChild(hint("shapes", `الكلمة المشتركة: ${g.word || "—"}`));
-    wrap.appendChild(pill("coral", "crown", ` الفائز: ${g.winner === "players" ? "اللاعبون" : g.winner === "odd" ? "الغريب" : "—"}`));
-  } else {
-    wrap.appendChild(banner("info", "eye", `غريب ${SHORT.a}: ${playerName(state, g.odd?.a)}`, `كلمته: ${g.oddWord?.a || "—"}`));
-    wrap.appendChild(banner("info", "eye", `غريب ${SHORT.b}: ${playerName(state, g.odd?.b)}`, `كلمته: ${g.oddWord?.b || "—"}`));
-    wrap.appendChild(hint("shapes", `الكلمة المشتركة: ${g.word || "—"}`));
-    wrap.appendChild(pill("mint", "crown", ` النقاط ${g.points?.a ?? 0} — ${g.points?.b ?? 0}`));
-  }
-
-  const rounds = Array.isArray(g.rounds) ? g.rounds : [];
-  if (rounds.length) {
-    wrap.appendChild(title("جولات اللعب", "scroll"));
-    const grid = el("div", "ds-grid");
-    rounds.forEach((r, i) => {
-      const card = el("div", "ds-card");
-      card.appendChild(withIcon("h4", "ds-section-title", r.winner ? "trophy" : "info", ` الجولة ${r.n ?? i + 1}`));
-      card.appendChild(el("p", "ds-hint", r.reason || "بلا تصويت"));
-      grid.appendChild(card);
-    });
-    wrap.appendChild(grid);
-  }
-
-  const history = Array.isArray(g.history) ? g.history : [];
-  if (history.length) {
-    wrap.appendChild(title("كل التصويتات", "lock"));
-    const list = el("ul", "ds-list");
-    history.forEach((h) => {
-      const votes = { ...(h?.ballots?.a || {}), ...(h?.ballots?.b || {}), ...(h?.ballots?.all || {}) };
-      const parts = Object.entries(votes).map(([voterId, targetId]) =>
-        targetId ? `${playerName(state, voterId)} صوّت لـ ${playerName(state, targetId)}` : `${playerName(state, voterId)} تخطّى`,
-      );
-      if (parts.length) list.appendChild(el("li", "ds-list-item", `جولة تصويت ${h.round ?? "—"}${h.p2 ? " (المرحلة 2)" : ""}: ${parts.join(" • ")}`));
-    });
-    if (list.children.length) wrap.appendChild(list);
-  }
+  wrap.appendChild(oddBanners(state, g));
+  wrap.appendChild(hint("shapes", `الكلمة المشتركة: ${g.word || "—"}`));
+  wrap.appendChild(g.mode === "ffa" ? pill("coral", "crown", ` الفائز: ${ffaWinner(g.winner)}`) : scorePills(state, g));
 
   const actions = el("div", "ds-cluster");
-  actions.appendChild(btn("لعبة جديدة", "ds-btn--primary", () => ctx.act("ghareebReset"), { iconName: "refresh" }));
+  actions.appendChild(btn("لعبة جديدة", "ds-btn--primary", () => ctx.act("ghareebReset"), { iconName: "undo" }));
   actions.appendChild(btn("العودة للألعاب", "", () => ctx?.goHome?.(), { iconName: "arrow" }));
   wrap.appendChild(actions);
+
+  const history = historyOf(g);
+  if (history.length) {
+    wrap.appendChild(title("كل التصويتات", "lock"));
+    wrap.appendChild(historyList(state, history));
+  }
   return wrap;
 }
 

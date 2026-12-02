@@ -14,7 +14,9 @@
  *  - المرحلة ٢: محاولة واحدة لكل فريق لتسمية الغريب داخل فريقه.
  *    الخطأ يعطي النقطة للفريق الآخر، ونجاح الاثنين أو فشل الاثنين = تعادل (نقطة لكل فريق).
  *  - التصويت يُفتح من الدور الثالث فصاعداً.
- *  - لا كشف لأي أصوات أثناء اللعب — الكشف الكامل عند نهاية اللعبة فقط.
+ *  - لا كشف لأي أصوات أثناء الجولة — يُكشف كل شيء حين تُحسم الجولة وعند نهاية اللعبة.
+ *  - التصويت يُغلق وحده حين يصوّت الجميع (وللحكم زر احتياطي لإغلاقه).
+ *  - الدور يمشي من الجوالات: المسؤول يضغط «أجبت» ثم السائل «سألت».
  */
 
 /** عدد الفرص في المرحلة الأولى (لكل فريق). */
@@ -50,6 +52,8 @@ export function createGhareeb() {
     askTeam: null, // الفريق الذي يسأل الآن: a | b
     askerId: null,
     targetId: null,
+    answered: false, // هل ضغط المسؤول «أجبت» في هذا الدور؟
+    calledBy: null, // من طلب التصويت الجاري: { id, name, team }
     bag: { askers: { a: [], b: [] }, targets: { a: [], b: [] } }, // حجر العشوائية العادلة
     // --- التصويت (سرّي بالكامل) ---
     ballots: { a: {}, b: {}, all: {} }, // { team: { playerId: targetId|"" } }
@@ -61,7 +65,7 @@ export function createGhareeb() {
     rounds: [], // [{ n, winner: 'a'|'b'|'draw', reason, word, fieldName, odd }]
     points: { a: 0, b: 0 }, // نقاط هذه اللعبة (مجموع الجولات)
     lastResult: null, // نتيجة آخر جولة (للعرض)
-    history: [], // سجل كل جولة تصويت — لا يُكشف إلا عند النهاية
+    history: [], // سجل كل تصويت — لا يُكشف إلا بعد حسم الجولة
     winner: null, // a | b | draw | 'odd' (في الوضع الفردي: فوز الغريب)
     finisher: null, // 'players' | 'odd' (الوضع الفردي)
     guessOpen: false, // الوضع الفردي: هل يخمّن الغريب الكلمة؟
@@ -153,6 +157,20 @@ export function canVote(g, state, playerId) {
   return p.team === "a" || p.team === "b";
 }
 
+/** من يحقّ لهم التصويت. */
+export function ghareebVoters(state, g) {
+  if (g.mode === "ffa") return Object.values(state.players || {}).filter((p) => !p.pseudo);
+  return [...teamPlayers(state, "a"), ...teamPlayers(state, "b")];
+}
+
+const ballotsOf = (g, voter) => (g.mode === "ffa" ? g.ballots.all : g.ballots[voter.team]) || {};
+
+/** هل صوّت (أو تخطّى) كل من يحقّ له؟ */
+function everyoneVoted(state, g) {
+  const voters = ghareebVoters(state, g);
+  return voters.length > 0 && voters.every((p) => Object.prototype.hasOwnProperty.call(ballotsOf(g, p), p.id));
+}
+
 /** نتيجة تصويت فريق: الهدف الفائز إن تجاوز الأغلبية، وإلا null (تصويت لم يمرّ). */
 function passedBallot(g, team, count) {
   const need = majorityOf(count);
@@ -177,6 +195,8 @@ function passedBallot(g, team, count) {
  * يعيد { winner: 'a'|'b'|'draw'|null, reason, next: 'turn'|'p2'|'result' }
  */
 function resolveVote(st, g) {
+  const nameA = st.teams?.a?.name || "الفريق الأول";
+  const nameB = st.teams?.b?.name || "الفريق الثاني";
   const nA = teamPlayers(st, "a").length;
   const nB = teamPlayers(st, "b").length;
 
@@ -217,8 +237,8 @@ function resolveVote(st, g) {
     if (aRight && bRight) return { winner: "draw", reason: "أصاب الفريقان غريبهما — تعادل", next: "result" };
     if (!aRight && !bRight) return { winner: "draw", reason: "أخطأ الفريقان — تعادل", next: "result" };
     return aRight
-      ? { winner: "a", reason: "أصاب الأزرق غريبه", next: "result" }
-      : { winner: "b", reason: "أصاب الأحمر غريبه", next: "result" };
+      ? { winner: "a", reason: `أصاب ${nameA} غريبه`, next: "result" }
+      : { winner: "b", reason: `أصاب ${nameB} غريبه`, next: "result" };
   }
 
   // ---------- المرحلة ١ ----------
@@ -228,8 +248,8 @@ function resolveVote(st, g) {
   const bFound = bTarget && bTarget === g.odd.a;
 
   if (aFound && bFound) return { winner: null, reason: "أصاب الفريقان معاً — إلى المرحلة الثانية", next: "p2" };
-  if (aFound) return { winner: "a", reason: "كشف الفريق الأزرق غريب الخصم", next: "result" };
-  if (bFound) return { winner: "b", reason: "كشف الفريق الأحمر غريب الخصم", next: "result" };
+  if (aFound) return { winner: "a", reason: `${nameA} كشف غريب الخصم`, next: "result" };
+  if (bFound) return { winner: "b", reason: `${nameB} كشف غريب الخصم`, next: "result" };
 
   // لم يصب أحد: كل فريق صوّت فعلياً يحرق فرصة
   if (aTarget) g.chances.a = Math.max(0, g.chances.a - 1);
@@ -238,16 +258,21 @@ function resolveVote(st, g) {
   const aOut = g.chances.a <= 0;
   const bOut = g.chances.b <= 0;
   if (aOut && bOut) return { winner: null, reason: "أحرق الفريقان فرصتيهما — إلى المرحلة الثانية", next: "p2" };
-  if (aOut) return { winner: "b", reason: "أحرق الأزرق فرصتيه — النقطة للحمر", next: "result" };
-  if (bOut) return { winner: "a", reason: "أحرق الأحمر فرصتيه — النقطة للأزرق", next: "result" };
+  if (aOut) return { winner: "b", reason: `${nameA} أحرق فرصتيه — النقطة لـ${nameB}`, next: "result" };
+  if (bOut) return { winner: "a", reason: `${nameB} أحرق فرصتيه — النقطة لـ${nameA}`, next: "result" };
   return { winner: null, reason: "لم يصل أي فريق إلى الأغلبية", next: "turn" };
 }
 
-/** يسجّل جولة تصويت في السجل (يُكشف عند نهاية اللعبة فقط). */
+/** يسجّل التصويت في السجل بكل ما يلزم لشرحه لاحقاً (يُكشف بعد حسم الجولة). */
 function remember(st, g, result) {
   g.history.push({
     round: (g.lastResult?.n || g.rounds.length) + 1,
+    turn: g.n,
     p2: g.p2,
+    mode: g.mode,
+    calledBy: g.calledBy ? { ...g.calledBy } : null,
+    odd: { ...g.odd },
+    voters: ghareebVoters(st, g).map((p) => ({ id: p.id, name: p.name, team: p.team })),
     ballots: {
       a: { ...(g.ballots.a || {}) },
       b: { ...(g.ballots.b || {}) },
@@ -285,6 +310,35 @@ function endRound(st, g, result) {
 
 const log = (text, tone = "info", icon = null) => ({ text, tone, icon });
 
+/** يحسم التصويت الجاري (المرحلة الأولى أو الثانية) وينقل اللعبة للمرحلة التالية. */
+function closeVote(st, g) {
+  const second = g.phase === "p2";
+  const result = resolveVote(st, g);
+  remember(st, g, result);
+  g.calledBy = null;
+  if (second || result.next === "result") endRound(st, g, result);
+  else if (result.next === "guess") {
+    g.ballots = { a: {}, b: {}, all: {} };
+    g.phase = "guess";
+  } else if (result.next === "p2") {
+    g.p2 = true;
+    g.chances = { a: 0, b: 0 };
+    g.ballots = { a: {}, b: {}, all: {} };
+    g.phase = "p2";
+  } else {
+    g.ballots = { a: {}, b: {}, all: {} };
+    // نُبقي سبب الفشل ظاهراً للحكم واللاعبين حتى الدور التالي
+    g.lastResult = {
+      winner: null,
+      reason: result.reason || "لم يكتمل أي تصويت",
+      odd: g.odd,
+      oddWord: g.oddWord,
+    };
+    g.phase = "turn";
+  }
+  return log(result.reason, second || result.winner ? "ok" : "warn", "eye");
+}
+
 /**
  * مُخفِّض اللعبة. يُعدّل st.ghareeb ويعيد سطر سجل أو null.
  */
@@ -319,6 +373,8 @@ export function applyGhareeb(st, type, p = {}) {
       g.askTeam = null;
       g.askerId = null;
       g.targetId = null;
+      g.answered = false;
+      g.calledBy = null;
       g.ballots = { a: {}, b: {}, all: {} };
       g.chances = { a: GHAREEB_CHANCES, b: GHAREEB_CHANCES };
       g.p2 = false;
@@ -336,14 +392,24 @@ export function applyGhareeb(st, type, p = {}) {
       if (type === "ghareebBegin") {
         g.n = 1;
       } else {
+        if (g.phase !== "turn") return null;
         g.n += 1;
+        if (g.lastResult && !g.lastResult.winner) g.lastResult = null;
       }
+      g.answered = false;
+      g.calledBy = null;
       g.askTeam = p.team || null;
       g.askerId = p.askerId || null;
       g.targetId = p.targetId || null;
       g.ballots = { a: {}, b: {}, all: {} };
       g.phase = "turn";
       if (type === "ghareebBegin") return log("بدأت الأدوار", "info", "eye");
+      return null;
+    }
+
+    case "ghareebAnswered": {
+      if (g.phase !== "turn" || p.playerId !== g.targetId) return null;
+      g.answered = true;
       return null;
     }
 
@@ -354,6 +420,7 @@ export function applyGhareeb(st, type, p = {}) {
       if (!who || who.pseudo) return null;
       if (who.team === "a" || who.team === "b") g.requests[who.team] = (g.requests[who.team] || 0) + 1;
       g.requestsBy[who.id] = (g.requestsBy[who.id] || 0) + 1;
+      g.calledBy = { id: who.id, name: who.name, team: who.team };
       g.ballots = { a: {}, b: {}, all: {} };
       g.phase = "vote";
       return log(`${who.name} طلب بدء التصويت (الدور ${g.n})`, "warn", "target");
@@ -362,6 +429,7 @@ export function applyGhareeb(st, type, p = {}) {
     case "ghareebVoteOpen": {
       if (g.n < GHAREEB_VOTE_FROM_TURN) return null;
       if (g.phase !== "turn") return null;
+      g.calledBy = null;
       g.ballots = { a: {}, b: {}, all: {} };
       g.phase = "vote";
       return log(`فُتح التصويت (الدور ${g.n})`, "warn", "eye");
@@ -381,34 +449,12 @@ export function applyGhareeb(st, type, p = {}) {
         if (team !== "a" && team !== "b") return null;
         g.ballots[team][voterId] = target;
       }
-      return null;
+      return everyoneVoted(st, g) ? closeVote(st, g) : null;
     }
 
     case "ghareebVoteClose": {
       if (g.phase !== "vote") return null;
-      const result = resolveVote(st, g);
-      remember(st, g, result);
-      if (result.next === "result") endRound(st, g, result);
-      else if (result.next === "guess") {
-        g.ballots = { a: {}, b: {}, all: {} };
-        g.phase = "guess";
-      } else if (result.next === "p2") {
-        g.p2 = true;
-        g.chances = { a: 0, b: 0 };
-        g.ballots = { a: {}, b: {}, all: {} };
-        g.phase = "p2";
-      } else {
-        g.ballots = { a: {}, b: {}, all: {} };
-        // نُبقي سبب الفشل ظاهراً للحكم واللاعبين حتى الدور التالي
-        g.lastResult = {
-          winner: null,
-          reason: result.reason || "لم يكتمل أي تصويت",
-          odd: g.odd,
-          oddWord: g.oddWord,
-        };
-        g.phase = "turn";
-      }
-      return log(result.reason, result.winner ? "ok" : "warn", "eye");
+      return closeVote(st, g);
     }
 
     case "ghareebP2Vote": {
@@ -420,15 +466,12 @@ export function applyGhareeb(st, type, p = {}) {
       if (target && target === voterId) return null;
       if (voter.team !== "a" && voter.team !== "b") return null;
       g.ballots[voter.team][voterId] = target;
-      return null;
+      return everyoneVoted(st, g) ? closeVote(st, g) : null;
     }
 
     case "ghareebP2Close": {
       if (g.phase !== "p2") return null;
-      const result = resolveVote(st, g);
-      remember(st, g, result);
-      endRound(st, g, result);
-      return log(result.reason, "ok", "eye");
+      return closeVote(st, g);
     }
 
     case "ghareebGuess": {
@@ -448,6 +491,7 @@ export function applyGhareeb(st, type, p = {}) {
         odd: { ...g.odd },
         oddWord: { ...g.oddWord },
       };
+      g.rounds.push(g.lastResult);
       return log(g.guessOk ? "الغريب أصاب الكلمة" : "الغريب أخطأ الكلمة", "info", "eye");
     }
 

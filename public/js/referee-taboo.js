@@ -196,17 +196,15 @@ function scoreboard(st) {
   const live = ["ready", "turn", "paused", "turnEnd"].includes(t.phase);
   for (const k of ["a", "b"]) {
     const team = st.teams[k];
-    const box = $("div", `ds-team ds-team-${k}`);
+    const box = $("div", `ds-team ds-team--stack ds-team-${k}`);
     box.classList.toggle("is-turn", live && t.turnTeam === k);
     box.classList.toggle("is-waiting", live && t.turnTeam && t.turnTeam !== k);
-    const info = $("div", "ds-stack ds-stack--tight");
     const adj = $("div", "ds-cluster ds-cluster--tight");
     adj.append(
       withBtnIcon("minus", "تقليل نقطة", () => ctx.act("tabooAdjust", { team: k, delta: -1 })),
       withBtnIcon("plus", "زيادة نقطة", () => ctx.act("tabooAdjust", { team: k, delta: 1 }))
     );
-    info.append($("div", "ds-team-name", team.name), skipMeta(t, k), adj);
-    box.append(info, $("div", "ds-score", String(t.score[k])));
+    box.append($("div", "ds-team-name", team.name), $("div", "ds-score", String(t.score[k])), skipMeta(t, k), adj);
     duo.appendChild(box);
   }
   wrap.append(duo, withIcon("span", "ds-pill", "target", `الهدف ${t.target}`));
