@@ -170,6 +170,9 @@ async function onlineTests() {
     await send(player, { t: "join", name: "سامي", team: "a" });
     const fake = await open(one.room, { role: "player", playerId: "playerAAAA", playerKey: "wrong" });
     check("لا يُنتحل لاعب بمعرّفه", !lastOf(fake, "state"));
+    await create();
+    const health = await (await fetch(`${base}/api/health`)).json();
+    check("‏/api/health يعدّ الغرف التي فيها متصلون", health.rooms === 3 && health.active === 2, `${health.active}/${health.rooms}`);
 
     check("ملف حالة اللعبة والأسئلة لا يُقدَّمان",
       (await fetch(`${base}/data/state.json`)).status === 404 && (await fetch(`${base}/data/questions.json`)).status === 404);

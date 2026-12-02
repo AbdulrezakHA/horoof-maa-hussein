@@ -462,3 +462,6 @@ server {
 
 لتجربة وضع الأونلاين على جهازك: `node server/index.js --online`.
 
+## خادم خاص (VPS)
+
+التثبيت والتحديث التلقائي من فرع `online`: ‏[deploy/README.md](deploy/README.md).

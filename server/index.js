@@ -1025,7 +1025,7 @@ const server = http.createServer((req, res) => {
 
   if (pathname === "/api/health") {
     res.writeHead(200, { "Content-Type": MIME[".json"] });
-    return res.end(JSON.stringify({ ok: true, app: "horoof-maa-hussein", port: ACTIVE_PORT, rooms: rooms.size, uptime: process.uptime() }));
+    return res.end(JSON.stringify({ ok: true, app: "horoof-maa-hussein", port: ACTIVE_PORT, rooms: rooms.size, active: [...rooms.values()].filter((r) => r.clients.size).length, uptime: process.uptime() }));
   }
 
   // تشخيص الأجهزة: public/js/diag.js يبلّغ هنا عند فتح الصفحة وعند أي خطأ
