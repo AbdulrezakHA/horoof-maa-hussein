@@ -12,6 +12,7 @@ import { teamsLocked } from "/shared/engine.js";
 import { icon, hydrateIcons, toast as dsToast, replay } from "/js/ds.js";
 import { initTaboo, renderTaboo } from "/js/referee-taboo.js";
 import { initGhareeb, renderGhareeb } from "/js/referee-ghareeb.js";
+import { initFib, renderFib } from "/js/referee-fib.js";
 
 window.__appStarted = true; // انظر /js/diag.js
 
@@ -20,7 +21,7 @@ const HUB_GAMES = [
   { id: "huroof", icon: "hexagon", name: "حروف مع حسين", desc: "لوحة الحروف والأجراس" },
   { id: "taboo", icon: "hush", name: "الكلمة الممنوعة", desc: "اشرح دون الكلمات الممنوعة", tone: "coral" },
   { id: "ghareeb", icon: "eye", name: "في بينا غريب", desc: "كلمة واحدة… وغريب بينكم", tone: "mint" },
-  { id: null, icon: "shapes", name: "تحدّي الصور", desc: "قريباً", tone: "sky", soon: true },
+  { id: "fib", icon: "mask", name: "الجواب المخادع", desc: "اكتب كذبة… واكشف الحقيقة", tone: "grape" },
 ];
 
 const params = new URLSearchParams(location.search);
@@ -59,6 +60,7 @@ const ui = {
   appTitle: el("appTitle"),
   tabooCard: el("tabooCard"),
   ghareebCard: el("ghareebCard"),
+  fibCard: el("fibCard"),
   qHex: el("qHex"),
   timerReadoutText: el("timerReadoutText"),
   buzzReadoutText: el("buzzReadoutText"),
@@ -439,6 +441,13 @@ const TABS = {
     ["screen", "الشاشة", "tv", "p-screen"],
     ["log", "السجل", "scroll", "p-log"],
   ],
+  fib: [
+    ["monitor", "المتابعة", "eye", "p-fmonitor"],
+    ["settings", "الإعدادات", "sliders", "p-fsettings"],
+    ["teams", "الفرق", "users", "p-teams"],
+    ["screen", "الشاشة", "tv", "p-screen"],
+    ["log", "السجل", "scroll", "p-log"],
+  ],
   ghareeb: [
     ["teams", "الفرق", "users", "p-teams"],
     ["screen", "الشاشة", "tv", "p-screen"],
@@ -491,6 +500,7 @@ function applyView() {
   ui.scoreRow.hidden = game !== "huroof";
   ui.tabooCard.hidden = game !== "taboo";
   ui.ghareebCard.hidden = game !== "ghareeb";
+  ui.fibCard.hidden = game !== "fib";
   applyTabs();
 }
 
@@ -508,10 +518,13 @@ function render() {
   renderHub();
   renderTaboo();
   renderGhareeb();
+  renderFib();
 
   syncPresetsFromState();
 
-  ui.roomLabel.textContent = viewGame() === "taboo"
+  ui.roomLabel.textContent = viewGame() === "fib"
+    ? "اكتب كذبة… واكشف الحقيقة"
+    : viewGame() === "taboo"
     ? "شرح بالكلام بلا كلمات ممنوعة"
     : viewGame() === "huroof"
       ? `${boardCfg.cells.length} خلية`
@@ -1299,6 +1312,15 @@ initGhareeb({
   toast,
   getState: () => state,
   inGameView: () => refView === "game",
+  goHome,
+  getPeers: () => peers,
+  remainingMs: (t) => remainingMs(t, transport.serverOffset),
+});
+
+initFib({
+  act,
+  toast,
+  getState: () => state,
   goHome,
   getPeers: () => peers,
   remainingMs: (t) => remainingMs(t, transport.serverOffset),

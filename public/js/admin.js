@@ -70,7 +70,7 @@ function splitLine(line, separators) {
  * نص ملصوق أو ملف ← صفوف من خلايا. الفاصل Tab (النسخ من الجداول)، وإلا فاصلة أو | أو فاصلة منقوطة.
  * يتجاهل الأسطر الفارغة وأسطر # وسطر العناوين، ويعيد أيقونة الملف إن وُجدت.
  */
-export function parseColumns(text) {
+export function parseColumns(text, { separators = /[|,،;؛]/, header = /^(ال)?(كلمة|أساسية|word)( الأساسية)?$/i } = {}) {
   let icon = "";
   const rows = [];
   for (const line of String(text || "").replace(/^﻿/, "").split(/\r\n?|\n/)) {
@@ -79,8 +79,8 @@ export function parseColumns(text) {
       icon = /^#\s*أيقونة\s*[:：]\s*([\w-]+)/.exec(line.trim())?.[1] || icon;
       continue;
     }
-    const cells = splitLine(line, line.includes("\t") ? /\t/ : /[|,،;؛]/);
-    if (!rows.length && /^(ال)?(كلمة|أساسية|word)( الأساسية)?$/i.test(cells[0])) continue;
+    const cells = splitLine(line, line.includes("\t") ? /\t/ : separators);
+    if (!rows.length && header.test(cells[0])) continue;
     if (cells.some(Boolean)) rows.push(cells);
   }
   return { icon, rows };

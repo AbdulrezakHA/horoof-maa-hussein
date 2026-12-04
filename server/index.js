@@ -32,6 +32,8 @@ import { UPDATE_EXIT, currentVersion, checkLatest, download as downloadUpdate, l
 import { listTabooPacks, loadTaboo, saveTaboo, deleteTaboo, buildTabooDeck, parseTaboo } from "./taboo-packs.js";
 import { listGhareebFields, loadGhareeb, saveGhareeb, deleteGhareeb, buildGhareebPairs, parseGhareeb } from "./ghareeb-words.js";
 import { createGhareeb, ghareebPickTurn } from "../shared/ghareeb.js";
+import { listFibPacks, loadFib, saveFib, deleteFib, buildFibDeck, parseFib } from "./fib-questions.js";
+import { fibDoubleOdds } from "../shared/fib.js";
 import {
   createState,
   applyAction,
@@ -114,6 +116,8 @@ const PATHS = {
   "/taboo-packs": "public/taboo-packs.html",
   "/ghareeb-words": "public/ghareeb-words.html",
   "/ghareeb-words.html": "public/ghareeb-words.html",
+  "/fib-questions": "public/fib-questions.html",
+  "/fib-questions.html": "public/fib-questions.html",
   "/design": "public/design.html",
   "/presets.html": "public/presets.html",
 };
@@ -226,6 +230,13 @@ function loadSavedState(board) {
     st.night = { a: 0, b: 0, ...(saved.night || {}) };
     st.taboo = { ...fresh.taboo, ...(saved.taboo || {}) };
     st.ghareeb = { ...fresh.ghareeb, ...(saved.ghareeb || {}) };
+    st.fib = { ...fresh.fib, ...(saved.fib || {}) };
+    // سؤال «الجواب المخادع» كان جارياً: يُستأنف موقوفاً بما تبقّى من وقته
+    if (st.fib.timer?.running) {
+      const savedAt = Number(JSON.parse(fs.readFileSync(STATE_FILE, "utf8"))?.savedAt) || Date.now();
+      st.fib.timer = { running: false, total: st.fib.timer.total, endsAt: 0, remaining: Math.max(1000, st.fib.timer.endsAt - savedAt) };
+      st.fib.paused = true;
+    }
     // دور «الكلمة الممنوعة» كان جارياً: يُستأنف موقوفاً بما تبقّى من وقته
     if (st.taboo.phase === "turn" && st.taboo.timer?.endsAt) {
       const savedAt = Number(JSON.parse(fs.readFileSync(STATE_FILE, "utf8"))?.savedAt) || Date.now();
@@ -340,7 +351,7 @@ function isHostComputer(req) {
 }
 
 /** صفحات الإدارة أونلاين: كلمة سر (يطلبها المتصفح بنفسه). القوائم بلا محتوى تبقى للحكم. */
-const OPEN_ADMIN_LISTS = new Set(["/api/presets", "/api/taboo/packs", "/api/ghareeb/packs"]);
+const OPEN_ADMIN_LISTS = new Set(["/api/presets", "/api/taboo/packs", "/api/ghareeb/packs", "/api/fib/packs"]);
 function adminAllowed(req, res, pathname) {
   if (!ONLINE) return true;
   if (req.method === "GET" && OPEN_ADMIN_LISTS.has(pathname)) return true;
@@ -456,13 +467,43 @@ function ghareebFor(st, client) {
   };
 }
 
+/**
+ * سرّية «الجواب المخادع» لغير الحكم:
+ *  - الجواب الصحيح ومزيفات اللعبة لا تغادر الخادم قبل الكشف.
+ *  - أثناء الكتابة: يُعرف من قدّم لا ما كتب. من وجد الصحيح يعرف ذلك وحده.
+ *  - أثناء الاختيار: الأجوبة بلا أصحابها، ويُعرف من اختار لا ماذا اختار.
+ */
+function fibFor(st, client) {
+  const f = st.fib;
+  if (!f || client?.meta?.role === "referee") return f;
+  const me = client?.meta?.role === "player" ? client.meta.playerId : null;
+  const reveal = ["reveal", "score", "over"].includes(f.phase);
+  const q = f.question;
+  return {
+    ...f,
+    used: [],
+    packs: [],
+    question: q && f.phase !== "intro" ? { text: q.text, ...(reveal ? { answer: q.answer } : {}) } : null,
+    writes: {},
+    submitted: Object.keys(f.writes),
+    found: {},
+    myText: (me && f.writes[me]?.text) || "",
+    myFound: !!(me && f.found[me]),
+    options: reveal ? f.options : f.phase === "vote" ? f.options.map((o) => ({ id: o.id, text: o.text })) : [],
+    votes: reveal ? f.votes : {},
+    voted: Object.keys(f.votes),
+    myVote: (me && f.votes[me]) || "",
+  };
+}
+
 /** نسخة الحالة المرسلة لجهاز معيّن (بحسب دوره). */
 function stateFor(room, client) {
   const st0 = room.state;
   const taboo = tabooFor(st0, client);
   const ghareeb = ghareebFor(st0, client);
-  if (taboo !== st0.taboo || ghareeb !== st0.ghareeb) {
-    return stateForHuroof({ ...st0, taboo, ghareeb }, client);
+  const fib = fibFor(st0, client);
+  if (taboo !== st0.taboo || ghareeb !== st0.ghareeb || fib !== st0.fib) {
+    return stateForHuroof({ ...st0, taboo, ghareeb, fib }, client);
   }
   return stateForHuroof(st0, client);
 }
@@ -527,6 +568,7 @@ function broadcast(room) {
 
 function scheduleTimer(room) {
   scheduleTabooTimer(room);
+  scheduleFibTimer(room);
   if (room.timerHandle) {
     clearTimeout(room.timerHandle);
     room.timerHandle = null;
@@ -563,6 +605,86 @@ function scheduleTabooTimer(room) {
     if (!room.state.taboo?.timer?.running) return;
     handleAction(room, { type: "tabooTimerEnd" });
   }, Math.max(0, t.endsAt - Date.now()) + 60);
+}
+
+/** مؤقّت مراحل «الجواب المخادع»: ينتقل للمرحلة التالية وحده. */
+function scheduleFibTimer(room) {
+  if (room.fibHandle) {
+    clearTimeout(room.fibHandle);
+    room.fibHandle = null;
+  }
+  const t = room.state.fib?.timer;
+  if (!t?.running || !t.endsAt) return;
+  room.fibHandle = setTimeout(() => {
+    room.fibHandle = null;
+    if (!room.state.fib?.timer?.running) return;
+    handleAction(room, { type: "fibTimerEnd" });
+  }, Math.max(0, t.endsAt - Date.now()) + 60);
+}
+
+/**
+ * السؤال التالي: عشوائي بلا تكرار حتى تنفد الأسئلة. السؤال المضاعف يُسحب من الصعبة وحدها،
+ * والعادي من غيرها (أو من أي سؤال إن لم يوجد عادي).
+ */
+function nextFibQuestion(room, { fresh = false, double } = {}) {
+  const f = room.state.fib;
+  const deck = buildFibDeck(f.packs);
+  if (!deck.length) return {};
+  const hard = deck.filter((q) => q.hard);
+  const odds = fibDoubleOdds(fresh ? { ...room.state, fib: { ...f, n: 0, scores: {}, doublesUsed: 0, extra: false } } : room.state);
+  const isDouble = hard.length > 0 && (double ?? crypto.randomInt(1000) < odds * 1000);
+  const normal = deck.filter((q) => !q.hard);
+  const pool = isDouble ? hard : normal.length ? normal : deck;
+  let used = f.used || [];
+  let left = pool.filter((q) => !used.includes(q.id));
+  if (!left.length) {
+    // نفدت: تعود أسئلة هذه الفئة، ما عدا الحالي
+    const ids = new Set(pool.map((q) => q.id));
+    used = used.filter((id) => !ids.has(id));
+    left = pool.filter((q) => q.id !== f.question?.id);
+    if (!left.length) left = pool;
+  }
+  const question = left[crypto.randomInt(left.length)];
+  return { question, isDouble, used: [...used, question.id] };
+}
+
+/** يجهّز إجراءات «الجواب المخادع»: السؤال التالي ومن هو متصل الآن. */
+function prepareFib(room, type, payload = {}) {
+  const f = room.state.fib;
+  const base = { ...payload, now: Date.now(), online: onlinePlayerIds(room) };
+  delete base.question;
+  delete base.rng;
+  if (type === "fibStart") return { ...base, ...nextFibQuestion(room, { fresh: true }) };
+  if (type === "fibSwapQuestion") return { ...base, ...nextFibQuestion(room, { double: f.isDouble }) };
+  if ((type === "fibAdvance" || type === "fibTimerEnd") && f.phase === "score" && !f.winners.length) {
+    return { ...base, ...nextFibQuestion(room) };
+  }
+  return base;
+}
+
+/** مجموعات أسئلة «الجواب المخادع»: قائمة، قراءة، حفظ، حذف. */
+async function handleFibApi(req, res, pathname, url) {
+  try {
+    if (pathname === "/api/fib/packs" && req.method === "GET") {
+      return json(res, 200, { ok: true, packs: listFibPacks() });
+    }
+    if (pathname === "/api/fib/get" && req.method === "GET") {
+      return json(res, 200, { ok: true, ...loadFib(url.searchParams.get("id") || "") });
+    }
+    if (req.method !== "POST") return json(res, 405, { ok: false, error: "POST فقط" });
+    const body = JSON.parse((await readBody(req)) || "{}");
+    if (pathname === "/api/fib/save") {
+      const data = typeof body.text === "string" ? parseFib(body.text) : { icon: body.icon, questions: body.questions || [] };
+      return json(res, 200, { ok: true, ...saveFib(body.id, { icon: body.icon ?? data.icon, questions: data.questions }) });
+    }
+    if (pathname === "/api/fib/delete") {
+      deleteFib(body.id);
+      return json(res, 200, { ok: true });
+    }
+    return json(res, 404, { ok: false, error: "غير موجود" });
+  } catch (err) {
+    return json(res, 400, { ok: false, error: err.message });
+  }
 }
 
 /** البطاقة التالية: كل بطاقات المواضيع المفعّلة مخلوطة، ولا تتكرّر حتى تنتهي كلها. */
@@ -655,6 +777,12 @@ function handleAction(room, action) {
   // «في بينا غريب»: الكلمات والغريب والدور التالي
   if (typeof type === "string" && type.startsWith("ghareeb")) {
     action = { ...action, payload: prepareGhareeb(room, type, payload) };
+  }
+
+  // «الجواب المخادع»: السؤال التالي، ومن هو متصل (لإنهاء المرحلة حين يُنهي الجميع)
+  if (type === "setGame") action = { ...action, payload: { ...action.payload, now: Date.now() } };
+  if (typeof type === "string" && type.startsWith("fib")) {
+    action = { ...action, payload: prepareFib(room, type, payload) };
   }
 
   // قرارات الأجراس تحتاج معرفة من هو متصل الآن (فريق بلا متصلين تُتخطّى جولته)
@@ -1101,7 +1229,7 @@ const server = http.createServer((req, res) => {
     return json(res, 200, countsFromBank(room?.bank || buildBankFromPresets([])));
   }
 
-  if (/^\/api\/(presets|taboo|ghareeb)(\/|$)/.test(pathname) && !adminAllowed(req, res, pathname)) return;
+  if (/^\/api\/(presets|taboo|ghareeb|fib)(\/|$)/.test(pathname) && !adminAllowed(req, res, pathname)) return;
 
   if (pathname.startsWith("/api/presets")) {
     handlePresetsApi(req, res, pathname, new URL(req.url, "http://x"));
@@ -1110,6 +1238,11 @@ const server = http.createServer((req, res) => {
 
   if (pathname.startsWith("/api/taboo")) {
     handleTabooApi(req, res, pathname, new URL(req.url, "http://x"));
+    return;
+  }
+
+  if (pathname.startsWith("/api/fib")) {
+    handleFibApi(req, res, pathname, new URL(req.url, "http://x"));
     return;
   }
 
@@ -1336,6 +1469,19 @@ wss.onconnection = (conn, req) => {
         if (!room || conn.meta.role !== "player") return;
         if (room.state.game !== "taboo" || room.state.taboo?.describer?.id !== conn.meta.playerId) return;
         handleAction(room, { type: "tabooSkip" });
+        break;
+      }
+
+      // «الجواب المخادع»: تقديم الجواب وتعديله واختيار الجواب — من جوال اللاعب نفسه فقط
+      case "fibSubmit":
+      case "fibUnsubmit":
+      case "fibVote": {
+        if (!room || conn.meta.role !== "player" || room.state.game !== "fib") return;
+        if (!room.state.players?.[conn.meta.playerId]) return;
+        handleAction(room, {
+          type: msg.t,
+          payload: { playerId: conn.meta.playerId, text: String(msg.text || "").slice(0, 200), optionId: String(msg.optionId || "") },
+        });
         break;
       }
 

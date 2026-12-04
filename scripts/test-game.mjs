@@ -3,6 +3,8 @@
  *   node scripts/test-game.mjs [port]
  */
 import { shuffleBoardLetters, normalizeBoardLetters, randomBoardLetters, createState, applyAction } from "../shared/engine.js";
+import { fibDoubleOdds } from "../shared/fib.js";
+import { parseFib } from "../server/fib-questions.js";
 import { letterOfAnswer } from "../shared/letters.js";
 import { readFileSync, readdirSync } from "node:fs";
 import { spawn, spawnSync } from "node:child_process";
@@ -101,6 +103,87 @@ function unitTests() {
   check("لا أجوبة معروفة تبدأ بـ«أل» في المجموعات", bad.length === 0, bad.join("، "));
 }
 
+/** منطق «الجواب المخادع»: الأجوبة المتطابقة، النقاط، المضاعف، التعادل. */
+function fibUnitTests() {
+  log("\n\x1b[36m— «الجواب المخادع» —\x1b[0m");
+  const board = JSON.parse(readFileSync(new URL("../data/board.json", import.meta.url), "utf8"));
+  const run = (st, type, payload = {}) => applyAction(st, board, { type, payload: { now: 1000, rng: () => 0.3, ...payload } });
+  const question = { id: "q1", text: "ما عاصمة أستراليا؟", answer: "كانبرا", alts: ["كانبيرا"], fakes: ["سيدني", "ملبورن", "بيرث", "بريزبن", "داروين", "أديلايد"] };
+  const ids = ["p1", "p2", "p3", "p4"];
+  const join = (mode = "ffa") => {
+    let st = createState(board);
+    for (const [i, id] of ids.entries()) st = run(st, "playerJoin", { id, name: id, team: i < 2 ? "a" : "b" });
+    st = run(st, "setGame", { game: "fib" });
+    return run(st, "fibSettings", { mode, winMode: "rounds", rounds: 1, doubleChance: 0 });
+  };
+  const opt = (st, kind, author) => st.fib.options.find((o) => o.kind === kind && (!author || o.authors.includes(author)));
+  const write = (st, id, text) => run(st, "fibSubmit", { playerId: id, text, online: ids });
+  const vote = (st, id, option) => run(st, "fibVote", { playerId: id, optionId: option.id, online: ids });
+
+  let st = run(join(), "fibStart", { question });
+  check("تبدأ بمرحلة الكتابة", st.fib.phase === "write" && st.fib.timer.total === 60000);
+  st = write(st, "p1", "الكانبيرا");
+  check("الجواب الصحيح (ولو بـ«ال» وصيغة أخرى) لا يُقدَّم", st.fib.found.p1 === true && !st.fib.writes.p1);
+  st = write(st, "p1", "جدة");
+  st = run(st, "fibUnsubmit", { playerId: "p1" });
+  check("يمكن سحب الجواب لتعديله", !st.fib.writes.p1);
+  st = write(write(write(st, "p1", "سيدني"), "p2", "السيدني"), "p3", "ملبورن");
+  check("لا مهلة نهاية قبل تقديم الجميع", !st.fib.grace);
+  st = write(st, "p4", "الرياض");
+  check("بعد آخر جواب: مهلة قصيرة", st.fib.grace && st.fib.timer.total === 3000);
+  st = run(st, "fibAdvance");
+  const shared = opt(st, "player", "p1");
+  check("الجوابان المتطابقان خيار واحد لكاتبيه", shared.authors.join() === "p1,p2", shared.authors.join());
+  check("تضيف اللعبة مزيفاً بدل المكرّر وتكمل خمسة", st.fib.options.length === 5 && st.fib.options.filter((o) => o.kind === "trap").length === 1, String(st.fib.options.length));
+  check("مزيف اللعبة لا يطابق جواباً معروضاً", new Set(st.fib.options.map((o) => o.text)).size === 5);
+  st = vote(st, "p3", shared);
+  st = vote(st, "p4", shared);
+  st = vote(st, "p1", shared); // جوابه هو
+  st = vote(st, "p2", opt(st, "right"));
+  check("لا يغيّر اللاعب اختياره", vote(st, "p2", shared).fib.votes.p2 === opt(st, "right").id);
+  check("الحكم يلغي اختياراً فتعود المدة", (() => { const u = run(st, "fibUnvote", { playerId: "p2" }); return !u.fib.votes.p2 && !u.fib.grace && u.fib.timer.endsAt - 1000 >= 8000; })());
+  st = run(st, "fibAdvance");
+  check("كل كاتب ينال نقطة كاملة عن كل مخدوع، ولا شيء لمن اختار جوابه", st.fib.gains.p1 === 2 && st.fib.gains.p2 === 3 && !st.fib.gains.p3, JSON.stringify(st.fib.gains));
+  st = run(st, "fibAdvance");
+  check("آخر سؤال يحدد الفائز", st.fib.phase === "score" && st.fib.winners.join() === "p2", st.fib.winners.join());
+  st = run(st, "fibAdvance");
+  check("ثم تنتهي اللعبة", st.fib.phase === "over");
+
+  st = run(join("teams"), "fibStart", { question, isDouble: true });
+  check("المضاعف يبدأ بإعلان", st.fib.phase === "intro");
+  check("الفرق مقفلة أثناء اللعبة", Object.values(run(st, "playersShuffle").players).map((p) => p.team).join("") === "aabb");
+  st = write(run(st, "fibAdvance"), "p1", "سيدني");
+  st = run(st, "fibAdvance");
+  const mine = opt(st, "player", "p1");
+  st = vote(vote(st, "p2", mine), "p3", mine);
+  st = run(st, "fibAdvance");
+  check("الزميل لا يكسب من زميله، والمضاعف يضاعف", st.fib.gains.p1 === 2, JSON.stringify(st.fib.gains));
+  st = run(run(st, "fibAdvance"), "fibAdvance");
+  check("الفائز فريق، ونقطة في نقاط السهرة", st.fib.winners.join() === "a" && st.night.a === 1, JSON.stringify(st.night));
+
+  st = run(join(), "fibStart", { question });
+  st = run(run(run(run(st, "fibAdvance"), "fibAdvance"), "fibAdvance"), "fibAdvance", { question: { ...question, id: "q2" } });
+  check("بلا نقاط: تعادل فسؤال إضافي", st.fib.phase === "write" && st.fib.n === 2, `${st.fib.phase} ${st.fib.n}`);
+
+  st = run(join(), "fibSettings", { review: true });
+  st = run(st, "fibStart", { question });
+  st = write(write(st, "p1", "العاصمة كانبرا"), "p2", "سيدني الكبرى");
+  st = run(write(st, "p3", "سيدني"), "fibAdvance");
+  check("المراجعة تتوقف قبل الاختيار", st.fib.phase === "review" && !st.fib.timer.running);
+  st = run(st, "fibMerge", { from: opt(st, "player", "p2").id, to: opt(st, "player", "p3").id });
+  st = run(st, "fibMerge", { from: opt(st, "player", "p1").id, to: opt(st, "right").id });
+  check("الدمج يجمع الكاتبين ويحذف المطابق للصحيح", opt(st, "player", "p3").authors.length === 2 && !opt(st, "player", "p1") && st.fib.options.length >= 5);
+
+  const odds = (patch) => fibDoubleOdds({ ...join(), fib: { ...createState(board).fib, ...patch } });
+  check("احتمال المضاعف: صفر يبقى صفراً، ويرتفع للنصف في الدور الأخير",
+    odds({ doubleChance: 0, winMode: "rounds", rounds: 1 }) === 0 && odds({ doubleChance: 10, winMode: "rounds", rounds: 5 }) === 0.1 && odds({ doubleChance: 10, winMode: "rounds", rounds: 5, n: 4 }) === 0.5);
+
+  const dir = new URL("../presets/" + encodeURIComponent("الجواب_المخادع") + "/", import.meta.url);
+  const packs = readdirSync(dir).map((f) => parseFib(readFileSync(new URL(encodeURIComponent(f), dir), "utf8")));
+  const all = packs.flatMap((p) => p.questions);
+  check("أسئلة البداية سليمة ولكل منها ستة مزيفات", all.length >= 45 && packs.every((p) => !p.warnings.length) && all.every((q) => q.fakes.length === 6), `${all.length} سؤالاً، ${all.filter((q) => q.hard).length} صعباً`);
+}
+
 /** وضع الأونلاين: خادم مستقل — غرف معزولة، ولا سرّ يصل لغير صاحبه. */
 async function onlineTests() {
   log("\n\x1b[36m— الأونلاين: الغرف والحماية —\x1b[0m");
@@ -184,6 +267,35 @@ async function onlineTests() {
     check("قائمة المجموعات للحكم بلا كلمة سر", (await fetch(`${base}/api/presets?room=${one.room}`)).status === 200);
     const net = await (await fetch(`${base}/api/network`)).json();
     check("لا عناوين شبكة محلية أونلاين", net.online === true && net.addresses.length === 0);
+
+    log("\n\x1b[36m— «الجواب المخادع» عبر الخادم —\x1b[0m");
+    const second = await open(one.room, { role: "player", playerId: "playerBBBB", playerKey: "secret-b" });
+    await send(second, { t: "join", name: "ليلى", team: "b" });
+    const fib = (ws) => lastOf(ws, "state").state.fib;
+    await act(ref, "setGame", { game: "fib" });
+    await act(ref, "fibSettings", { doubleChance: 0 });
+    await act(ref, "fibStart", { question: { text: "مدسوس", answer: "x" } });
+    const q = fib(ref).question;
+    check("السؤال يختاره الخادم لا العميل", fib(ref).phase === "write" && q.text !== "مدسوس" && Boolean(q.answer), q.text);
+    check("الشاشة والجوال بلا جواب أثناء الكتابة", [host, player].every((ws) => fib(ws).question.text === q.text && !fib(ws).question.answer && !fib(ws).question.fakes));
+    await send(player, { t: "fibSubmit", text: q.answer });
+    check("من كتب الصحيح يُخبَر وحده", fib(player).myFound === true && fib(second).myFound === false && !Object.keys(fib(host).found).length);
+    await send(player, { t: "fibSubmit", text: "كذبة أولى" });
+    check("جواب غيره لا يراه إلا صاحبه والحكم", fib(player).myText === "كذبة أولى" && !JSON.stringify(fib(second)).includes("كذبة أولى") && !JSON.stringify(fib(host)).includes("كذبة أولى") && JSON.stringify(fib(ref)).includes("كذبة أولى"));
+    await send(second, { t: "fibSubmit", text: "كذبة ثانية" });
+    await sleep(3400);
+    check("بعد تقديم الجميع ينتقل وحده للاختيار", fib(host).phase === "vote" && fib(host).options.length >= 5, fib(host).phase);
+    check("الخيارات بلا كاتب ولا نوع قبل الكشف", [host, player].every((ws) => fib(ws).options.every((o) => !o.kind && !o.authors) && !fib(ws).question.answer));
+    const lie = fib(host).options.find((o) => o.text === "كذبة أولى");
+    const truth = fib(ref).options.find((o) => o.kind === "right");
+    await send(second, { t: "fibVote", optionId: lie.id });
+    check("اختيار غيرك مخفيّ", !Object.keys(fib(host).votes).length && fib(host).voted.length === 1 && fib(second).myVote === lie.id && fib(player).myVote === "");
+    await send(player, { t: "fibVote", optionId: truth.id });
+    await sleep(3400);
+    check("الكشف يظهر الصحيح والكتّاب والنقاط", fib(host).phase === "reveal" && fib(host).question.answer === q.answer && fib(host).gains.playerAAAA === 2, JSON.stringify(fib(host).gains));
+    const anon = await (await fetch(`${base}/api/state?room=${one.room}`)).json();
+    check("‏/api/state لا يكشف مجموعات الأسئلة المستعملة", !anon.state.fib.used.length);
+    check("أسئلة اللعبة تحتاج كلمة سر", (await fetch(`${base}/api/fib/get?id=x`)).status === 401);
   } finally {
     sockets.forEach((ws) => ws.close());
     server.kill();
@@ -192,6 +304,7 @@ async function onlineTests() {
 
 async function main() {
   unitTests();
+  fibUnitTests();
   await onlineTests();
   log("\n\x1b[35m▸ اختبار حروف مع حسين\x1b[0m\n");
 
@@ -212,6 +325,8 @@ async function main() {
     ["/", "<html"],
     ["/screen", "<html"],
     ["/referee", "<html"],
+    ["/fib-questions", "<html"],
+    ["/js/phone-fib.js", "fibSubmit"],
     ["/buzzer?team=a", "buzzer"],
     ["/buzzer?team=b", "buzzer"],
     ["/css/ds.css", "--team"],

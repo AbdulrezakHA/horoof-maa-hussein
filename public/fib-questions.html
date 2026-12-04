@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="" />
+    <title>أسئلة «الجواب المخادع»</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@500;700;800&family=Tajawal:wght@500;700;800&display=swap"
+          rel="stylesheet" media="print" onload="this.media='all'" />
+    <link rel="stylesheet" href="/css/ds.css" />
+  </head>
+  <body class="ds ds-page">
+    <div class="ds-container ds-stack">
+      <header class="ds-cluster ds-cluster--between">
+        <h1 class="ds-title ds-title--sm"><span data-i="mask"></span> أسئلة «الجواب المخادع»</h1>
+        <a class="ds-btn ds-btn--sm" id="backBtn" href="/"><span data-i="arrow"></span><span id="backLabel">رجوع</span></a>
+      </header>
+
+      <details class="ds-card ds-collapse">
+        <summary class="ds-card-title"><span data-i="info"></span> كيف تُكتب الأسئلة؟</summary>
+        <ul class="ds-stack ds-stack--tight">
+          <li class="ds-text">لكل سؤال: <b>الجواب الصحيح</b> و<b>ستة أجوبة مزيفة</b> تضيفها اللعبة حين يتكرّر جواب أو يقلّ اللاعبون.</li>
+          <li class="ds-text">اجعل الأجوبة قصيرة (30 حرفاً على الأكثر) ومتشابهة في الشكل حتى لا ينكشف الصحيح.</li>
+          <li class="ds-text">«صعب»: لا يظهر كسؤال مضاعف إلا الأسئلة الصعبة.</li>
+          <li class="ds-text">«صيغ مقبولة»: طرق أخرى لكتابة الجواب الصحيح تفصلها <bdi>/</bdi> — و«ال» والهمزات لا تُحسب أصلاً.</li>
+        </ul>
+        <p class="ds-text">للنسخ من Excel أو Google Sheets، رتّب الأعمدة هكذا:</p>
+        <div class="ds-table-wrap">
+          <table class="ds-table">
+            <thead><tr><th>السؤال</th><th>الجواب</th><th>مزيف 1 … 6</th><th>المستوى</th><th>صيغ مقبولة</th></tr></thead>
+            <tbody><tr><td>ما عاصمة أستراليا؟</td><td>كانبرا</td><td>سيدني …</td><td>صعب</td><td>كانبيرا</td></tr></tbody>
+          </table>
+        </div>
+      </details>
+
+      <section class="ds-card ds-stack">
+        <div class="ds-card-title">المجموعات — اختر مجموعة لتعديلها</div>
+        <div class="ds-grid" id="packs"></div>
+        <div class="ds-cluster">
+          <button class="ds-btn ds-btn--primary" id="newBtn" type="button"><span data-i="plus"></span>مجموعة جديدة</button>
+          <button class="ds-btn ds-btn--info" id="importBtn" type="button"><span data-i="scroll"></span>استيراد ملف من جهازك</button>
+          <input type="file" id="fileInput" accept=".tsv,.csv,.txt" multiple hidden />
+        </div>
+        <p class="ds-hint">ملف ‎.tsv أو ‎.csv أو ‎.txt — يصير مجموعة جديدة باسم الملف، ويمكنك اختيار عدة ملفات.</p>
+      </section>
+
+      <section class="ds-card ds-stack" id="editor" hidden>
+        <div class="ds-field">
+          <label class="ds-label" for="name">اسم المجموعة</label>
+          <input class="ds-input" id="name" maxlength="60" placeholder="اسم المجموعة" />
+        </div>
+        <details class="ds-card ds-card--sm ds-collapse" id="iconBox">
+          <summary class="ds-card-title"><span id="iconNow"></span> أيقونة المجموعة</summary>
+          <div class="ds-cluster ds-cluster--tight" id="iconPicker"></div>
+        </details>
+        <div class="ds-cluster" id="stats"></div>
+        <div class="ds-cluster">
+          <input class="ds-input" id="search" type="search" placeholder="ابحث في الأسئلة…" />
+          <button class="ds-btn" id="pasteBtn" type="button"><span data-i="scroll"></span>لصق من جدول</button>
+          <button class="ds-btn" id="addBtn" type="button"><span data-i="plus"></span>سؤال</button>
+          <button class="ds-btn" id="exportBtn" type="button"><span data-i="arrow"></span>تصدير ملف</button>
+        </div>
+        <div class="ds-stack ds-stack--tight" id="questions"></div>
+        <p class="ds-text ds-text--soft" id="emptyMsg" hidden>لا توجد أسئلة — أضف واحداً أو الصق من جدول.</p>
+        <div class="ds-cluster ds-cluster--between">
+          <button class="ds-btn ds-btn--success ds-btn--lg" id="saveBtn" type="button"><span data-i="check"></span><span id="saveLabel">حفظ</span></button>
+          <button class="ds-btn ds-btn--danger" id="deleteBtn" type="button"><span data-i="close"></span>حذف المجموعة</button>
+        </div>
+      </section>
+    </div>
+
+    <div class="ds-modal" id="pasteModal" role="dialog" aria-modal="true" aria-labelledby="pasteTitle">
+      <div class="ds-card ds-stack">
+        <h2 class="ds-card-title" id="pasteTitle">لصق من جدول</h2>
+        <p class="ds-text">انسخ الأعمدة من Excel: السؤال، الجواب، ستة أجوبة مزيفة، المستوى، صيغ مقبولة.</p>
+        <textarea class="ds-textarea" id="pasteText" spellcheck="false" aria-label="الأعمدة الملصوقة"></textarea>
+        <div class="ds-table-wrap" id="pastePreview" hidden>
+          <table class="ds-table">
+            <thead><tr><th>السؤال</th><th>الجواب</th><th>الحالة</th></tr></thead>
+            <tbody id="pasteBody"></tbody>
+          </table>
+        </div>
+        <p class="ds-hint" id="pasteInfo"></p>
+        <div class="ds-cluster">
+          <button class="ds-btn" id="pasteCancel" type="button">إلغاء</button>
+          <button class="ds-btn ds-btn--success" id="pasteApply" type="button" disabled><span data-i="check"></span>أضف إلى المجموعة</button>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/js/fib-questions.js"></script>
+  </body>
+</html>

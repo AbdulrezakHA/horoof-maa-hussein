@@ -18,6 +18,7 @@ import { applyGameColors } from "/shared/ds-theme.js";
 import { icon, hydrateIcons, confetti, replay, ring } from "/js/ds.js";
 import { initTabooPhone, renderTabooPhone } from "/js/phone-taboo.js";
 import { initGhareebPhone, renderGhareebPhone, hideGhareebDock } from "/js/phone-ghareeb.js";
+import { initFibPhone, renderFibPhone } from "/js/phone-fib.js";
 
 window.__appStarted = true; // انظر /js/diag.js
 
@@ -103,6 +104,7 @@ const el = {
   stats: document.getElementById("myStats"),
   taboo: document.getElementById("tabooPhone"),
   ghareeb: document.getElementById("ghareebPhone"),
+  fib: document.getElementById("fibPhone"),
 };
 const ringCtl = ring(el.ring);
 
@@ -120,6 +122,15 @@ initTabooPhone({
 });
 
 initGhareebPhone({
+  me: ME,
+  myTeam: () => myTeam(),
+  sendRaw: (m) => link.sendRaw(m),
+  sfx,
+  getState: () => snap?.state,
+  remainingMs: (t) => remainingMs(t, link.serverOffset),
+});
+
+initFibPhone({
   me: ME,
   myTeam: () => myTeam(),
   sendRaw: (m) => link.sendRaw(m),
@@ -548,6 +559,15 @@ function render() {
   if (ghareebOn) {
     show(el.stage, false);
     renderGhareebPhone(state);
+    return;
+  }
+
+  const fibOn = game === "fib" && !inJoin && joined();
+  show(el.fib, fibOn);
+  if (fibOn) {
+    show(el.stage, false);
+    if (el.stats) show(el.stats, false);
+    renderFibPhone(state);
     return;
   }
 

@@ -151,3 +151,145 @@ export function fitScale(el, base = 1920, tvScale = 1.45) {
   if ("ResizeObserver" in window) new ResizeObserver(apply).observe(el);
   else addEventListener("resize", apply);
 }
+
+/** صورة اللاعب: الآن أول حرف من اسمه. هذا هو المكان الوحيد الذي يتغيّر حين يُضاف الأفاتار. */
+export function avatar(name) {
+  const a = document.createElement("span");
+  a.className = "ds-avatar";
+  a.textContent = (name || "؟").trim().charAt(0);
+  return a;
+}
+
+/** رقاقة لاعب: playerChip({ name, team: "a"|"b", state: "done"|"waiting"|"offline", small }) */
+export function playerChip({ name, team, state, small } = {}) {
+  const chip = document.createElement("span");
+  chip.className = "ds-player";
+  if (team === "a" || team === "b") chip.classList.add(`ds-team-${team}`);
+  if (small) chip.classList.add("ds-player--sm");
+  if (state) chip.classList.add(`is-${state}`);
+  const label = document.createElement("span");
+  label.className = "ds-player-name";
+  label.textContent = name || "";
+  chip.append(avatar(name), label);
+  if (state === "done") chip.appendChild(icon("check", "ds-player-mark"));
+  if (state === "waiting") chip.appendChild(icon("pen", "ds-player-mark"));
+  return chip;
+}
+
+/**
+ * يوزّع بطاقات ds-options على صفوف متوازنة، «max» بطاقات كحد أقصى في الصف.
+ * قائمة الجوال (ds-options--list) تصير عمودين حين تكثر الأجوبة كي تتسع في الشاشة.
+ */
+export function layoutOptions(box, max = 5) {
+  const n = box.children.length;
+  if (box.classList.contains("ds-options--list")) box.classList.toggle("is-grid", n > 6);
+  else if (n) box.style.setProperty("--per", String(Math.ceil(n / Math.ceil(n / max))));
+}
+
+/**
+ * يضمن اتساع محتوى شاشة التلفاز: إن زاد ارتفاع العنصر (.ds-fit) عن حاويته صُغِّر كله بالقدر اللازم.
+ * يكفي استدعاؤه مرة؛ يتابع بعدها تغيّر المحتوى ومقاس الشاشة وحده.
+ */
+export function fitInside(el) {
+  if (!el?.parentElement) return;
+  const apply = () => {
+    const box = el.parentElement;
+    if (!box) return;
+    const cs = getComputedStyle(box);
+    const room = box.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+    const need = el.offsetHeight;
+    el.style.scale = room > 0 && need > room ? String(Math.floor((room / need) * 1000) / 1000) : "";
+  };
+  if (!el.dsFit && "ResizeObserver" in window) {
+    el.dsFit = new ResizeObserver(apply);
+    el.dsFit.observe(el);
+    el.dsFit.observe(el.parentElement);
+  }
+  apply();
+}
+
+/** عدّاد يتحرّك من رقم إلى رقم. */
+export function countUp(el, from, to, ms = 800) {
+  clearTimeout(el.dsCount);
+  if (reduced() || from === to) {
+    el.textContent = String(to);
+    return;
+  }
+  const start = Date.now();
+  const step = () => {
+    const t = Math.min(1, (Date.now() - start) / ms);
+    el.textContent = String(Math.round(from + (to - from) * (1 - (1 - t) ** 3)));
+    if (t < 1) el.dsCount = setTimeout(step, 30);
+  };
+  step();
+}
+
+/** يعيد ترتيب أبناء القائمة (داخل mutate) وينزلق كل عنصر من مكانه القديم إلى الجديد. */
+export function reorder(list, mutate) {
+  const before = new Map([...list.children].map((c) => [c, c.getBoundingClientRect().top]));
+  mutate();
+  if (reduced()) return;
+  for (const [child, top] of before) {
+    const delta = top - child.getBoundingClientRect().top;
+    if (delta) child.animate?.([{ transform: `translateY(${delta}px)` }, { transform: "none" }], { duration: 420, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
+  }
+}
+
+/**
+ * لوحة الترتيب (ds-rank): تعرض النقاط القديمة، ثم تضيف نقاط الجولة وتحرّك الأرقام والأشرطة،
+ * ثم يتبدّل الترتيب ليصير الأعلى في القمة.
+ * entries: [{ id, name, team, score (المجموع الجديد), gain (نقاط الجولة) }]
+ */
+export function rankBoard(list, entries, { meId, delay = 900 } = {}) {
+  for (const t of list.dsTimers || []) clearTimeout(t);
+  const max = Math.max(1, ...entries.map((e) => e.score));
+  const old = (e) => e.score - (e.gain || 0);
+  const part = (cls, text = "") => {
+    const s = document.createElement("span");
+    s.className = cls;
+    s.textContent = text;
+    return s;
+  };
+  // المراكز: المتعادلون يتشاركون المركز نفسه
+  const place = (rows, value) => {
+    let pos = 0;
+    rows.forEach((r, i) => {
+      if (!i || value(r.entry) !== value(rows[i - 1].entry)) pos = i + 1;
+      r.pos.textContent = String(pos);
+      r.node.classList.toggle("is-first", pos === 1 && value(r.entry) > 0);
+    });
+  };
+  const rows = [...entries]
+    .sort((x, y) => old(y) - old(x))
+    .map((entry) => {
+      const node = document.createElement("li");
+      node.className = "ds-rank-row";
+      if (entry.team === "a" || entry.team === "b") node.classList.add(`ds-team-${entry.team}`);
+      if (meId && entry.id === meId) node.classList.add("is-me");
+      node.style.setProperty("--p", String(old(entry) / max));
+      const pos = part("ds-rank-pos");
+      const bar = part("ds-rank-bar");
+      bar.appendChild(part("ds-rank-fill"));
+      const gain = part("ds-rank-gain");
+      gain.dir = "ltr";
+      const score = part("ds-score ds-rank-score", String(old(entry)));
+      node.append(pos, playerChip(entry), bar, gain, score);
+      return { entry, node, pos, gain, score };
+    });
+  place(rows, old);
+  list.replaceChildren(...rows.map((r) => r.node));
+
+  const add = () => {
+    for (const r of rows) {
+      if (r.entry.gain) r.gain.textContent = `+${r.entry.gain}`;
+      countUp(r.score, old(r.entry), r.entry.score);
+      r.node.style.setProperty("--p", String(r.entry.score / max));
+    }
+  };
+  const sort = () => {
+    const sorted = [...rows].sort((x, y) => y.entry.score - x.entry.score);
+    reorder(list, () => list.append(...sorted.map((r) => r.node)));
+    place(sorted, (e) => e.score);
+  };
+  list.dsTimers = [setTimeout(add, delay), setTimeout(sort, delay + 1100)];
+}

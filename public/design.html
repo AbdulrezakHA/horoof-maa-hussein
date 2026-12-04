@@ -383,6 +383,7 @@
           <a href="#fields">الحقول</a>
           <a href="#qr">رموز الدخول</a>
           <a href="#huroof">حروف مع حسين</a>
+          <a href="#answers">الأجوبة والترتيب</a>
           <a href="#motion">الحركة</a>
           <a href="#screens">نماذج الشاشات</a>
         </nav>
@@ -858,6 +859,127 @@
         </div>
       </section>
 
+      <!-- ================= الأجوبة والترتيب ================= -->
+      <section class="dz-sec" id="answers" aria-labelledby="answersH">
+        <h2 id="answersH">الأجوبة والترتيب</h2>
+        <p class="dz-lead">مكوّنات «الجواب المخادع»: بطاقات الأجوبة، حالة الكتابة، السؤال المضاعف، ولوحة الترتيب.</p>
+
+        <span class="dz-label">التلفاز: ٥ بطاقات كحد أقصى في الصف (ds-options + layoutOptions)</span>
+        <div class="ds-cluster">
+          <span class="ds-label">اللاعبون</span>
+          <div class="ds-seg" id="optCount">
+            <button type="button" data-value="4" aria-pressed="false">4</button>
+            <button type="button" data-value="5" aria-pressed="false">5</button>
+            <button type="button" data-value="6" aria-pressed="false">6</button>
+            <button type="button" data-value="8" aria-pressed="false">8</button>
+            <button type="button" data-value="10" aria-pressed="true">10</button>
+          </div>
+          <div class="ds-seg" id="optPhase">
+            <button type="button" data-value="vote" aria-pressed="false">الاختيار</button>
+            <button type="button" data-value="reveal" aria-pressed="true">الكشف</button>
+          </div>
+        </div>
+        <div class="dz-tv ds-stage ds-scaled">
+          <div class="dz-tv-in ds-stack">
+            <div class="ds-fit">
+              <div class="ds-qpanel ds-qpanel--center" id="optQuestion"><span class="ds-qpanel-text">ما هي الدولة التي تُعرف بأنها موطن الشوكولاتة؟</span></div>
+              <div class="ds-options" id="optTv"></div>
+            </div>
+          </div>
+        </div>
+
+        <span class="dz-label">الجوال: اختر جواباً (ds-options--list)</span>
+        <div class="dz-phones">
+          <div>
+            <div class="dz-phone ds-stage">
+              <div class="dz-phone-in">
+                <div class="ds-qpanel ds-qpanel--sm"><span class="ds-qpanel-text">موطن الشوكولاتة؟</span></div>
+                <div class="ds-options ds-options--list" id="optPhone"></div>
+              </div>
+            </div>
+            <div class="dz-phone-cap">الاختيار</div>
+          </div>
+        </div>
+
+        <span class="dz-label">الجوال أثناء الكتابة</span>
+        <div class="dz-phones">
+          <div>
+            <div class="dz-phone ds-stage">
+              <div class="dz-phone-in">
+                <div class="ds-timebar" style="--p: 0.6"><div class="ds-timebar-fill"></div></div>
+                <div class="ds-qpanel ds-qpanel--sm"><span class="ds-qpanel-text">موطن الشوكولاتة؟</span></div>
+                <input class="ds-input" type="text" maxlength="30" value="" placeholder="اكتب جواباً يخدعهم" aria-label="جوابك المزيف" />
+                <button class="ds-btn ds-btn--primary ds-btn--lg ds-btn--block" type="button"><span data-i="check"></span>قدّم الجواب</button>
+              </div>
+            </div>
+            <div class="dz-phone-cap">يكتب</div>
+          </div>
+          <div>
+            <div class="dz-phone ds-stage">
+              <div class="dz-phone-in">
+                <div class="ds-timebar" style="--p: 0.6"><div class="ds-timebar-fill"></div></div>
+                <div class="ds-qpanel ds-qpanel--sm"><span class="ds-qpanel-text">موطن الشوكولاتة؟</span></div>
+                <div class="ds-banner ds-banner--success ds-banner--sm ds-pop-in" role="status"><span class="ds-banner-icon"><span data-i="star"></span></span><div class="ds-banner-text"><span>هذا هو الجواب الصحيح!</span><span class="ds-banner-sub">تذكّره لتختاره بعد قليل. الآن اكتب جواباً مزيفاً غيره.</span></div></div>
+                <input class="ds-input is-warn" type="text" maxlength="30" value="سويسرا" placeholder="اكتب جواباً يخدعهم" aria-label="جوابك المزيف" />
+                <button class="ds-btn ds-btn--primary ds-btn--lg ds-btn--block" type="button"><span data-i="check"></span>قدّم الجواب</button>
+              </div>
+            </div>
+            <div class="dz-phone-cap">وجد الجواب الصحيح</div>
+          </div>
+          <div>
+            <div class="dz-phone ds-stage">
+              <div class="dz-phone-in">
+                <div class="ds-timebar" style="--p: 0.6"><div class="ds-timebar-fill"></div></div>
+                <div class="ds-qpanel ds-qpanel--sm"><span class="ds-qpanel-text">موطن الشوكولاتة؟</span></div>
+                <div class="ds-banner ds-banner--info ds-banner--sm"><span class="ds-banner-icon"><span data-i="check"></span></span><div class="ds-banner-text"><span>وصل جوابك: «النمسا»</span><span class="ds-banner-sub">يمكنك تعديله ما دام الوقت جارياً ولم ينتهِ الجميع.</span></div></div>
+                <button class="ds-btn ds-btn--block" type="button"><span data-i="pen"></span>تعديل الجواب</button>
+              </div>
+            </div>
+            <div class="dz-phone-cap">قدّم جوابه</div>
+          </div>
+        </div>
+
+        <span class="dz-label">حالة الكتابة (playerChip)</span>
+        <div class="ds-cluster" id="writeState"></div>
+
+        <span class="dz-label">السؤال المضاعف (ds-qpanel.is-double + ds-x2)</span>
+        <div class="dz-tv ds-stage ds-scaled">
+          <div class="dz-tv-in ds-stack">
+            <div class="ds-fit">
+              <span class="ds-x2 ds-x2--lg">×2</span>
+              <h3 class="ds-winner">سؤال مضاعف!</h3>
+              <div class="ds-qpanel is-double"><span class="ds-x2">×2</span><span class="ds-qpanel-text">سؤال صعب بنقاط مضاعفة</span></div>
+            </div>
+          </div>
+        </div>
+
+        <span class="dz-label">لوحة الترتيب (rankBoard)</span>
+        <div class="dz-tv ds-stage ds-scaled">
+          <div class="dz-tv-in ds-stack">
+            <div class="ds-fit">
+              <h3 class="ds-title ds-title--sm"><span data-i="trophy"></span>الترتيب</h3>
+              <ol class="ds-rank" id="rankDemo" style="width: 86%"></ol>
+            </div>
+          </div>
+        </div>
+        <div class="dz-phones">
+          <div>
+            <div class="dz-phone ds-stage">
+              <div class="dz-phone-in">
+                <ol class="ds-rank ds-rank--sm" id="rankPhone"></ol>
+              </div>
+            </div>
+            <div class="dz-phone-cap">الترتيب على الجوال</div>
+          </div>
+        </div>
+        <div class="ds-cluster" style="margin-top: var(--sp-3)"><button class="ds-btn ds-btn--primary ds-btn--sm" type="button" id="rankReplay"><span data-i="play"></span>أعد الحركة</button></div>
+
+        <span class="dz-label">بطاقة اللعبة بلونها الرابع</span>
+        <div class="ds-cluster">
+          <div class="ds-game-tile ds-game-tile--grape ds-game-tile--sm"><span class="ds-game-tile-art"><span data-i="mask"></span></span><span class="ds-game-tile-name">الجواب المخادع</span><span class="ds-game-tile-tag">اخدع أصحابك</span></div>
+        </div>
+      </section>
+
       <!-- ================= الحركة ================= -->
       <section class="dz-sec" id="motion" aria-labelledby="motionH">
         <h2 id="motionH">الحركة</h2>
@@ -972,7 +1094,7 @@
 
     <script src="/js/vendor/qrcode.js"></script>
     <script type="module">
-      import { toast, bump, replay, confetti, ring, segmented, hydrateIcons, iconHTML, fitScale } from "/js/ds.js";
+      import { toast, bump, replay, confetti, ring, segmented, hydrateIcons, iconHTML, fitScale, playerChip, layoutOptions, rankBoard, fitInside } from "/js/ds.js";
       import { drawQR } from "/js/qr.js";
       import { DS_THEMES, DEFAULT_THEME, applyTheme, applyTeams, randomTeamColors } from "/shared/ds-theme.js";
 
@@ -1040,6 +1162,88 @@
         c.innerHTML = `${iconHTML(id, "ds-icon--xl")}<code dir="ltr">${id}</code>`;
         $("iconGrid").appendChild(c);
       }
+
+      // ---------- الأجوبة والترتيب ----------
+      const NAMES = ["سامر", "ليلى", "هادي", "رنا", "مازن", "نور", "كريم", "سلمى", "عبد الرحمن", "جود"];
+      const WORDS = ["سويسرا", "بلجيكا", "المكسيك", "النمسا", "ألمانيا", "ساحل العاج", "الإكوادور", "فرنسا", "هولندا", "جمهورية الدومينيكان", "غانا"];
+      const teamOf = (i) => (i % 2 ? "b" : "a");
+      const span = (cls, ...kids) => {
+        const e = document.createElement("span");
+        e.className = cls;
+        e.append(...kids);
+        return e;
+      };
+      const chipOf = (i) => playerChip({ name: NAMES[i], team: teamOf(i), small: true });
+      let optPlayers = 10;
+      let optPhase = "reveal";
+      const drawOptions = () => {
+        const n = Math.max(5, optPlayers + 1);
+        const reveal = optPhase === "reveal";
+        const slots = [];
+        for (let k = 0; k < n; k++) {
+          const slot = document.createElement("div");
+          slot.className = "ds-option-slot";
+          const card = document.createElement("div");
+          card.className = "ds-option";
+          card.style.setProperty("--i", k);
+          const voters = document.createElement("div");
+          voters.className = "ds-option-voters";
+          card.appendChild(span("ds-option-text", WORDS[k]));
+          if (reveal) {
+            const right = k === 0;
+            const trap = k >= optPlayers + 1 || k === 3;
+            card.classList.add(right ? "is-right" : trap ? "is-trap" : "is-fake");
+            const by = span("ds-option-by");
+            if (right) by.appendChild(span("ds-pill", "الجواب الصحيح"));
+            else if (trap) by.appendChild(span("ds-pill", "من اللعبة"));
+            else by.appendChild(chipOf((k - 1) % optPlayers));
+            card.appendChild(by);
+            const picked = right ? [0, 4, 7] : k === 1 ? [1, 2, 3, 5, 6] : k === 3 ? [8] : k === 5 ? [9] : [];
+            for (const i of picked.filter((i) => i < optPlayers)) voters.appendChild(chipOf(i));
+            const gain = voters.childElementCount;
+            if (!right && !trap && gain) {
+              const pts = span("ds-pill ds-pill--sun ds-option-points", `+${gain}`);
+              pts.dir = "ltr";
+              card.appendChild(pts);
+            }
+          }
+          slot.append(card, voters);
+          slots.push(slot);
+        }
+        $("optTv").replaceChildren(...slots);
+        layoutOptions($("optTv"));
+        // الجوال: العدد نفسه
+        $("optPhone").replaceChildren(
+          ...WORDS.slice(0, n).map((word, k) => {
+            const b = document.createElement("button");
+            b.type = "button";
+            b.className = "ds-option";
+            b.style.setProperty("--i", k);
+            b.setAttribute("aria-pressed", String(k === 1));
+            b.appendChild(span("ds-option-text", word));
+            return b;
+          }),
+        );
+        layoutOptions($("optPhone"));
+      };
+      segmented($("optCount"), (v) => ((optPlayers = Number(v)), drawOptions()));
+      segmented($("optPhase"), (v) => ((optPhase = v), drawOptions()));
+      drawOptions();
+      $("optPhone").onclick = (e) => {
+        const b = e.target.closest("button");
+        if (b) for (const x of $("optPhone").children) x.setAttribute("aria-pressed", String(x === b));
+      };
+      NAMES.slice(0, 7).forEach((name, i) => $("writeState").appendChild(playerChip({ name, team: teamOf(i), state: i < 4 ? "done" : "waiting" })));
+      const OLD = [9, 8, 7, 7, 6, 5, 4, 3, 2, 1];
+      const GAIN = [0, 1, 0, 5, 0, 4, 1, 0, 6, 0];
+      const ENTRIES = NAMES.map((name, i) => ({ id: String(i), name, team: teamOf(i), score: OLD[i] + GAIN[i], gain: GAIN[i] }));
+      const drawRank = () => {
+        rankBoard($("rankDemo"), ENTRIES, { meId: "3" });
+        rankBoard($("rankPhone"), ENTRIES.slice(0, 5), { meId: "3" });
+      };
+      $("rankReplay").onclick = drawRank;
+      drawRank();
+      for (const box of document.querySelectorAll("#answers .ds-fit")) fitInside(box);
 
       hydrateIcons();
       // معاينات التلفاز: كل إطار يعرض شاشة 1920 مصغّرة بنفس قواعد المقاسات

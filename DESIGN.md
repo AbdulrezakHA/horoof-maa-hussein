@@ -156,7 +156,7 @@
 | زر | `ds-btn` + `--primary` / `--success` / `--danger` / `--info` / `--grape` / `--team` / `--ghost` / `aria-pressed="true"` (مختار) · `--sm` / `--lg` / `--block` / `--icon` · `is-loading` + `ds-spinner` |
 | الجرس الكبير | `ds-buzzer` (داخل `ds-team-a` / `ds-team-b`) |
 | بطاقة | `ds-card` (+ `--stage` / `--team` / `--sm`) · `ds-card-title` |
-| بطاقة لعبة | `ds-game-tile` (+ `--coral` / `--sky` / `--mint` / `--sm` / `--fit`) · `-art` · `-name` · `-tag` |
+| بطاقة لعبة | `ds-game-tile` (+ `--coral` / `--sky` / `--mint` / `--grape` / `--sm` / `--fit`) · `-art` · `-name` · `-tag` |
 | الفريق والنتيجة | `ds-team` (+ `--stack` / `is-turn` / `is-waiting`) · `ds-score` (+ `bump()`) · `ds-dots` / `ds-dot` |
 | شارات ورقائق | `ds-pill` (+ `--team` / `--dark` / `--sun` / `--sky` / `--coral` / `--mint` / `--lg`) · `ds-chip` (+ `--right` / `--skip` / `--pass` / `--foul` / `--forbidden`) |
 | لاعب | `ds-player` · `ds-avatar` |
@@ -173,6 +173,10 @@
 | نص | `ds-text` (+ `--dim`) · `ds-word` (الكلمة الكبيرة) |
 | شاشات | `ds-title` (+ `--sm` / `--xs`) · `ds-winner` · `ds-trophy` · `ds-rules` / `ds-rule` (+ `--foul`) · `ds-pager` · `ds-tvbody` (جسم متوسّط تحت ترويسة `ds-tvlayer--rows`) |
 | لوحة التلفاز | `ds-tvboard` (SVG) · `ds-tvcell` (+ `is-a` / `is-b` / `is-selected` / `is-claim` / `is-in` / `is-win`) · `-path` / `-text` / `-shine` / `-ripple` · `ds-tvbg-left` / `ds-tvbg-right` / `ds-tvgoal` |
+| بطاقات الأجوبة | `ds-options` (+ `--list` للجوال، وعمودان `is-grid` فوق ٦؛ `layoutOptions()`: ٥ كحد أقصى في الصف) · `ds-fit` (محتوى شاشة التلفاز، `fitInside()` يضمن اتساعه) · `ds-option-slot` · `ds-option` (+ `aria-pressed` / `is-picked` / `is-right` / `is-fake` / `is-trap` / `is-dim`) · `-text` / `-by` / `-voters` / `-points` |
+| لوحة الترتيب | `ds-rank` (+ `--sm` للجوال؛ تُملأ بـ `rankBoard()`) · `ds-rank-row` (+ `is-first` / `is-me`) · `countUp()` · `reorder()` |
+| حالة اللاعب | `playerChip()` و`avatar()` من `ds.js` · `ds-player` (+ `--sm` / `is-done` / `is-waiting`) |
+| السؤال المضاعف | `ds-qpanel` (+ `--center` / `is-double`) · `ds-x2` (+ `--lg`) |
 | حروف مع حسين | `ds-hex` (+ `is-selected` / `is-a` / `is-b` / `is-claim` / `is-win`) · `ds-board` · `ds-letter-badge` (+ `--sm`) · `ds-qpanel` (+ `--sm` للجوال) · `ds-answer` (+ `--team` / `--dark` / `--sun` / `--sky`، و`-label`) · `ds-steps` / `ds-step` · `ds-hexkeys` |
 
 ---
