@@ -1,5 +1,7 @@
 import { hydrateIcons, toast } from "/js/ds.js";
 import { setupRefereeQR } from "/js/qr.js";
+import { mountUpdate } from "/js/update.js";
+import { copyButton, openOnClick } from "/js/links.js";
 
 /* =========================================================================
    الصفحة الرئيسية — شكلان:
@@ -21,9 +23,20 @@ async function isOnline() {
 }
 
 async function showLocal() {
+  // على كمبيوتر التشغيل روابط الدخول موجودة في شاشة الرموز، فتبقى هذه للأسئلة والإعدادات
+  if (["127.0.0.1", "localhost"].includes(location.hostname)) {
+    $("homeHead").hidden = true;
+    $("pageLinks").hidden = true;
+    $("hostHome").hidden = false;
+    mountUpdate($("updateSlot"));
+    return;
+  }
   $("localHome").hidden = false;
   const url = await setupRefereeQR($("qrCanvas"), "main");
   $("lanUrl").textContent = url;
+  const frame = $("qrCanvas").parentElement;
+  frame.before(copyButton(() => url));
+  openOnClick(frame, url);
   $("qrFallback").hidden = false;
 }
 

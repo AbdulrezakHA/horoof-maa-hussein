@@ -332,10 +332,11 @@
       <!-- الاستقبال: رموز الدخول للحكم واللاعبين -->
       <div class="ds-tvlayer ds-tvlayer--solid" id="lobby">
         <div class="ds-cluster ds-cluster--center">
-          <span class="ds-pill ds-pill--sun"><svg class="ds-icon" aria-hidden="true"><use href="/icons.svg#qr" /></svg>لوحة التحكم للجوال</span>
+          <h2 class="ds-title">امسح الرموز للدخول</h2>
           <span class="ds-pill ds-pill--dark" id="lobbyRoomPill" hidden><span>رمز الغرفة</span><b id="lobbyRoomCode"></b></span>
+          <span id="updateSlot" hidden></span>
+          <a class="ds-btn ds-btn--sm" id="lobbyHome" href="/" hidden><svg class="ds-icon" aria-hidden="true"><use href="/icons.svg#sliders" /></svg>الأسئلة والإعدادات</a>
         </div>
-        <h2 class="ds-title">امسح الرموز للدخول</h2>
         <div class="ds-cluster ds-cluster--center">
           <div class="ds-card" id="qrCardRef">
             <div class="ds-card-title"><svg class="ds-icon" aria-hidden="true"><use href="/icons.svg#judge" /></svg> لوحة الحكم</div>
@@ -343,12 +344,10 @@
               <div class="ds-qr" data-route="net">
                 <div class="ds-qr-frame"><canvas id="qrRefNet"></canvas><div class="ds-qr-wait" id="qrRefNetWait"></div></div>
                 <span class="ds-pill ds-pill--sun"><svg class="ds-icon" aria-hidden="true"><use href="/icons.svg#globe" /></svg>عبر الإنترنت</span>
-                <span class="ds-hint">أي جوال فيه إنترنت</span>
               </div>
               <div class="ds-qr" data-route="lan">
                 <div class="ds-qr-frame"><canvas id="qrRefLan"></canvas><div class="ds-qr-wait" id="qrRefLanWait"></div></div>
                 <span class="ds-pill ds-pill--sky"><svg class="ds-icon" aria-hidden="true"><use href="/icons.svg#wifi" /></svg>نفس الواي فاي</span>
-                <span class="ds-hint">بدون إنترنت</span>
               </div>
             </div>
           </div>
@@ -358,14 +357,23 @@
               <div class="ds-qr" data-route="net">
                 <div class="ds-qr-frame"><canvas id="qrPlayNet"></canvas><div class="ds-qr-wait" id="qrPlayNetWait"></div></div>
                 <span class="ds-pill ds-pill--sun"><svg class="ds-icon" aria-hidden="true"><use href="/icons.svg#globe" /></svg>عبر الإنترنت</span>
-                <span class="ds-hint">أي جوال فيه إنترنت</span>
               </div>
               <div class="ds-qr" data-route="lan">
                 <div class="ds-qr-frame"><canvas id="qrPlayLan"></canvas><div class="ds-qr-wait" id="qrPlayLanWait"></div></div>
                 <span class="ds-pill ds-pill--sky"><svg class="ds-icon" aria-hidden="true"><use href="/icons.svg#wifi" /></svg>نفس الواي فاي</span>
-                <span class="ds-hint">بدون إنترنت</span>
               </div>
             </div>
+          </div>
+        </div>
+        <div class="ds-cluster ds-cluster--center">
+          <span class="ds-pill ds-pill--dark"><svg class="ds-icon" aria-hidden="true"><use href="/icons.svg#tv" /></svg>اعرضها على تلفاز آخر</span>
+          <div class="ds-cluster ds-cluster--tight" id="tvLan" data-route="lan">
+            <span class="ds-pill ds-pill--sky"><svg class="ds-icon" aria-hidden="true"><use href="/icons.svg#wifi" /></svg>نفس الواي فاي</span>
+            <button class="ds-pill ds-url" type="button" disabled>…</button>
+          </div>
+          <div class="ds-cluster ds-cluster--tight" id="tvNet" data-route="net">
+            <span class="ds-pill ds-pill--sun"><svg class="ds-icon" aria-hidden="true"><use href="/icons.svg#globe" /></svg>عبر الإنترنت</span>
+            <button class="ds-pill ds-url" type="button" disabled>…</button>
           </div>
         </div>
         <div class="ds-cluster ds-cluster--center">
@@ -379,7 +387,7 @@
           </div>
         </div>
         <div class="ds-cluster ds-cluster--center">
-          <span class="ds-pill ds-pill--dark" id="lobbyPairPill"><span>رمز التحقق</span><b class="ds-code" id="lobbyPairCode">------</b></span>
+          <button class="ds-pill ds-pill--dark" type="button" id="lobbyPairPill" hidden><span>رمز التحقق</span><b class="ds-code" id="lobbyPairCode">------</b><svg class="ds-icon" aria-hidden="true"><use href="/icons.svg#eye" /></svg></button>
           <div class="ds-banner ds-banner--info" id="lobbyStatus">
             <span class="ds-banner-icon"><svg class="ds-icon" id="lobbyStatusIcon" aria-hidden="true"><use href="/icons.svg#timer" /></svg></span>
             <span id="lobbyStatusText">بانتظار مسح الرمز من الجوال…</span>

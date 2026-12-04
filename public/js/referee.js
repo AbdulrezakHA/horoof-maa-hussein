@@ -4,6 +4,7 @@
 import { createBoard } from "/js/board.js";
 import { Transport, remainingMs } from "/js/transport.js";
 import { drawQR, getRoutes } from "/js/qr.js";
+import { copyButton, openOnClick } from "/js/links.js";
 import { sfx } from "/js/sfx.js";
 import { findClashes, autoFixColors, COLOR_LABELS } from "/shared/colors.js";
 import { DS_THEMES, PAPER, applyGameColors } from "/shared/ds-theme.js";
@@ -170,6 +171,16 @@ let letterStats = {}; // { letter: count }
 let letterTarget = null; // { cellId } عند فتح نافذة الحروف
 let answerVisible = true;
 
+// فُتحت بالنقر على رمز QR في شاشة المشغِّل: يصل الرمز بعد # ونمسحه من العنوان فوراً
+const clicked = /^#code=(\d{6})$/.exec(location.hash)?.[1];
+if (clicked) {
+  sessionStorage.setItem(`hive-pair-${room}`, clicked);
+  history.replaceState(null, "", location.pathname + location.search);
+}
+for (const id of ["managePresets", "managePacks"]) {
+  const link = document.getElementById(id);
+  if (link) link.href += `&${new URLSearchParams({ room })}`;
+}
 const savedPairCode = sessionStorage.getItem(`hive-pair-${room}`) || "";
 const transport = new Transport("referee", room, savedPairCode);
 
@@ -790,6 +801,8 @@ async function drawPlayQrs() {
           el("qrSheetTitle").textContent = label;
           el("qrSheet").classList.add("is-open");
           drawQR(target.url, el("qrSheetCanvas"));
+          el("qrSheetCopy").replaceChildren(copyButton(() => target.url));
+          openOnClick(el("qrSheetCanvas").parentElement, target.url);
         });
       } else {
         wait.textContent = kind === "net" ? NET_WAIT[r.netStatus] || NET_WAIT.starting : "لا توجد شبكة محلية";
@@ -1610,9 +1623,7 @@ function renderPresets() {
 
     const edit = document.createElement("a");
     edit.className = "ds-btn ds-btn--icon ds-btn--sm";
-    edit.href = `/presets?id=${encodeURIComponent(p.id)}`;
-    edit.target = "_blank";
-    edit.rel = "noopener";
+    edit.href = `/presets?${new URLSearchParams({ id: p.id, from: "referee", room })}`;
     edit.append(icon("pen"));
     edit.title = "معاينة وتعديل الأسئلة";
     edit.setAttribute("aria-label", edit.title);

@@ -9,7 +9,10 @@ import { cssBlock, DEFAULT_THEME } from "../shared/ds-theme.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const file = path.join(root, "public", "css", "ds.css");
-const src = fs.readFileSync(file, "utf8");
+const raw = fs.readFileSync(file, "utf8");
+// المقارنة بلا اعتبار لنهايات الأسطر (git على ويندوز قد يحوّلها)
+const eol = raw.includes("\r\n") ? "\r\n" : "\n";
+const src = raw.replace(/\r\n/g, "\n");
 const START = "/* @theme:start */";
 const END = "/* @theme:end */";
 const a = src.indexOf(START);
@@ -26,6 +29,6 @@ if (process.argv.includes("--check")) {
   }
   console.log("ds.css يطابق الثيم ✓");
 } else {
-  fs.writeFileSync(file, next);
+  fs.writeFileSync(file, next.replace(/\n/g, eol));
   console.log(`كُتبت ألوان الثيم «${DEFAULT_THEME}» في ds.css`);
 }

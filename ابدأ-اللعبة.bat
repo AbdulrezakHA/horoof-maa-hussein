@@ -89,7 +89,7 @@ echo.
 :startgame
 
 rem --- The server opens the screen itself, on the port it really got (3000, or 3001... if taken) ---
-%NODE% server\index.js --port %PORT% --open-screen
+%NODE% server\run.js --port %PORT% --open-screen
 
 echo.
 echo   The server has stopped.

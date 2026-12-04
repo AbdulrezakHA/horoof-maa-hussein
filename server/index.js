@@ -28,6 +28,7 @@ import { fileURLToPath } from "node:url";
 import { WsServer } from "./ws.js";
 import { pickDescriber } from "../shared/taboo.js";
 import { startTunnel } from "./tunnel.js";
+import { UPDATE_EXIT, currentVersion, checkLatest, download as downloadUpdate, lastResult } from "./updater.js";
 import { listTabooPacks, loadTaboo, saveTaboo, deleteTaboo, buildTabooDeck, parseTaboo } from "./taboo-packs.js";
 import { listGhareebFields, loadGhareeb, saveGhareeb, deleteGhareeb, buildGhareebPairs, parseGhareeb } from "./ghareeb-words.js";
 import { createGhareeb, ghareebPickTurn } from "../shared/ghareeb.js";
@@ -90,11 +91,18 @@ let TUNNEL = { status: USE_TUNNEL ? "starting" : "off", url: null, error: null }
 // (لازم نستخدمه في /api/network وإلا توجّه رموز QR إلى منفذ خاطئ)
 let ACTIVE_PORT = PORT;
 
+// المنفذ القصير (80): يكتب صاحب التلفاز رقم عنوان الكمبيوتر وحده، فيُحوَّل إلى منفذ اللعبة.
+// إن كان مشغولاً ببرنامج آخر يبقى الرابط الأطول (…:3000/tv).
+const SHORT_PORT = Number(getArg("short-port", HOST === "0.0.0.0" && !ONLINE ? 80 : 0));
+let ACTIVE_SHORT_PORT = null;
+
 const PATHS = {
   "/": "public/index.html",
   "/index.html": "public/index.html",
   "/screen": "public/screen.html",
   "/screen.html": "public/screen.html",
+  // رابط قصير يُكتب بالريموت على التلفاز
+  "/tv": "public/screen.html",
   "/referee": "public/referee.html",
   "/referee.html": "public/referee.html",
   "/buzzer": "public/buzzer.html",
@@ -177,14 +185,22 @@ let saveTimer = null;
 function saveStateSoon(room) {
   if (!SAVE_STATE || room.id !== "main") return;
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    try {
-      fs.writeFileSync(STATE_FILE + ".tmp", JSON.stringify({ savedAt: Date.now(), state: room.state }));
-      fs.renameSync(STATE_FILE + ".tmp", STATE_FILE);
-    } catch (err) {
-      console.log("  [!]  تعذّر حفظ اللعبة:", err.message);
-    }
-  }, 250);
+  saveTimer = setTimeout(() => saveState(room), 250);
+}
+
+function saveState(room) {
+  try {
+    fs.writeFileSync(STATE_FILE + ".tmp", JSON.stringify({ savedAt: Date.now(), state: room.state }));
+    fs.renameSync(STATE_FILE + ".tmp", STATE_FILE);
+  } catch (err) {
+    console.log("  [!]  تعذّر حفظ اللعبة:", err.message);
+  }
+}
+
+/** يحفظ حالاً (قبل الخروج للتحديث). */
+function flushState() {
+  clearTimeout(saveTimer);
+  if (SAVE_STATE && rooms.has("main")) saveState(rooms.get("main"));
 }
 
 /** يقرأ آخر لعبة محفوظة (إن وُجدت) ويجهّزها للاستئناف بأمان. */
@@ -304,6 +320,24 @@ function attemptsOf(key) {
 }
 const tooMany = (key, max) => attemptsOf(key).n >= max;
 const countAttempt = (key) => void attemptsOf(key).n++;
+
+/**
+ * محلياً: هل الاتصال من الكمبيوتر المشغِّل للعبة نفسه؟ شاشته وحدها ترى رمز الحكم.
+ * رابط الإنترنت (cloudflared) يصل من 127.0.0.1 أيضاً لكنه يحمل ترويسات التمرير.
+ * وصفحة من موقع آخر مفتوحة في متصفح هذا الكمبيوتر تفضحها ترويسة Origin.
+ */
+function isHostComputer(req) {
+  if (req.headers["x-forwarded-for"] || req.headers["cf-connecting-ip"]) return false;
+  const own = new Set(["127.0.0.1", "::1", "localhost"]);
+  for (const list of Object.values(os.networkInterfaces())) for (const n of list || []) own.add(n.address);
+  if (!own.has(String(req.socket.remoteAddress || "").replace(/^::ffff:/, ""))) return false;
+  if (!req.headers.origin) return true;
+  try {
+    return own.has(new URL(req.headers.origin).hostname.replace(/^\[|\]$/g, ""));
+  } catch {
+    return false;
+  }
+}
 
 /** صفحات الإدارة أونلاين: كلمة سر (يطلبها المتصفح بنفسه). القوائم بلا محتوى تبقى للحكم. */
 const OPEN_ADMIN_LISTS = new Set(["/api/presets", "/api/taboo/packs", "/api/ghareeb/packs"]);
@@ -473,9 +507,10 @@ function roomSnapshot(room, client = null) {
       screenFullscreen: !!room.screenFullscreen,
     },
     online: ONLINE,
-    // رمز الحكم: محلياً لكل شاشة؛ أونلاين لشاشة منشئ الغرفة وحده (غيرها مشاهدة فقط)
+    // رمز الحكم لشاشة المشغِّل وحدها: محلياً شاشة هذا الكمبيوتر، وأونلاين شاشة منشئ الغرفة.
+    // غيرها (تلفاز على الشبكة، أو من بيت آخر) شاشة مشاهدة.
     pairing: client?.meta?.role === "screen"
-      ? !ONLINE || client.meta.host ? { code: room.pairCode } : { spectator: true }
+      ? client.meta.host ? { code: room.pairCode } : { spectator: true }
       : { required: true, verified: !!client?.meta?.verified },
   };
 }
@@ -959,6 +994,66 @@ async function handlePresetsApi(req, res, pathname, url) {
   }
 }
 
+/* ---------------- التحديث من داخل اللعبة ---------------- */
+// للنسخة المحلية فقط، ويحتاج المشغّل (run.js). نسخة المطوّر (فيها .git) لا تُحدَّث كي لا يضيع عمله.
+const CAN_UPDATE = !ONLINE && process.env.HOROOF_SUPERVISED === "1" && !fs.existsSync(path.join(ROOT, ".git"));
+let updateCheck = { at: 0, latest: null };
+let updating = false;
+
+/** الطلب من جهاز التشغيل نفسه — لا من الشبكة ولا من رابط الإنترنت (الذي يصل محلياً أيضاً). */
+function fromThisComputer(req) {
+  return (
+    /^(::ffff:)?127\.0\.0\.1$|^::1$/.test(req.socket.remoteAddress || "") &&
+    /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(req.headers.host || "") &&
+    !req.headers["x-forwarded-for"] &&
+    !req.headers["cf-connecting-ip"]
+  );
+}
+
+async function latestRelease(maxAge) {
+  if (Date.now() - updateCheck.at >= maxAge) {
+    try {
+      updateCheck = { at: Date.now(), latest: await checkLatest(ROOT) };
+    } catch {
+      // بلا إنترنت: نسكت ونعيد السؤال بعد دقيقة
+      updateCheck = { at: Date.now() - maxAge + 60000, latest: null };
+    }
+  }
+  return updateCheck.latest;
+}
+
+async function handleUpdateApi(req, res, pathname) {
+  if (!CAN_UPDATE || !fromThisComputer(req)) return json(res, 200, { ok: false, supported: false, error: "التحديث من جهاز التشغيل فقط" });
+  if (pathname === "/api/update" && req.method === "GET") {
+    const latest = await latestRelease(10 * 60 * 1000);
+    return json(res, 200, {
+      ok: true,
+      supported: true,
+      current: currentVersion(ROOT),
+      latest: latest && { version: latest.version, notes: latest.notes },
+      last: lastResult(ROOT),
+    });
+  }
+  // الترويسة الخاصة تمنع موقعاً مفتوحاً في المتصفح من طلب التحديث
+  if (pathname !== "/api/update/apply" || req.method !== "POST" || req.headers["x-horoof-update"] !== "1") {
+    return json(res, 404, { ok: false, error: "مسار غير معروف" });
+  }
+  if (updating) return json(res, 409, { ok: false, error: "التحديث جارٍ" });
+  updating = true;
+  try {
+    const latest = await latestRelease(0);
+    if (!latest) throw new Error("لا يوجد تحديث الآن — تأكد من اتصال الإنترنت");
+    await downloadUpdate(ROOT, latest);
+  } catch (err) {
+    updating = false;
+    return json(res, 502, { ok: false, error: String(err.message || err) });
+  }
+  json(res, 200, { ok: true });
+  console.log("\n  [UPDATE]  نُزّل التحديث — يتوقف الخادم لتثبيته…");
+  flushState();
+  setTimeout(() => process.exit(UPDATE_EXIT), 500);
+}
+
 const server = http.createServer((req, res) => {
   let pathname;
   try {
@@ -1023,6 +1118,11 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  if (pathname === "/api/update" || pathname.startsWith("/api/update/")) {
+    handleUpdateApi(req, res, pathname).catch((err) => json(res, 500, { ok: false, error: String(err.message || err) }));
+    return;
+  }
+
   if (pathname === "/api/health") {
     res.writeHead(200, { "Content-Type": MIME[".json"] });
     return res.end(JSON.stringify({ ok: true, app: "horoof-maa-hussein", port: ACTIVE_PORT, rooms: rooms.size, active: [...rooms.values()].filter((r) => r.clients.size).length, uptime: process.uptime() }));
@@ -1058,6 +1158,7 @@ const server = http.createServer((req, res) => {
       JSON.stringify({
         port: ACTIVE_PORT,
         online: ONLINE,
+        shortPort: ACTIVE_SHORT_PORT,
         host: req.headers.host || `localhost:${ACTIVE_PORT}`,
         addresses: ONLINE ? [] : lanAddresses(),
         publicUrl: publicUrl || (TUNNEL.status === "ok" ? TUNNEL.url : null),
@@ -1144,7 +1245,9 @@ wss.onconnection = (conn, req) => {
           conn.meta.playerKey = key;
         }
 
-        conn.meta.host = ONLINE && sameSecret(msg.hostKey, room.hostKey);
+        conn.meta.host = ONLINE
+          ? sameSecret(msg.hostKey, room.hostKey)
+          : conn.meta.role === "screen" && isHostComputer(req || conn.req);
 
         if (conn.meta.role === "referee" && !conn.meta.host) {
           const guesses = [`pair:${ip}`, `pair-room:${room.id}`];
@@ -1287,6 +1390,8 @@ wss.onconnection = (conn, req) => {
       // الشاشة الكبيرة تُبلغ إن كانت بملء الشاشة (ليعرض الحكم الزر المناسب)
       case "screenInfo": {
         if (conn.meta.role !== "screen" || !room) return;
+        // محلياً: ملء الشاشة يخصّ نافذة هذا الكمبيوتر، لا التلفاز البعيد
+        if (!ONLINE && !conn.meta.host) return;
         const full = !!msg.fullscreen;
         if (room.screenFullscreen === full) return;
         room.screenFullscreen = full;
@@ -1371,6 +1476,30 @@ function localPortTaken(port) {
   });
 }
 
+/** يحوّل «http://العنوان» إلى شاشة التلفاز، و«العنوان/play» إلى صفحة اللاعب. */
+async function startShortLink() {
+  if (!SHORT_PORT || (await localPortTaken(SHORT_PORT))) return;
+  const redirect = http.createServer((req, res) => {
+    let url;
+    try {
+      url = new URL(req.url, `http://${req.headers.host || "localhost"}`);
+    } catch {
+      res.writeHead(400);
+      return res.end();
+    }
+    const page = url.pathname === "/" ? "/tv" : url.pathname;
+    res.writeHead(302, { Location: `http://${url.hostname}:${ACTIVE_PORT}${page}${url.search}`, "Cache-Control": "no-store" });
+    res.end();
+  });
+  redirect.on("error", () => {});
+  redirect.listen(SHORT_PORT, HOST, () => {
+    ACTIVE_SHORT_PORT = SHORT_PORT;
+    // الشاشات المفتوحة تعيد رسم الروابط
+    const msg = JSON.stringify({ t: "net", tunnel: TUNNEL });
+    for (const room of rooms.values()) for (const c of room.clients) if (c.open) c.send(msg);
+  });
+}
+
 /** ملف صغير يحفظ المنفذ الفعلي ليعرف ابدأ-اللعبة.bat أين تعمل اللعبة إن فُتح مرة ثانية. */
 const PORT_FILE = path.join(ROOT_DIR_FOR_PORT(), "data", "active-port.txt");
 function ROOT_DIR_FOR_PORT() {
@@ -1450,6 +1579,8 @@ async function startServer(port) {
   server.listen(port, HOST, () => {
     ACTIVE_PORT = port;
     writePortFile(port);
+    process.send?.({ ready: port });
+    startShortLink();
     if (OPEN_SCREEN) openScreen(port);
     if (USE_TUNNEL) {
       startTunnel({
@@ -1503,6 +1634,8 @@ async function startServer(port) {
 startServer(PORT);
 
 process.on("exit", clearPortFile);
+// المشغّل أُغلق بالقوة: لا يبقى الخادم وحيداً في الخلفية
+if (process.env.HOROOF_SUPERVISED === "1") process.on("disconnect", () => process.exit(0));
 process.on("SIGINT", () => {
   console.log("\n  إيقاف الخادم…");
   wss.close();

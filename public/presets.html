@@ -15,7 +15,7 @@
     <div class="ds-container ds-stack">
       <header class="ds-cluster ds-cluster--between">
         <div class="ds-cluster">
-          <a class="ds-btn ds-btn--sm" href="/referee"><span data-i="arrow"></span>الحكم</a>
+          <a class="ds-btn ds-btn--sm" id="backBtn" href="/"><span data-i="arrow"></span><span id="backLabel">رجوع</span></a>
           <h1 class="ds-title ds-title--sm"><span data-i="scroll"></span> مجموعات الأسئلة</h1>
         </div>
         <button class="ds-btn ds-btn--icon" id="sfxBtn" data-sfx-toggle type="button" title="تشغيل/إيقاف المؤثرات الصوتية" aria-label="المؤثرات الصوتية">
@@ -30,7 +30,7 @@
           <button class="ds-btn ds-btn--primary" id="newBtn" type="button"><span data-i="plus"></span>جديدة</button>
           <button class="ds-btn" id="dupBtn" type="button"><span data-i="shapes"></span>نسخة</button>
           <button class="ds-btn" id="exportBtn" type="button"><span data-i="arrow"></span>تصدير</button>
-          <button class="ds-btn" id="importBtn" type="button"><span data-i="undo"></span>استيراد</button>
+          <button class="ds-btn ds-btn--info" id="importBtn" type="button"><span data-i="scroll"></span>استيراد ملف أو جدول</button>
           <button class="ds-btn ds-btn--danger" id="delBtn" type="button"><span data-i="close"></span>حذف</button>
         </div>
         <div class="ds-cluster" id="stats"></div>
@@ -99,6 +99,8 @@
           انسخ عمودين من Google Sheets أو Excel (السؤال ثم الجواب) والصقهما هنا. يمكنك أيضاً لصق
           ثلاثة أعمدة: سؤال، جواب، حرف. الفاصل يمكن أن يكون Tab أو فاصلة.
         </p>
+        <button class="ds-btn ds-btn--info ds-btn--block" id="fileBtn" type="button"><span data-i="scroll"></span>اختر ملفاً من جهازك (‎.tsv أو ‎.csv أو ‎.txt)</button>
+        <input type="file" id="fileInput" accept=".tsv,.csv,.txt" hidden />
         <textarea class="ds-textarea" id="pasteText" spellcheck="false" placeholder="السؤال	الجواب"></textarea>
         <p class="ds-hint" id="pasteInfo"></p>
         <div class="ds-cluster">

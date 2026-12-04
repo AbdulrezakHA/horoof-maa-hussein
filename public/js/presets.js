@@ -10,8 +10,10 @@
 import { BASE_LETTERS, letterOfAnswer } from "/shared/letters.js";
 import { sfx } from "/js/sfx.js";
 import { icon, hydrateIcons, toast as dsToast } from "/js/ds.js";
+import { mountBack, readTextFile, baseName } from "/js/admin.js";
 
 hydrateIcons();
+mountBack(document.getElementById("backBtn"), document.getElementById("backLabel"));
 
 const $ = (id) => document.getElementById(id);
 
@@ -597,6 +599,7 @@ el.exportBtn.addEventListener("click", () => {
 function openModal(mode) {
   state.mode = mode;
   state.parsed = null;
+  state.fileName = "";
   el.pasteText.value = "";
   el.pasteInfo.textContent = "";
   el.pasteApply.disabled = true;
@@ -614,6 +617,26 @@ el.importBtn.addEventListener("click", () => openModal("import"));
 el.pasteCancel.addEventListener("click", closeModal);
 el.pasteModal.addEventListener("click", (e) => {
   if (e.target === el.pasteModal) closeModal();
+});
+
+/* ملف كامل من الجهاز: يملأ المربّع ويتحقّق منه، واسمه يصير اسم المجموعة */
+const fileInput = $("fileInput");
+$("fileBtn").addEventListener("click", () => fileInput.click());
+fileInput.addEventListener("change", async () => {
+  const file = fileInput.files[0];
+  fileInput.value = "";
+  if (!file) return;
+  try {
+    el.pasteText.value = await readTextFile(file);
+    state.fileName = baseName(file);
+    el.pasteCheck.click();
+  } catch (err) {
+    el.pasteInfo.textContent = String(err.message || err);
+  }
+});
+el.pasteText.addEventListener("input", () => {
+  state.parsed = null;
+  el.pasteApply.disabled = true;
 });
 
 el.pasteCheck.addEventListener("click", async () => {
@@ -640,7 +663,7 @@ el.pasteCheck.addEventListener("click", async () => {
 el.pasteApply.addEventListener("click", async () => {
   if (!state.parsed || !state.parsed.total) return;
   if (state.mode === "import") {
-    const name = prompt("اسم المجموعة المستوردة:", "مجموعة مستوردة");
+    const name = prompt("اسم المجموعة المستوردة:", state.fileName || "مجموعة مستوردة");
     if (!name) return;
     try {
       const data = await api("/api/presets/import", { name, text: el.pasteText.value });

@@ -1,4 +1,5 @@
-# Opens the game's ports (TCP 3000-3010) so phones on the same Wi-Fi / hotspot can connect.
+# Opens the game's ports (TCP 3000-3010, and 80 for the short TV address)
+# so phones and TVs on the same Wi-Fi / hotspot can connect.
 # - Works on ALL network types: a new Wi-Fi or a phone hotspot is usually marked "Public"
 #   by Windows, and a Private-only rule silently blocks every phone there.
 # - Removes inbound BLOCK rules that Windows creates for node.exe when someone pressed
@@ -7,7 +8,7 @@
 param([switch]$Check, [string]$NodeExe = '')
 
 $rule  = 'HoroofMaaHussein-Ports'
-$ports = '3000-3010'
+$ports = '80,3000-3010'
 
 function Get-NodeBlockRules {
   $paths = @()
@@ -25,7 +26,9 @@ function Get-NodeBlockRules {
 function Test-Good {
   $r = Get-NetFirewallRule -DisplayName $rule -ErrorAction SilentlyContinue
   if (-not $r) { return $false }
-  if (@($r | Where-Object { $_.Enabled -eq 'True' -and $_.Profile -eq 'Any' }).Count -eq 0) { return $false }
+  $open = @($r | Where-Object { $_.Enabled -eq 'True' -and $_.Profile -eq 'Any' })
+  if ($open.Count -eq 0) { return $false }
+  if (@($open | Get-NetFirewallPortFilter | Where-Object { @($_.LocalPort) -contains '80' }).Count -eq 0) { return $false }
   if (@(Get-NodeBlockRules).Count -gt 0) { return $false }
   return $true
 }

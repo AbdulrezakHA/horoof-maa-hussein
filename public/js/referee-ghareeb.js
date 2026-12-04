@@ -172,7 +172,7 @@ function renderSetup() {
     }, { iconName: "play" }),
   );
   actions.appendChild(
-    btn("تعديل الكلمات", "", () => window.open("/ghareeb-words", "_blank"), { iconName: "pen" }),
+    btn("تعديل الكلمات", "", () => location.assign(`/ghareeb-words?from=referee${location.search.replace("?", "&")}`), { iconName: "pen" }),
   );
   wrap.appendChild(actions);
   return wrap;

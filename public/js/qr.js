@@ -146,7 +146,8 @@ export async function getPlayUrls(room = "main") {
  * @returns {Promise<{net: {url: string, host: string}|null, lan: {url: string, host: string}|null, netStatus: string}>}
  */
 export async function getRoutes(room = "main", path = "play") {
-  const qs = new URLSearchParams({ room }).toString();
+  // شاشة التلفاز تُكتب باليد: الغرفة المحلية «main» لا تحتاج معاملاً
+  const qs = path === "tv" && room === "main" ? "" : `?${new URLSearchParams({ room })}`;
   const out = { net: null, lan: null, netStatus: "off" };
   let info = null;
   try {
@@ -162,7 +163,7 @@ export async function getRoutes(room = "main", path = "play") {
   const pub = info?.publicUrl || (isTunnel ? location.origin : null);
   out.netStatus = info?.tunnel?.status || (pub ? "ok" : "off");
   if (pub) {
-    out.net = { url: `${pub}/${path}?${qs}`, host: new URL(pub).host };
+    out.net = { url: `${pub}/${path}${qs}`, host: new URL(pub).host };
     out.netStatus = "ok";
   }
 
@@ -170,11 +171,16 @@ export async function getRoutes(room = "main", path = "play") {
   if (info?.online) {
     out.lanHidden = true;
   } else if (!isLocal && !isTunnel) {
-    out.lan = { url: `${location.origin}/${path}?${qs}`, host: location.host };
+    out.lan = { url: `${location.origin}/${path}${qs}`, host: location.host };
   } else if (info?.addresses?.length) {
     const port = isLocal && location.port ? location.port : String(info.port || "");
     const addr = info.addresses[0].address;
-    out.lan = { url: `http://${addr}:${port}/${path}?${qs}`, host: `${addr}:${port}` };
+    out.lan = { url: `http://${addr}:${port}/${path}${qs}`, host: `${addr}:${port}` };
+  }
+  // المنفذ القصير يعمل: عنوان الكمبيوتر وحده يفتح التلفاز
+  if (path === "tv" && out.lan && info?.shortPort === 80 && info.addresses?.length) {
+    const addr = info.addresses[0].address;
+    out.lan = { url: `http://${addr}${qs}`, host: addr };
   }
   return out;
 }

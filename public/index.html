@@ -14,10 +14,28 @@
   </head>
   <body class="ds ds-page">
     <div class="ds-phone ds-stack ds-stack--loose">
-      <div class="ds-center">
+      <div class="ds-center" id="homeHead">
         <span class="ds-badge-icon ds-badge-icon--lg ds-float"><span data-i="hexagon"></span></span>
         <h1 class="ds-title">حروف مع حسين</h1>
         <p class="ds-text ds-text--dim">لعبة حروف تنافسية — فريقان، حَكَم، وشاشة كبيرة</p>
+      </div>
+
+      <!-- على كمبيوتر التشغيل: الأسئلة والإعدادات (يصل إليها زر شاشة الرموز) -->
+      <div class="ds-stack ds-stack--loose" id="hostHome" hidden>
+        <a class="ds-btn ds-btn--primary ds-btn--lg ds-btn--block" href="/screen"><span data-i="tv"></span>رجوع إلى الشاشة</a>
+        <div class="ds-center">
+          <h1 class="ds-title">الأسئلة والإعدادات</h1>
+          <p class="ds-text ds-text--dim">أسئلة كل لعبة وكلماتها</p>
+        </div>
+        <div class="ds-stack">
+          <a class="ds-btn ds-btn--success ds-btn--lg ds-btn--block" href="/presets"><span data-i="scroll"></span>مجموعات الأسئلة</a>
+          <p class="ds-hint">أسئلة لعبة الحروف.</p>
+          <a class="ds-btn ds-btn--info ds-btn--lg ds-btn--block" href="/taboo-packs"><span data-i="hush"></span>مواضيع الكلمة الممنوعة</a>
+          <p class="ds-hint">المواضيع وكلماتها الممنوعة.</p>
+          <a class="ds-btn ds-btn--lg ds-btn--block" href="/ghareeb-words"><span data-i="eye"></span>كلمات «في بينا غريب»</a>
+          <p class="ds-hint">أزواج الكلمات المتشابهة.</p>
+        </div>
+        <div class="ds-cluster ds-cluster--center" id="updateSlot" hidden></div>
       </div>
 
       <!-- أونلاين: إنشاء غرفة أو الانضمام إليها -->
@@ -60,7 +78,7 @@
 
         <div class="ds-card ds-center">
           <div class="ds-card-title"><span data-i="qr"></span> افتح «لوحة الحكم» على جوالك</div>
-          <p class="ds-text ds-text--soft">تأكد أن الجوال والكمبيوتر على نفس شبكة الواي-فاي، ثم افتح:</p>
+          <p class="ds-text ds-text--soft">امسح الرمز بجوالك، أو افتح هذا الرابط:</p>
           <code id="lanUrl">http://localhost:3000/referee</code>
           <div class="ds-qr"><div class="ds-qr-frame"><canvas id="qrCanvas"></canvas></div></div>
           <p class="ds-hint" id="qrFallback" hidden>امسح الرمز بكاميرا الجوال، أو انسخ الرابط أعلاه</p>
@@ -69,7 +87,7 @@
         <p class="ds-hint ds-center">كل سؤالات اللعبة مخزّنة محلياً — لا يحتاج إنترنت أثناء التشغيل.</p>
       </div>
 
-      <div class="ds-cluster ds-cluster--center">
+      <div class="ds-cluster ds-cluster--center" id="pageLinks">
         <a class="ds-btn ds-btn--sm" href="/presets"><span data-i="scroll"></span>مجموعات الأسئلة</a>
         <a class="ds-btn ds-btn--sm" href="/taboo-packs"><span data-i="hush"></span>مواضيع الكلمة الممنوعة</a>
         <a class="ds-btn ds-btn--sm" href="/design"><span data-i="palette"></span>نظام التصميم</a>

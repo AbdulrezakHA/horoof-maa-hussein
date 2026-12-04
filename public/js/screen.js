@@ -9,6 +9,8 @@ import { applyGameColors } from "/shared/ds-theme.js";
 import { icon, replay, bump, confetti, ring, fitScale } from "/js/ds.js";
 import { initTabooScreen, renderTabooScreen } from "/js/screen-taboo.js";
 import { renderGhareebScreen } from "/js/screen-ghareeb.js";
+import { mountUpdate } from "/js/update.js";
+import { copyButton, openOnClick, openWindow } from "/js/links.js";
 
 const params = new URLSearchParams(location.search);
 const room = params.get("room") || "main";
@@ -199,7 +201,27 @@ for (let r = 0; r < 5; r++) {
 }
 
 const transport = new Transport("screen", room);
-let spectator = false; // شاشة مشاهدة (أونلاين): بلا رمز الحكم
+let spectator = false; // شاشة مشاهدة (تلفاز أو بيت آخر): بلا رمز الحكم
+
+/* رمز الحكم يصل شاشة المشغِّل وحدها، وله أن يخفيه بالنقر حتى لا يقرأه كل من يرى الشاشة */
+let pairCode = "";
+const CODE_HIDDEN = "hive-code-hidden";
+let codeHidden = false;
+try {
+  codeHidden = localStorage.getItem(CODE_HIDDEN) === "1";
+} catch {}
+function showPairCode() {
+  el.lobbyPairCode.textContent = !pairCode ? "------" : codeHidden ? "******" : pairCode;
+  $("lobbyPairPill").setAttribute("aria-pressed", String(codeHidden));
+  $("lobbyPairPill").title = codeHidden ? "إظهار الرمز" : "إخفاء الرمز";
+}
+$("lobbyPairPill").addEventListener("click", () => {
+  codeHidden = !codeHidden;
+  try {
+    localStorage.setItem(CODE_HIDDEN, codeHidden ? "1" : "0");
+  } catch {}
+  showPairCode();
+});
 
 transport.onStatus = (s) => {
   // بعد كل اتصال (أو إعادة اتصال) نُبلغ الخادم بحالة ملء الشاشة
@@ -217,17 +239,20 @@ transport.onStatus = (s) => {
   }
 };
 
+mountUpdate($("updateSlot"));
+
 transport.onState = (msg) => {
   state = msg.state;
 
-  if (msg.pairing?.code) {
-    if (el.lobbyPairCode) el.lobbyPairCode.textContent = msg.pairing.code;
-  }
+  pairCode = msg.pairing?.code || "";
+  showPairCode();
   spectator = Boolean(msg.pairing?.spectator);
   $("lobbyPairPill").hidden = spectator;
   $("qrCardRef").hidden = spectator;
   $("lobbyRoomPill").hidden = !msg.online;
   $("lobbyRoomCode").textContent = room;
+  // على جهاز التشغيل نفسه: طريق إلى صفحات الأسئلة (نافذة اللعبة بلا شريط عنوان)
+  $("lobbyHome").hidden = msg.online || !["127.0.0.1", "localhost"].includes(location.hostname);
 
   onlinePlayers = new Set(msg.peers?.players || []);
   applyGameColors(state);
@@ -363,6 +388,20 @@ async function initLobby() {
       }
       const target = r[kind];
       box.classList.toggle("is-pending", !target);
+      let copy = box.querySelector("button");
+      if (!copy) {
+        copy = copyButton(() => box.dataset.url);
+        box.prepend(copy);
+      }
+      copy.disabled = !target;
+      box.dataset.url = target?.url || "";
+      // النقر على الرمز يفتح رابطه هنا. لوحة الحكم من شاشة المشغِّل تدخل بلا كتابة الرمز:
+      // يمرّ في الجزء بعد # الذي لا يُرسل عبر الشبكة، وتمسحه الصفحة من عنوانها فوراً.
+      openOnClick(
+        box.querySelector(".ds-qr-frame"),
+        target?.url,
+        path === "referee" ? (url) => openWindow(pairCode ? `${url}#code=${pairCode}` : url) : openWindow,
+      );
       if (target) {
         drawQR(target.url, canvas);
         box.title = target.url;
@@ -372,7 +411,36 @@ async function initLobby() {
       }
     }
   }
+  await drawTvLinks();
   applyRouteVisibility();
+}
+
+/** رابطا شاشة التلفاز: قصير على الواي فاي، وعبر الإنترنت لمن في بيت آخر. */
+async function drawTvLinks() {
+  const r = await getRoutes(room, "tv").catch(() => null);
+  if (!r) return;
+  for (const kind of ["net", "lan"]) {
+    const row = $(kind === "net" ? "tvNet" : "tvLan");
+    if (!row) continue;
+    if (kind === "lan" && r.lanHidden) {
+      row.remove();
+      continue;
+    }
+    const target = r[kind];
+    const link = row.querySelector(".ds-url");
+    link.textContent = target
+      ? target.url.replace(/^https?:\/\//, "")
+      : kind === "net" ? NET_WAIT[r.netStatus] || NET_WAIT.starting : "لا توجد شبكة محلية";
+    link.disabled = !target;
+    link.onclick = target ? () => openWindow(target.url) : null;
+    let copy = row.querySelector(".ds-btn");
+    if (!copy) {
+      copy = copyButton(() => row.dataset.url);
+      row.append(copy);
+    }
+    copy.disabled = !target;
+    row.dataset.url = target?.url || "";
+  }
 }
 
 /** الحكم يستطيع إخفاء أحد الطريقين؛ بدون حكم متصل يظهر الاثنان دائماً. */

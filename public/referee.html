@@ -166,7 +166,7 @@
             <p class="ds-hint">اختر مجموعة أو أكثر — تُسحب الأسئلة عشوائياً من المفعّل منها. «تلقائي» = كل المجموعات.</p>
             <div class="ds-list" id="presetList"></div>
             <div class="ds-cluster">
-              <a class="ds-btn" id="managePresets" href="/presets" target="_blank" rel="noopener"><span data-i="pen"></span>إدارة المجموعات</a>
+              <a class="ds-btn" id="managePresets" href="/presets?from=referee"><span data-i="pen"></span>إدارة المجموعات</a>
               <button class="ds-btn " id="reloadPresets" type="button"><span data-i="undo"></span>تحديث</button>
             </div>
             <p class="ds-hint" id="presetReadout"></p>
@@ -198,7 +198,7 @@
             <div class="ds-list" id="tabooPacks"></div>
             <p class="ds-hint" id="tabooPacksReadout"></p>
             <div class="ds-cluster">
-              <a class="ds-btn" href="/taboo-packs" target="_blank" rel="noopener"><span data-i="pen"></span>إدارة المواضيع</a>
+              <a class="ds-btn" href="/taboo-packs?from=referee" id="managePacks"><span data-i="pen"></span>إدارة المواضيع</a>
               <button class="ds-btn ds-btn--danger" id="tabooNewBtn" type="button"><span data-i="undo"></span>لعبة جديدة</button>
             </div>
           </section>
@@ -235,7 +235,7 @@
     <div class="ds-modal ds-sheet" id="qrSheet" role="dialog" aria-modal="true" aria-labelledby="qrSheetTitle">
       <div class="ds-card ds-stack">
         <h3 class="ds-card-title" id="qrSheetTitle">رمز الدخول</h3>
-        <div class="ds-center"><div class="ds-qr"><div class="ds-qr-frame"><canvas id="qrSheetCanvas"></canvas></div></div></div>
+        <div class="ds-center"><div class="ds-qr"><span id="qrSheetCopy"></span><div class="ds-qr-frame"><canvas id="qrSheetCanvas"></canvas></div></div></div>
         <button class="ds-btn ds-btn--block" id="qrSheetClose" type="button">إغلاق</button>
       </div>
     </div>

@@ -249,6 +249,26 @@ async function main() {
   const screen = await connect("screen");
   await sleep(300);
   const pairCode = last(screen).pairing.code;
+  {
+    // شاشة من غير كمبيوتر المشغِّل (رابط الإنترنت، أو صفحة موقع آخر) لا ترى رمز الحكم
+    const from = async (headers) => {
+      const ws = new WebSocket(`ws://127.0.0.1:${PORT}/ws?room=main`, { headers });
+      ws.states = [];
+      ws.onmessage = (e) => ws.states.push(JSON.parse(e.data));
+      await new Promise((ok, fail) => { ws.onopen = ok; ws.onerror = fail; });
+      ws.send(JSON.stringify({ t: "hello", role: "screen", room: "main" }));
+      await sleep(250);
+      ws.close();
+      return lastOf(ws, "state").pairing;
+    };
+    const tunnel = await from({ "cf-connecting-ip": "203.0.113.9" });
+    check("شاشة رابط الإنترنت مشاهدة بلا رمز الحكم", tunnel.spectator === true && !tunnel.code);
+    const foreign = await from({ origin: "https://example.com" });
+    check("صفحة موقع آخر لا تحصل على رمز الحكم", !foreign.code);
+    const own = await from({ origin: `http://127.0.0.1:${PORT}` });
+    check("شاشة كمبيوتر المشغِّل ترى رمز الحكم", own.code === pairCode);
+    check("الرابط القصير /tv يفتح الشاشة", (await fetch(`${BASE}/tv`)).ok);
+  }
   const ref = await connect("referee", "main", pairCode);
   await sleep(300);
 

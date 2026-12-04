@@ -164,11 +164,11 @@
 | العدّاد | `ds-ring` (+ `--sm`، و`ring()`) · `ds-timebar` (`--p`) |
 | لافتة / رسالة | `ds-banner` (+ `--success` / `--danger` / `--info` / `--team` / `--sm`، و`-text` / `-sub`) · `toast()` |
 | قالب الحكم | `ds-col` (عمود واحد) · `ds-appbar` (+ `-title` / `-tools`) · `ds-tabs` / `ds-tab` (`aria-selected`) / `ds-tab-panel` · `ds-section` (+ `-head` / `-title`) · `ds-now` (+ `--info` / `--success` / `--danger` / `--team`، و`-status` / `-body` / `-actions`) · `ds-sheet` (مع `ds-modal`) · `ds-qr--sm` |
-| جداول | `ds-table` (داخل `ds-table-wrap`) · `ds-textarea` (+ `--tall`) · `ds-input--sm` / `ds-select--sm` · `ds-select.is-warn` / `.is-manual` |
+| جداول | `ds-table` (داخل `ds-table-wrap`) · `ds-textarea` (+ `--tall`) · `ds-input--sm` / `ds-select--sm` · `ds-select.is-warn` / `.is-manual` · `ds-input.is-warn` · `ds-slots` (خانات متعدّدة في خلية) |
 | قوائم | `ds-list` / `ds-list-item` · `ds-collapse` (بطاقة قابلة للطيّ) · `ds-kbd` · `ds-swatch` / `ds-swatches` · `ds-card--preview` · `ds-text--soft` |
 | حقول | `ds-field` · `ds-label` · `ds-input` (+ `--num`) · `ds-select` · `ds-color` · `ds-hint` · `ds-switch` · `ds-seg` (+ `segmented()`) · `ds-stepper` |
 | أيقونات | `ds-icon` · `ds-badge-icon` (+ `--lg`) |
-| رمز QR | `ds-qr` (+ `is-pending`) · `ds-qr-frame` · `ds-qr-wait` · `ds-card.is-compact` · `ds-code` (رمز التحقق) |
+| رمز QR وروابطه | `ds-qr` (+ `is-pending`) · `ds-qr-frame` (+ `is-link`: يُنقر ليفتح) · `ds-qr-wait` · `button.ds-pill` (رقاقة تُنقر) · `ds-url` (رابط LTR) · `ds-offscreen` · `ds-card.is-compact` · `ds-code` (رمز التحقق) |
 | نافذة | `ds-modal` (+ `is-open`) · `ds-dock` (زر عائم أسفل الشاشة) |
 | نص | `ds-text` (+ `--dim`) · `ds-word` (الكلمة الكبيرة) |
 | شاشات | `ds-title` (+ `--sm` / `--xs`) · `ds-winner` · `ds-trophy` · `ds-rules` / `ds-rule` (+ `--foul`) · `ds-pager` · `ds-tvbody` (جسم متوسّط تحت ترويسة `ds-tvlayer--rows`) |

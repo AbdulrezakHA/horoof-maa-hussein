@@ -2357,6 +2357,33 @@ button.ds-hex:focus-visible {
   background: var(--mint);
   color: var(--mint-ink);
 }
+/* رقاقة تُنقر (رمز التحقق، رابط) */
+button.ds-pill {
+  font-family: inherit;
+  font-weight: inherit;
+  cursor: pointer;
+}
+button.ds-pill:active {
+  transform: translateY(var(--lift-sm));
+  box-shadow: none;
+}
+button.ds-pill:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+/* رابط يُقرأ ويُكتب: يسار إلى يمين */
+.ds-url {
+  direction: ltr;
+  unicode-bidi: isolate;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+/* خارج المشهد (حقل النسخ المؤقت) */
+.ds-offscreen {
+  position: fixed;
+  inset-block-start: 0;
+  left: -200vw;
+}
 /* رمز التحقق الكبير */
 .ds-code {
   font-family: var(--font-display);
@@ -2372,6 +2399,25 @@ input.ds-code {
   min-width: 0;
   text-align: center;
   font-size: var(--fs-2xl);
+}
+/* إطار رمز يُنقر ليفتح رابطه */
+.ds-qr-frame.is-link {
+  cursor: pointer;
+  transition: transform var(--dur-1) var(--ease-out);
+}
+.ds-qr-frame.is-link:hover {
+  transform: translateY(calc(-1 * var(--lift-sm)));
+}
+/* على التلفاز: أصغر قليلاً ليتّسع زر النسخ وروابط الشاشة */
+.ds-tvlayer:has(.ds-qr) {
+  padding-block: var(--sp-5);
+  gap: var(--sp-4);
+}
+.ds-tvlayer .ds-qr {
+  gap: var(--sp-2);
+}
+.ds-tvlayer .ds-qr-frame {
+  --qr: 145px;
 }
 /* رمز QR قيد التجهيز: نص فوق الإطار */
 .ds-qr-frame {
@@ -2596,8 +2642,20 @@ input.ds-code {
   font-size: var(--fs-sm);
   border-radius: var(--r-sm);
 }
-.ds-select.is-warn {
+.ds-select.is-warn,
+.ds-input.is-warn {
   border-color: var(--coral);
+}
+/* خانات متعدّدة داخل خلية جدول (مثل الكلمات الممنوعة) */
+.ds-slots {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: var(--sp-1);
+}
+.ds-table .ds-slots .ds-input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
 }
 .ds-select.is-manual {
   border-color: var(--sun-side);
