@@ -21,6 +21,22 @@ import { toOklab, fromOklab, contrastRatio } from "./colors.js";
 export const INK = "#1d1235";
 export const PAPER = "#fff8ea";
 
+/** ألوان الرسم («خربشة»): ثابتة في كل الثيمات كي تظهر الرسمة نفسها على كل جهاز. الأول هو الافتراضي. */
+export const DRAW_PAPER = "#fffdf6";
+export const DRAW_COLORS = [
+  { name: "أسود", value: INK },
+  { name: "رمادي", value: "#948da8" },
+  { name: "بني", value: "#8c5a3c" },
+  { name: "أحمر", value: "#e5484d" },
+  { name: "برتقالي", value: "#f7882f" },
+  { name: "أصفر", value: "#ffcf2e" },
+  { name: "أخضر", value: "#2fa862" },
+  { name: "سماوي", value: "#45bde8" },
+  { name: "أزرق", value: "#3563d4" },
+  { name: "بنفسجي", value: "#9257d6" },
+  { name: "وردي", value: "#f27bb0" },
+];
+
 /** الألوان الأساسية لكل ثيم. المفاتيح نفسها في COLOR_THEMES (shared/colors.js). */
 export const DS_THEMES = {
   hussein: {
@@ -139,6 +155,9 @@ export function themeVars(themeOrName = DEFAULT_THEME) {
   v["--panel-side"] = ps.side;
   v["--panel-ink"] = ps.ink;
   v["--panel-glow"] = ps.glow;
+  // ورقة الرسم وألوانه
+  v["--draw-paper"] = DRAW_PAPER;
+  DRAW_COLORS.forEach((c, i) => (v[`--draw-${i + 1}`] = c.value));
   Object.assign(v, teamVars(t.teams));
   return v;
 }

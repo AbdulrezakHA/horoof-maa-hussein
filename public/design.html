@@ -214,6 +214,25 @@
         gap: var(--sp-4);
         padding: var(--sp-4);
       }
+      .dz-phones > div:has(> .dz-phone--draw) {
+        width: min(366px, 100%);
+      }
+      .dz-phone--draw {
+        width: 100%;
+        min-height: 640px;
+      }
+      .dz-phone--draw > div {
+        flex: 1;
+        min-height: 0;
+      }
+      #pickerDemo,
+      .dz-ringdemo {
+        box-sizing: border-box;
+        width: min(340px, 100%);
+      }
+      .dz-center {
+        text-align: center;
+      }
       .dz-phone-cap {
         text-align: center;
         font-weight: 800;
@@ -384,6 +403,7 @@
           <a href="#qr">رموز الدخول</a>
           <a href="#huroof">حروف مع حسين</a>
           <a href="#answers">الأجوبة والترتيب</a>
+          <a href="#draw">الرسم (خربشة)</a>
           <a href="#motion">الحركة</a>
           <a href="#screens">نماذج الشاشات</a>
         </nav>
@@ -988,6 +1008,314 @@
       </section>
 
       <!-- ================= نماذج الشاشات ================= -->
+      <!-- ===================== الرسم ===================== -->
+      <section class="dz-sec" id="draw" aria-labelledby="drawH">
+        <h2 id="drawH">الرسم (خربشة)</h2>
+        <p class="dz-lead">نموذج للاعتماد: الأدوات تعمل بالنقر، والرسمة توضيحية. محرك الرسم يأتي بعد اعتماد الشاشات.</p>
+
+        <span class="dz-label">جوال الرسّام (بعرض 360)</span>
+        <div class="dz-phones">
+          <div>
+            <div class="dz-phone dz-phone--draw ds-stage">
+              <div class="ds-phone ds-phone--draw">
+                <div class="ds-cluster ds-cluster--between">
+                  <span class="ds-pill ds-pill--sun">3 نقاط</span>
+                  <div class="ds-word">بركان</div>
+                  <span class="ds-pill ds-pill--dark"><span data-i="timer"></span>58</span>
+                </div>
+                <div class="ds-timebar" style="--p: 0.64"><div class="ds-timebar-fill"></div></div>
+                <div class="ds-canvas ds-canvas--dots"><svg viewBox="0 0 800 600" role="img" aria-label="رسمة بركان">
+  <path style="--sw: var(--draw-3)" class="is-filled" d="M150 520L330 230h140l180 290z"/>
+  <path d="M150 520L330 230h140l180 290z"/>
+  <path style="--sw: var(--draw-4)" class="is-filled" d="M330 230c20 40 40 20 55 70 12 36 35 10 40-20 15 30 35 10 45-50z"/>
+  <path style="--sw: var(--draw-5)" d="M360 200c-30-40-60-50-80-110M400 195V70M440 200c30-40 70-45 85-100"/>
+  <circle style="--sw: var(--draw-6)" class="is-filled" cx="680" cy="110" r="48"/>
+  <path style="--sw: var(--draw-7)" d="M40 530c120-18 220 14 340 0s260-12 380 4"/>
+</svg></div>
+                <div class="ds-tools" role="toolbar" aria-label="أدوات الرسم" data-demo-tool>
+                  <button class="ds-tool" type="button" data-value="brush" aria-pressed="true" aria-label="فرشاة"><span data-i="brush"></span></button>
+                  <button class="ds-tool" type="button" data-value="shape" aria-pressed="false" aria-label="أشكال"><span data-i="shapes"></span></button>
+                  <button class="ds-tool" type="button" data-value="fill" aria-pressed="false" aria-label="تعبئة"><span data-i="bucket"></span></button>
+                  <button class="ds-tool" type="button" data-value="erase" aria-pressed="false" aria-label="ممحاة"><span data-i="eraser"></span></button>
+                  <button class="ds-tool" type="button" aria-label="تراجع"><span data-i="undo"></span></button>
+                  <button class="ds-tool" type="button" aria-label="مسح الكل"><span data-i="trash"></span></button>
+                  <div class="ds-toolpop" data-pop hidden>
+                    <div class="ds-tools" data-demo-seg>
+                      <button class="ds-tool" type="button" data-value="line" aria-pressed="false" aria-label="خط"><span data-i="shape-line"></span></button>
+                      <button class="ds-tool" type="button" data-value="circle" aria-pressed="true" aria-label="دائرة"><span data-i="shape-circle"></span></button>
+                      <button class="ds-tool" type="button" data-value="rect" aria-pressed="false" aria-label="مستطيل"><span data-i="shape-rect"></span></button>
+                      <button class="ds-tool" type="button" data-value="triangle" aria-pressed="false" aria-label="مثلث"><span data-i="shape-triangle"></span></button>
+                    </div>
+                  </div>
+                </div>
+                <div class="ds-tools" role="group" aria-label="حجم الفرشاة" data-demo-seg>
+                  <button class="ds-tool" type="button" data-value="1" aria-pressed="false" aria-label="رفيع"><i class="ds-nib" style="--d: 6px"></i></button>
+                  <button class="ds-tool" type="button" data-value="2" aria-pressed="true" aria-label="متوسط"><i class="ds-nib" style="--d: 12px"></i></button>
+                  <button class="ds-tool" type="button" data-value="3" aria-pressed="false" aria-label="عريض"><i class="ds-nib" style="--d: 20px"></i></button>
+                  <button class="ds-tool" type="button" data-value="4" aria-pressed="false" aria-label="عريض جداً"><i class="ds-nib" style="--d: 30px"></i></button>
+                </div>
+                <div class="ds-inks" role="group" aria-label="اللون" data-demo-seg>
+                  <button class="ds-ink" type="button" data-value="1" style="--sw: var(--draw-1)" aria-pressed="true" aria-label="أسود"></button>
+                  <button class="ds-ink" type="button" data-value="2" style="--sw: var(--draw-2)" aria-pressed="false" aria-label="رمادي"></button>
+                  <button class="ds-ink" type="button" data-value="3" style="--sw: var(--draw-3)" aria-pressed="false" aria-label="بني"></button>
+                  <button class="ds-ink" type="button" data-value="4" style="--sw: var(--draw-4)" aria-pressed="false" aria-label="أحمر"></button>
+                  <button class="ds-ink" type="button" data-value="5" style="--sw: var(--draw-5)" aria-pressed="false" aria-label="برتقالي"></button>
+                  <button class="ds-ink" type="button" data-value="6" style="--sw: var(--draw-6)" aria-pressed="false" aria-label="أصفر"></button>
+                  <button class="ds-ink" type="button" data-value="7" style="--sw: var(--draw-7)" aria-pressed="false" aria-label="أخضر"></button>
+                  <button class="ds-ink" type="button" data-value="8" style="--sw: var(--draw-8)" aria-pressed="false" aria-label="سماوي"></button>
+                  <button class="ds-ink" type="button" data-value="9" style="--sw: var(--draw-9)" aria-pressed="false" aria-label="أزرق"></button>
+                  <button class="ds-ink" type="button" data-value="10" style="--sw: var(--draw-10)" aria-pressed="false" aria-label="بنفسجي"></button>
+                  <button class="ds-ink" type="button" data-value="11" style="--sw: var(--draw-11)" aria-pressed="false" aria-label="وردي"></button>
+                  <button class="ds-ink ds-ink--custom" type="button" data-value="custom" aria-pressed="false" aria-label="لون مخصص"><i><span data-i="plus"></span></i></button>
+                </div>
+              </div>
+            </div>
+            <div class="dz-phone-cap">أثناء الرسم</div>
+          </div>
+          <div>
+            <div class="dz-phone dz-phone--draw ds-stage">
+              <div class="ds-phone ds-phone--draw">
+                <div class="ds-cluster ds-cluster--between">
+                  <span class="ds-pill ds-pill--sun">3 نقاط</span>
+                  <div class="ds-word">بركان</div>
+                  <span class="ds-pill ds-pill--dark"><span data-i="timer"></span>58</span>
+                </div>
+                <div class="ds-timebar" style="--p: 0.64"><div class="ds-timebar-fill"></div></div>
+                <div class="ds-canvas ds-canvas--dots"><svg viewBox="0 0 800 600" role="img" aria-label="رسمة بركان">
+  <path style="--sw: var(--draw-3)" class="is-filled" d="M150 520L330 230h140l180 290z"/>
+  <path d="M150 520L330 230h140l180 290z"/>
+  <path style="--sw: var(--draw-4)" class="is-filled" d="M330 230c20 40 40 20 55 70 12 36 35 10 40-20 15 30 35 10 45-50z"/>
+  <path style="--sw: var(--draw-5)" d="M360 200c-30-40-60-50-80-110M400 195V70M440 200c30-40 70-45 85-100"/>
+  <circle style="--sw: var(--draw-6)" class="is-filled" cx="680" cy="110" r="48"/>
+  <path style="--sw: var(--draw-7)" d="M40 530c120-18 220 14 340 0s260-12 380 4"/>
+</svg></div>
+                <div class="ds-tools" role="toolbar" aria-label="أدوات الرسم" data-demo-tool>
+                  <button class="ds-tool" type="button" data-value="brush" aria-pressed="false" aria-label="فرشاة"><span data-i="brush"></span></button>
+                  <button class="ds-tool" type="button" data-value="shape" aria-pressed="true" aria-label="أشكال"><span data-i="shapes"></span></button>
+                  <button class="ds-tool" type="button" data-value="fill" aria-pressed="false" aria-label="تعبئة"><span data-i="bucket"></span></button>
+                  <button class="ds-tool" type="button" data-value="erase" aria-pressed="false" aria-label="ممحاة"><span data-i="eraser"></span></button>
+                  <button class="ds-tool" type="button" aria-label="تراجع"><span data-i="undo"></span></button>
+                  <button class="ds-tool" type="button" aria-label="مسح الكل"><span data-i="trash"></span></button>
+                  <div class="ds-toolpop" data-pop>
+                    <div class="ds-tools" data-demo-seg>
+                      <button class="ds-tool" type="button" data-value="line" aria-pressed="false" aria-label="خط"><span data-i="shape-line"></span></button>
+                      <button class="ds-tool" type="button" data-value="circle" aria-pressed="true" aria-label="دائرة"><span data-i="shape-circle"></span></button>
+                      <button class="ds-tool" type="button" data-value="rect" aria-pressed="false" aria-label="مستطيل"><span data-i="shape-rect"></span></button>
+                      <button class="ds-tool" type="button" data-value="triangle" aria-pressed="false" aria-label="مثلث"><span data-i="shape-triangle"></span></button>
+                    </div>
+                  </div>
+                </div>
+                <div class="ds-tools" role="group" aria-label="حجم الفرشاة" data-demo-seg>
+                  <button class="ds-tool" type="button" data-value="1" aria-pressed="false" aria-label="رفيع"><i class="ds-nib" style="--d: 6px"></i></button>
+                  <button class="ds-tool" type="button" data-value="2" aria-pressed="true" aria-label="متوسط"><i class="ds-nib" style="--d: 12px"></i></button>
+                  <button class="ds-tool" type="button" data-value="3" aria-pressed="false" aria-label="عريض"><i class="ds-nib" style="--d: 20px"></i></button>
+                  <button class="ds-tool" type="button" data-value="4" aria-pressed="false" aria-label="عريض جداً"><i class="ds-nib" style="--d: 30px"></i></button>
+                </div>
+                <div class="ds-inks" role="group" aria-label="اللون" data-demo-seg>
+                  <button class="ds-ink" type="button" data-value="1" style="--sw: var(--draw-1)" aria-pressed="true" aria-label="أسود"></button>
+                  <button class="ds-ink" type="button" data-value="2" style="--sw: var(--draw-2)" aria-pressed="false" aria-label="رمادي"></button>
+                  <button class="ds-ink" type="button" data-value="3" style="--sw: var(--draw-3)" aria-pressed="false" aria-label="بني"></button>
+                  <button class="ds-ink" type="button" data-value="4" style="--sw: var(--draw-4)" aria-pressed="false" aria-label="أحمر"></button>
+                  <button class="ds-ink" type="button" data-value="5" style="--sw: var(--draw-5)" aria-pressed="false" aria-label="برتقالي"></button>
+                  <button class="ds-ink" type="button" data-value="6" style="--sw: var(--draw-6)" aria-pressed="false" aria-label="أصفر"></button>
+                  <button class="ds-ink" type="button" data-value="7" style="--sw: var(--draw-7)" aria-pressed="false" aria-label="أخضر"></button>
+                  <button class="ds-ink" type="button" data-value="8" style="--sw: var(--draw-8)" aria-pressed="false" aria-label="سماوي"></button>
+                  <button class="ds-ink" type="button" data-value="9" style="--sw: var(--draw-9)" aria-pressed="false" aria-label="أزرق"></button>
+                  <button class="ds-ink" type="button" data-value="10" style="--sw: var(--draw-10)" aria-pressed="false" aria-label="بنفسجي"></button>
+                  <button class="ds-ink" type="button" data-value="11" style="--sw: var(--draw-11)" aria-pressed="false" aria-label="وردي"></button>
+                  <button class="ds-ink ds-ink--custom" type="button" data-value="custom" aria-pressed="false" aria-label="لون مخصص"><i><span data-i="plus"></span></i></button>
+                </div>
+              </div>
+            </div>
+            <div class="dz-phone-cap">اختيار الشكل (تُغلق بعد النقر)</div>
+          </div>
+        </div>
+
+        <span class="dz-label">اختيار الكلمة، وانتظار الفريق، وفرصة الخصم</span>
+        <div class="dz-phones">
+          <div>
+            <div class="dz-phone dz-phone--draw ds-stage">
+              <div class="ds-phone ds-phone--draw">
+                <h3 class="ds-title ds-title--xs">اختر كلمتك</h3>
+                <div class="ds-timebar" style="--p: 0.7"><div class="ds-timebar-fill"></div></div>
+                <button class="ds-pick" type="button"><span class="ds-pick-word">مفتاح</span><span class="ds-pick-meta">سهلة · تلميح واحد</span><span class="ds-pick-points">2</span></button>
+                <button class="ds-pick ds-pick--medium" type="button"><span class="ds-pick-word">بركان</span><span class="ds-pick-meta">متوسطة · تلميحان</span><span class="ds-pick-points">3</span></button>
+                <button class="ds-pick ds-pick--hard" type="button"><span class="ds-pick-word">ازدحام</span><span class="ds-pick-meta">صعبة · ثلاثة تلميحات</span><span class="ds-pick-points">4</span></button>
+                <button class="ds-btn ds-btn--block" type="button"><span data-i="swap"></span>بدّل الكلمات (مرة واحدة)</button>
+              </div>
+            </div>
+            <div class="dz-phone-cap">الرسّام يختار (10 ثوانٍ)</div>
+          </div>
+          <div>
+            <div class="dz-phone dz-phone--draw ds-stage">
+              <div class="ds-phone ds-phone--draw">
+                <div class="ds-cluster ds-cluster--between">
+                  <span class="ds-pill ds-pill--sun">متوسطة · 3</span>
+                  <span class="ds-pill ds-pill--dark"><span data-i="timer"></span>58</span>
+                </div>
+                <div class="ds-timebar" style="--p: 0.64"><div class="ds-timebar-fill"></div></div>
+                <div class="ds-center">
+                  <span class="ds-badge-icon ds-badge-icon--lg ds-float"><span data-i="megaphone"></span></span>
+                  <h3 class="ds-title ds-title--xs">سامر يرسم، خمّنوا بصوت عالٍ</h3>
+                  <span class="ds-chip"><span data-i="globe"></span>طبيعة</span>
+                </div>
+                <button class="ds-btn ds-btn--info ds-btn--lg ds-btn--block" type="button"><span data-i="bolt"></span>تلميح: عدد الحروف (−1)</button>
+                <p class="ds-text ds-text--dim dz-center">قيمة الكلمة الآن: نقطتان</p>
+              </div>
+            </div>
+            <div class="dz-phone-cap">زميل الرسّام (جواب بالصوت)</div>
+          </div>
+          <div>
+            <div class="dz-phone dz-phone--draw ds-stage">
+              <div class="ds-phone ds-phone--draw">
+                <div class="ds-cluster ds-cluster--between">
+                  <span class="ds-pill ds-pill--sun">متوسطة · 3</span>
+                  <span class="ds-pill ds-pill--dark"><span data-i="timer"></span>58</span>
+                </div>
+                <div class="ds-timebar" style="--p: 0.64"><div class="ds-timebar-fill"></div></div>
+                <div class="ds-canvas"><svg viewBox="0 0 800 600" role="img" aria-label="رسمة بركان">
+  <path style="--sw: var(--draw-3)" class="is-filled" d="M150 520L330 230h140l180 290z"/>
+  <path d="M150 520L330 230h140l180 290z"/>
+  <path style="--sw: var(--draw-4)" class="is-filled" d="M330 230c20 40 40 20 55 70 12 36 35 10 40-20 15 30 35 10 45-50z"/>
+  <path style="--sw: var(--draw-5)" d="M360 200c-30-40-60-50-80-110M400 195V70M440 200c30-40 70-45 85-100"/>
+  <circle style="--sw: var(--draw-6)" class="is-filled" cx="680" cy="110" r="48"/>
+  <path style="--sw: var(--draw-7)" d="M40 530c120-18 220 14 340 0s260-12 380 4"/>
+</svg></div>
+                <input class="ds-input" type="text" placeholder="اكتب تخمينك" aria-label="تخمينك" />
+                <button class="ds-btn ds-btn--primary ds-btn--block" type="button"><span data-i="check"></span>أرسل</button>
+                <div class="ds-cluster ds-cluster--tight ds-cluster--center"><span class="ds-chip">جبل</span><span class="ds-chip">خيمة</span></div>
+                <button class="ds-btn ds-btn--info ds-btn--block" type="button" disabled><span data-i="lock"></span>تلميح بعد 22 ثانية</button>
+              </div>
+            </div>
+            <div class="dz-phone-cap">زميل الرسّام (جواب بالكتابة)</div>
+          </div>
+          <div>
+            <div class="dz-phone dz-phone--draw ds-stage">
+              <div class="ds-phone ds-phone--draw">
+                <div class="ds-banner ds-banner--danger ds-banner--sm"><span class="ds-banner-icon"><span data-i="target"></span></span><div class="ds-banner-text"><span>دوركم: جواب واحد فقط</span><span class="ds-banner-sub">يساوي نقطة</span></div></div>
+                <div class="ds-timebar is-urgent" style="--p: 0.5"><div class="ds-timebar-fill"></div></div>
+                <div class="ds-canvas"><svg viewBox="0 0 800 600" role="img" aria-label="رسمة بركان">
+  <path style="--sw: var(--draw-3)" class="is-filled" d="M150 520L330 230h140l180 290z"/>
+  <path d="M150 520L330 230h140l180 290z"/>
+  <path style="--sw: var(--draw-4)" class="is-filled" d="M330 230c20 40 40 20 55 70 12 36 35 10 40-20 15 30 35 10 45-50z"/>
+  <path style="--sw: var(--draw-5)" d="M360 200c-30-40-60-50-80-110M400 195V70M440 200c30-40 70-45 85-100"/>
+  <circle style="--sw: var(--draw-6)" class="is-filled" cx="680" cy="110" r="48"/>
+  <path style="--sw: var(--draw-7)" d="M40 530c120-18 220 14 340 0s260-12 380 4"/>
+</svg></div>
+                <div class="ds-letters" aria-label="خمسة حروف"><div class="ds-letters-word"><span class="ds-letterbox"></span><span class="ds-letterbox"></span><span class="ds-letterbox"></span><span class="ds-letterbox"></span><span class="ds-letterbox"></span></div></div>
+                <input class="ds-input" type="text" placeholder="جوابكم" aria-label="جوابكم" />
+                <button class="ds-btn ds-btn--primary ds-btn--lg ds-btn--block" type="button"><span data-i="check"></span>أرسل الجواب</button>
+              </div>
+            </div>
+            <div class="dz-phone-cap">مجيب الخصم (فرصة واحدة)</div>
+          </div>
+        </div>
+
+        <span class="dz-label">اللون المخصص (يفتح في نافذة)، وحدود الممحاة أثناء المسح</span>
+        <div class="dz-phones">
+          <div>
+            <div class="ds-card ds-stack" id="pickerDemo">
+              <h2 class="ds-card-title">لون مخصص</h2>
+              <div class="ds-shade" data-shade tabindex="0" role="application" aria-label="درجة اللون"><i class="ds-shade-dot"></i></div>
+              <input class="ds-hue" type="range" data-hue min="0" max="359" value="200" aria-label="اللون" />
+              <div class="ds-duo">
+                <button class="ds-btn ds-btn--primary" type="button" data-ok><i class="ds-swatch"></i>استعمله</button>
+                <button class="ds-btn" type="button" data-cancel>إلغاء</button>
+              </div>
+            </div>
+            <div class="dz-phone-cap">منتقي اللون</div>
+          </div>
+          <div class="dz-ringdemo">
+            <div class="ds-canvas ds-canvas--dots" id="ringDemo"><svg viewBox="0 0 800 600" aria-hidden="true"><path style="--sw: var(--draw-9)" d="M80 420C220 120 480 520 720 200"/></svg><button class="ds-btn ds-btn--sm ds-canvas-reset" type="button" aria-label="الحجم الأصلي"><span data-i="fit"></span><span dir="ltr">×2.5</span></button></div>
+            <div class="dz-phone-cap">مرّر فوق الورقة · زر الحجم الأصلي عند التكبير</div>
+          </div>
+        </div>
+
+        <span class="dz-label">خانات الحروف: تلميح العدد، ثم حرف مكشوف</span>
+        <div class="ds-cluster ds-cluster--center">
+          <div class="ds-letters" aria-label="خمسة حروف"><div class="ds-letters-word"><span class="ds-letterbox"></span><span class="ds-letterbox"></span><span class="ds-letterbox"></span><span class="ds-letterbox"></span><span class="ds-letterbox"></span></div></div>
+          <div class="ds-letters" aria-label="خمسة حروف"><div class="ds-letters-word"><span class="ds-letterbox"></span><span class="ds-letterbox"></span><span class="ds-letterbox is-open">ك</span><span class="ds-letterbox"></span><span class="ds-letterbox"></span></div></div>
+        </div>
+
+        <span class="dz-label">التلفاز أثناء الرسم</span>
+        <div class="dz-tv ds-stage ds-scaled">
+          <div class="dz-tv-in">
+            <div class="ds-tvdraw">
+              <div class="ds-canvas"><svg viewBox="0 0 800 600" role="img" aria-label="رسمة بركان">
+  <path style="--sw: var(--draw-3)" class="is-filled" d="M150 520L330 230h140l180 290z"/>
+  <path d="M150 520L330 230h140l180 290z"/>
+  <path style="--sw: var(--draw-4)" class="is-filled" d="M330 230c20 40 40 20 55 70 12 36 35 10 40-20 15 30 35 10 45-50z"/>
+  <path style="--sw: var(--draw-5)" d="M360 200c-30-40-60-50-80-110M400 195V70M440 200c30-40 70-45 85-100"/>
+  <circle style="--sw: var(--draw-6)" class="is-filled" cx="680" cy="110" r="48"/>
+  <path style="--sw: var(--draw-7)" d="M40 530c120-18 220 14 340 0s260-12 380 4"/>
+</svg></div>
+              <div class="ds-tvdraw-side">
+                <div class="ds-duo">
+                  <span class="ds-pill ds-pill--team ds-team-a"><span data-i="pen"></span>الأولاد 9</span>
+                  <span class="ds-pill ds-pill--team ds-team-b">البنات 7</span>
+                </div>
+                <div class="ds-stack ds-stack--tight"><h3 class="ds-title ds-title--xs">سامر يرسم</h3><span class="ds-pill ds-pill--sun"><span data-i="star"></span>الكلمة الآن بنقطة</span></div>
+                <div class="ds-ring" id="drawRing"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="ds-ring-bg" cx="50" cy="50" r="46" /><circle class="ds-ring-fg" cx="50" cy="50" r="46" /></svg><span class="ds-ring-num">58</span></div>
+                <div class="ds-stack ds-stack--tight"><span class="ds-chip"><span data-i="globe"></span>طبيعة</span><div class="ds-letters" aria-label="خمسة حروف"><div class="ds-letters-word"><span class="ds-letterbox"></span><span class="ds-letterbox"></span><span class="ds-letterbox"></span><span class="ds-letterbox"></span><span class="ds-letterbox"></span></div></div></div>
+                <div class="ds-cluster ds-cluster--tight ds-cluster--center"><span class="ds-chip">جبل</span><span class="ds-chip">خيمة</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <span class="dz-label">التلفاز: فرصة الخصم (توقّف الرسم)</span>
+        <div class="dz-tv ds-stage ds-scaled">
+          <div class="dz-tv-in">
+            <div class="ds-tvdraw">
+              <div class="ds-canvas"><svg viewBox="0 0 800 600" role="img" aria-label="رسمة بركان">
+  <path style="--sw: var(--draw-3)" class="is-filled" d="M150 520L330 230h140l180 290z"/>
+  <path d="M150 520L330 230h140l180 290z"/>
+  <path style="--sw: var(--draw-4)" class="is-filled" d="M330 230c20 40 40 20 55 70 12 36 35 10 40-20 15 30 35 10 45-50z"/>
+  <path style="--sw: var(--draw-5)" d="M360 200c-30-40-60-50-80-110M400 195V70M440 200c30-40 70-45 85-100"/>
+  <circle style="--sw: var(--draw-6)" class="is-filled" cx="680" cy="110" r="48"/>
+  <path style="--sw: var(--draw-7)" d="M40 530c120-18 220 14 340 0s260-12 380 4"/>
+</svg><span class="ds-canvas-note ds-pill ds-pill--dark"><span data-i="pause"></span>توقّف الرسم</span></div>
+              <div class="ds-tvdraw-side">
+                <div class="ds-duo">
+                  <span class="ds-pill ds-pill--team ds-team-a"><span data-i="pen"></span>الأولاد 9</span>
+                  <span class="ds-pill ds-pill--team ds-team-b">البنات 7</span>
+                </div>
+                <div class="ds-banner ds-banner--danger"><span class="ds-banner-icon"><span data-i="target"></span></span><div class="ds-banner-text"><span>فرصة البنات</span><span class="ds-banner-sub">جواب واحد بنقطة</span></div></div>
+                <h3 class="ds-winner">12</h3>
+                <div class="ds-timebar is-urgent" style="--p: 0.8"><div class="ds-timebar-fill"></div></div>
+                <div class="ds-letters" aria-label="خمسة حروف"><div class="ds-letters-word"><span class="ds-letterbox"></span><span class="ds-letterbox"></span><span class="ds-letterbox"></span><span class="ds-letterbox"></span><span class="ds-letterbox"></span></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <span class="dz-label">التلفاز: نهاية الدور</span>
+        <div class="dz-tv ds-stage ds-scaled">
+          <div class="dz-tv-in">
+            <div class="ds-tvdraw">
+              <div class="ds-canvas"><svg viewBox="0 0 800 600" role="img" aria-label="رسمة بركان">
+  <path style="--sw: var(--draw-3)" class="is-filled" d="M150 520L330 230h140l180 290z"/>
+  <path d="M150 520L330 230h140l180 290z"/>
+  <path style="--sw: var(--draw-4)" class="is-filled" d="M330 230c20 40 40 20 55 70 12 36 35 10 40-20 15 30 35 10 45-50z"/>
+  <path style="--sw: var(--draw-5)" d="M360 200c-30-40-60-50-80-110M400 195V70M440 200c30-40 70-45 85-100"/>
+  <circle style="--sw: var(--draw-6)" class="is-filled" cx="680" cy="110" r="48"/>
+  <path style="--sw: var(--draw-7)" d="M40 530c120-18 220 14 340 0s260-12 380 4"/>
+</svg></div>
+              <div class="ds-tvdraw-side">
+                <div class="ds-duo">
+                  <span class="ds-pill ds-pill--team ds-team-a"><span data-i="pen"></span>الأولاد 9</span>
+                  <span class="ds-pill ds-pill--team ds-team-b">البنات 7</span>
+                </div>
+                <span class="ds-badge-icon ds-badge-icon--lg"><span data-i="check"></span></span>
+                <div class="ds-stack ds-stack--tight"><span class="ds-pill">الكلمة</span><div class="ds-word">بركان</div></div>
+                <span class="ds-pill ds-pill--mint ds-pill--lg"><span data-i="plus"></span>نقطة للأولاد</span>
+                <p class="ds-text ds-text--dim">الدور التالي: ليلى</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <section class="dz-sec" id="screens" aria-labelledby="screensH">
         <h2 id="screensH">نماذج الشاشات</h2>
         <p class="dz-lead">كيف ستبدو الشاشات بعد إعادة التصميم.</p>
@@ -1096,6 +1424,7 @@
     <script type="module">
       import { toast, bump, replay, confetti, ring, segmented, hydrateIcons, iconHTML, fitScale, playerChip, layoutOptions, rankBoard, fitInside } from "/js/ds.js";
       import { drawQR } from "/js/qr.js";
+      import { colorPicker, brushRing } from "/js/draw-ui.js";
       import { DS_THEMES, DEFAULT_THEME, applyTheme, applyTeams, randomTeamColors } from "/shared/ds-theme.js";
 
       const $ = (id) => document.getElementById(id);
@@ -1245,6 +1574,27 @@
       drawRank();
       for (const box of document.querySelectorAll("#answers .ds-fit")) fitInside(box);
 
+      // أدوات الرسم (نموذج): اختيار واحد في كل صف، وقائمة الأشكال تفتح وتُغلق
+      document.querySelectorAll("[data-demo-seg]").forEach((el) => segmented(el));
+      for (const bar of document.querySelectorAll("[data-demo-tool]")) {
+        const pop = bar.querySelector("[data-pop]");
+        bar.addEventListener("click", (e) => {
+          const b = e.target.closest("button[data-value]");
+          if (!b) return;
+          if (pop.contains(b)) { pop.hidden = true; return; }
+          for (const x of bar.querySelectorAll(":scope > button[data-value]")) x.setAttribute("aria-pressed", String(x === b));
+          pop.hidden = b.dataset.value !== "shape" || !pop.hidden;
+        });
+      }
+      ring($("drawRing")).set(58, 90);
+      colorPicker($("pickerDemo"), (hex) => toast(hex, "palette"));
+      const demoRing = brushRing($("ringDemo"));
+      const ringAt = (x, y) => demoRing.show(x, y, 90);
+      requestAnimationFrame(() => {
+        const r = $("ringDemo").getBoundingClientRect();
+        ringAt(r.left + r.width / 2, r.top + r.height / 2);
+      });
+      $("ringDemo").addEventListener("pointermove", (e) => ringAt(e.clientX, e.clientY));
       hydrateIcons();
       // معاينات التلفاز: كل إطار يعرض شاشة 1920 مصغّرة بنفس قواعد المقاسات
       document.querySelectorAll(".dz-tv").forEach((el) => fitScale(el));

@@ -63,6 +63,7 @@
           <div class="ds-now-actions" id="nowActions"></div>
         </div>
         <section class="ds-now" id="tabooCard" hidden></section>
+        <section class="ds-now" id="drawCard" hidden></section>
         <section class="ds-section" id="ghareebCard" hidden></section>
         <section class="ds-now" id="fibCard" hidden></section>
       </div>
@@ -201,6 +202,22 @@
             <div class="ds-cluster">
               <a class="ds-btn" href="/taboo-packs?from=referee" id="managePacks"><span data-i="pen"></span>إدارة المواضيع</a>
               <button class="ds-btn ds-btn--danger" id="tabooNewBtn" type="button"><span data-i="undo"></span>لعبة جديدة</button>
+            </div>
+          </section>
+        </div>
+        <div class="ds-tab-panel" id="p-dsettings" role="tabpanel" hidden>
+<section class="ds-section" id="drawSettings">
+            <div class="ds-section-head"><h3 class="ds-section-title"><span data-i="sliders"></span>إعدادات «خربشة»</h3></div>
+            <div class="ds-cluster ds-cluster--between"><label class="ds-label" for="drawTarget">حدّ الفوز (نقاط)</label><input id="drawTarget" type="number" class="ds-input ds-input--num" min="5" max="100" step="1" value="20" /></div>
+            <div class="ds-cluster ds-cluster--between"><label class="ds-label" for="drawSeconds">مدة الرسم (ثوانٍ)</label><input id="drawSeconds" type="number" class="ds-input ds-input--num" min="30" max="180" step="5" value="90" /></div>
+            <div class="ds-cluster ds-cluster--between"><label class="ds-label" for="drawMode">طريقة الإجابة</label><select id="drawMode" class="ds-select"><option value="voice">بالصوت</option><option value="typing">بالكتابة من الجوالات</option></select></div>
+            <label class="ds-cluster ds-cluster--between"><span class="ds-label">التلميحات</span><input id="drawHints" type="checkbox" class="ds-switch" checked /></label>
+            <div class="ds-section-head"><h3 class="ds-section-title"><span data-i="scroll"></span>المواضيع</h3></div>
+            <div class="ds-list" id="drawPacks"></div>
+            <p class="ds-hint" id="drawPacksReadout"></p>
+            <div class="ds-cluster">
+              <a class="ds-btn" href="/draw-words?from=referee"><span data-i="pen"></span>كلمات خربشة</a>
+              <button class="ds-btn ds-btn--danger" id="drawNewBtn" type="button"><span data-i="undo"></span>لعبة جديدة</button>
             </div>
           </section>
         </div>

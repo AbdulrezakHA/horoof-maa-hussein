@@ -18,6 +18,9 @@ const $ = (id) => document.getElementById(id);
  *   toBody(rows)  صفوف ← حقل الحفظ
  *   fromCells(cells)  خلايا ملصوقة ← صف
  *   check(row) ← { error?, warn? }
+ *   options   إن وُجد: أعمدة تُختار من قائمة { رقم العمود: [[قيمة، نصّها]] }
+ *   keyOf(word)  مفتاح كشف التكرار (الافتراضي: الكلمة نفسها)
+ *   stats(rows)  شارات إضافية فوق الجدول [{ text, tone?, icon }]
  */
 export function initWordPacks(game) {
   hydrateIcons();
@@ -25,7 +28,8 @@ export function initWordPacks(game) {
 
   const state = { packs: [], icons: [], id: null, icon: "shapes", rows: [], dirty: false, search: "" };
   const blank = () => (game.slots ? Array(1 + game.slots.min).fill("") : game.columns.map(() => ""));
-  const isEmpty = (row) => !row.some((c) => c.trim());
+  // قيمة القائمة وحدها لا تجعل الصف مكتوباً
+  const isEmpty = (row) => !row.some((c, i) => !game.options?.[i] && c.trim());
 
   async function api(path, body) {
     const res = await fetch(game.api + path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : { cache: "no-store" });
@@ -103,7 +107,22 @@ export function initWordPacks(game) {
   }
 
   /* ---------------- الجدول ---------------- */
+  function select(row, col, label) {
+    const field = document.createElement("select");
+    field.className = "ds-select ds-select--sm";
+    field.setAttribute("aria-label", label);
+    field.append(new Option("—", ""), ...game.options[col].map(([value, text]) => new Option(text, value)));
+    field.value = row[col] || "";
+    field.addEventListener("change", () => {
+      row[col] = field.value;
+      setDirty(true);
+      refreshNotes();
+    });
+    return field;
+  }
+
   function input(row, col, placeholder) {
+    if (game.options?.[col]) return select(row, col, placeholder);
     const field = document.createElement("input");
     field.className = "ds-input ds-input--sm";
     field.value = row[col] || "";
@@ -184,8 +203,9 @@ export function initWordPacks(game) {
       if (isEmpty(row)) return {};
       const word = (row[0] || "").trim();
       if (!word) return { error: `${game.columns[0]} فارغة` };
-      if (seen.has(word)) return { error: "مكرّرة" };
-      seen.add(word);
+      const key = game.keyOf ? game.keyOf(word) : word;
+      if (seen.has(key)) return { error: "مكرّرة" };
+      seen.add(key);
       return game.check(row);
     });
   }
@@ -204,6 +224,7 @@ export function initWordPacks(game) {
       pill(`${filled} ${game.unit}`, "", "scroll"),
       errors ? pill(`${errors} صف يحتاج إصلاحاً`, "ds-pill--coral", "warning") : pill("لا أخطاء", "ds-pill--mint", "check"),
       ...(warns ? [pill(`${warns} تنبيه`, "ds-pill--sun", "info")] : []),
+      ...(game.stats?.(state.rows.filter((r) => !isEmpty(r))) || []).map((s) => pill(s.text, s.tone || "", s.icon)),
     );
   }
 

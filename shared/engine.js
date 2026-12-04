@@ -7,6 +7,7 @@ import { DS_THEMES } from "./ds-theme.js";
 import { createTaboo, cloneTaboo, applyTaboo } from "./taboo.js";
 import { createGhareeb, cloneGhareeb, applyGhareeb } from "./ghareeb.js";
 import { createFib, cloneFib, applyFib, FIB_ACTIVE } from "./fib.js";
+import { createDraw, cloneDraw, applyDraw, DRAW_ACTIVE } from "./draw.js";
 
 /** الألعاب المتاحة في السهرة (المفتاح ← الاسم). */
 export const GAMES = {
@@ -14,6 +15,7 @@ export const GAMES = {
   taboo: "الكلمة الممنوعة",
   ghareeb: "في بينا غريب",
   fib: "الجواب المخادع",
+  draw: "خربشة",
 };
 
 export const TEAM_IDS = ["a", "b"];
@@ -141,6 +143,7 @@ export function createState(board) {
     taboo: createTaboo(),
     ghareeb: createGhareeb(),
     fib: createFib(),
+    draw: createDraw(),
     lastFirst: null, // أول من ضغط في السؤال السابق (لخيار «لا ضغط أول مرتين متتاليتين»)
     winner: null, // 'a' | 'b'
     log: [],
@@ -180,6 +183,7 @@ function clone(state) {
     taboo: cloneTaboo(state.taboo),
     ghareeb: cloneGhareeb(state.ghareeb),
     fib: cloneFib(state.fib),
+    draw: cloneDraw(state.draw),
     log: [...state.log],
   };
 }
@@ -189,6 +193,7 @@ export function teamsLocked(state) {
   if (state?.game === "taboo") return ["turn", "paused"].includes(state.taboo?.phase);
   if (state?.game === "ghareeb") return ["deal", "turn", "vote", "guess", "p2"].includes(state.ghareeb?.phase);
   if (state?.game === "fib") return state.fib?.mode === "teams" && FIB_ACTIVE.includes(state.fib.phase);
+  if (state?.game === "draw") return DRAW_ACTIVE.includes(state.draw?.phase);
   return false;
 }
 
@@ -502,6 +507,9 @@ export function applyAction(state, board, action) {
     if (st.game === "fib" && st.fib.phase === "over") applyFib(st, "fibReset");
     // مغادرة «الجواب المخادع» أثناء جولة توقف مؤقّتها كي لا تتقدّم في الخفاء
     if (st.game !== "fib") applyFib(st, "fibPause", p);
+    if (st.game === "draw" && st.draw.phase === "setup" && p.startTeam) applyDraw(st, "drawNew", { startTeam: p.startTeam });
+    // ومثله دور «خربشة»
+    if (st.game !== "draw") applyDraw(st, "drawPause");
     pushLog(st, st.game ? `اللعبة الآن: ${GAMES[st.game]}` : "العودة إلى قائمة الألعاب", "info", "gamepad");
     st.rev = state.rev + 1;
     return st;
@@ -516,6 +524,15 @@ export function applyAction(state, board, action) {
     const before = st.taboo?.winner || null;
     const log = applyTaboo(st, type, p);
     const w = st.taboo.winner;
+    if (w && w !== before) st.night[w] = (st.night[w] || 0) + 1;
+    if (log) pushLog(st, log.text, log.tone, log.icon || null);
+    st.rev = state.rev + 1;
+    return st;
+  }
+  if (typeof type === "string" && type.startsWith("draw")) {
+    const before = st.draw.winner;
+    const log = applyDraw(st, type, p);
+    const w = st.draw.winner;
     if (w && w !== before) st.night[w] = (st.night[w] || 0) + 1;
     if (log) pushLog(st, log.text, log.tone, log.icon || null);
     st.rev = state.rev + 1;
@@ -982,6 +999,7 @@ export function applyAction(state, board, action) {
       fresh.taboo = cloneTaboo(st.taboo);
       fresh.ghareeb = cloneGhareeb(st.ghareeb);
       fresh.fib = cloneFib(st.fib);
+      fresh.draw = cloneDraw(st.draw);
       fresh.players = Object.fromEntries(
         Object.entries(st.players || {}).map(([id, pl]) => [
           id,
@@ -1008,6 +1026,7 @@ export function applyAction(state, board, action) {
       fresh.taboo = cloneTaboo(st.taboo);
       fresh.ghareeb = cloneGhareeb(st.ghareeb);
       fresh.fib = cloneFib(st.fib);
+      fresh.draw = cloneDraw(st.draw);
       fresh.current.buzz = freshBuzz(st.current.buzz);
       fresh.rev = st.rev + 1;
       return fresh;

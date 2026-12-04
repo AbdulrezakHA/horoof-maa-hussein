@@ -2,8 +2,12 @@
  * اختبار تكاملي للعبة عبر WebSocket (يحاكي الشاشة + الحكم).
  *   node scripts/test-game.mjs [port]
  */
-import { shuffleBoardLetters, normalizeBoardLetters, randomBoardLetters, createState, applyAction } from "../shared/engine.js";
+import { shuffleBoardLetters, normalizeBoardLetters, randomBoardLetters, createState, applyAction, teamsLocked } from "../shared/engine.js";
 import { fibDoubleOdds } from "../shared/fib.js";
+import { drawWordLetters, drawMatches, drawNextHint, pickDrawPlayer } from "../shared/draw.js";
+import { createDrawDealer, loadDrawWords, parseDrawWords, serializeDraw, listDrawPacks } from "../server/draw-words.js";
+import { createLog, applyDraw, packSpans, unpackSpans, LIMITS } from "../shared/draw-log.js";
+import { createDrawChannel } from "../server/draw-channel.js";
 import { parseFib } from "../server/fib-questions.js";
 import { letterOfAnswer } from "../shared/letters.js";
 import { readFileSync, readdirSync } from "node:fs";
@@ -184,6 +188,300 @@ function fibUnitTests() {
   check("أسئلة البداية سليمة ولكل منها ستة مزيفات", all.length >= 45 && packs.every((p) => !p.warnings.length) && all.every((q) => q.fakes.length === 6), `${all.length} سؤالاً، ${all.filter((q) => q.hard).length} صعباً`);
 }
 
+/** سجل الرسم («خربشة»): الترتيب والتحقق والحدود. */
+function drawUnitTests() {
+  log("\n\x1b[36m— سجل الرسم —\x1b[0m");
+  const g = createLog();
+  applyDraw(g, { k: "begin", c: 1, w: 10, pts: [1, 2] });
+  applyDraw(g, { k: "pts", pts: [3, 4, 5, 6] });
+  check("الخط الجاري ليس من الرسمة قبل رفع الإصبع", g.ops.length === 0 && g.live.pts.length === 6);
+  applyDraw(g, { k: "end" });
+  applyDraw(g, { k: "begin", c: 2, w: 10, pts: [1, 1] });
+  applyDraw(g, { k: "cancel" });
+  check("الإنهاء يثبّت الخط، والإلغاء يرميه", g.ops.length === 1 && g.live === null);
+  applyDraw(g, { k: "preview", op: { k: "shape", s: "rect", c: "#a1b2c3", w: 4, a: [0, 0, 9, 9] } });
+  applyDraw(g, { k: "op", op: { k: "shape", s: "rect", c: "#a1b2c3", w: 4, a: [0, 0, 50, 50], extra: 1 } });
+  check("معاينة الشكل تحلّ محلّها العملية، بلا حقول زائدة", g.ops.length === 2 && g.live === null && !("extra" in g.ops[1]));
+  const spans = [0, 0, 1600, 1199, 1500, 100];
+  check("أسطر التعبئة تُضغط وتُفكّ كما هي", unpackSpans(packSpans(spans)).join() === spans.join());
+  const bad = [
+    { k: "begin", c: 12, w: 10, pts: [1, 2] },
+    { k: "begin", c: "red", w: 10, pts: [1, 2] },
+    { k: "begin", c: 1, w: 500, pts: [1, 2] },
+    { k: "begin", c: 1, w: 10, pts: [1] },
+    { k: "begin", c: 1, w: 10, pts: [1, null] },
+    { k: "begin", c: 1, w: 10, pts: new Array(LIMITS.batch + 2).fill(1) },
+    { k: "pts", pts: [1, 2] },
+    { k: "op", op: { k: "fill", c: 1, s: packSpans([1200, 0, 5]) } },
+    { k: "op", op: { k: "fill", c: 1, s: packSpans([0, 1599, 5]) } },
+    { k: "op", op: { k: "fill", c: 1, s: "%%%" } },
+    { k: "op", op: { k: "shape", s: "star", c: 1, w: 4, a: [0, 0, 1, 1] } },
+    { k: "sync", ops: [] },
+    null,
+  ];
+  check("الرسائل التالفة تُرفض ولا تغيّر السجل", bad.every((m) => applyDraw(g, m) === null) && g.ops.length === 2);
+  while (applyDraw(g, { k: "op", op: { k: "clear" } }));
+  check("عدد العمليات محدود", g.ops.length === LIMITS.ops);
+  applyDraw(g, { k: "reset" });
+  check("إعادة الضبط تفرغ السجل", g.ops.length === 0);
+}
+
+/** القناة المباشرة على الخادم المشغَّل: رسّام ومشاهدان. */
+/** منطق «خربشة»: الأدوار، الكلمات، التلميحات، المخالفة، فرصة الخصم، الإجابة بالكتابة، الفوز. */
+function drawGameUnitTests() {
+  log("\n\x1b[36m— «خربشة»: القواعد —\x1b[0m");
+  const board = JSON.parse(readFileSync(new URL("../data/board.json", import.meta.url), "utf8"));
+  const run = (st, type, payload = {}) => applyAction(st, board, { type, payload });
+  const cards = (n = "") => [
+    { id: "e" + n, word: "تفاحة", level: 1, topic: "طعام", alts: ["تفاح"] },
+    { id: "m" + n, word: "عصير البرتقال", level: 2, topic: "طعام", alts: [] },
+    { id: "h" + n, word: "انتقال إلى بيت جديد", level: 3, topic: "حياة", alts: [] },
+  ];
+  const who = (id, team) => ({ id, name: id, team });
+  let base = createState(board);
+  for (const id of ["a1", "a2", "b1", "b2"]) base = run(base, "playerJoin", { id, name: id, team: id[0] });
+  base = run(base, "setGame", { game: "draw", startTeam: "a" });
+  check("اختيار اللعبة يعرض القوانين", base.draw.phase === "rules" && base.draw.target === 20 && base.draw.drawSeconds === 90);
+  const ready = run(base, "drawBegin", { drawer: who("a1", "a") });
+  const choosing = run(ready, "drawStartTurn", { choices: cards() });
+  check("ثلاث كلمات ومهلة ١٠ ثوانٍ", choosing.draw.phase === "choose" && choosing.draw.choices.length === 3 && choosing.draw.timer.total === 10);
+  check("خلط الفرق مقفل أثناء الدور", run(choosing, "playersShuffle", { online: ["b1", "b2"] }).log.length === choosing.log.length && teamsLocked(choosing) && !teamsLocked(ready));
+  let st = run(choosing, "drawSwap", { choices: cards("2") });
+  check("تبديل الكلمات مرة", st.draw.choices[0].id === "e2" && st.draw.swapUsed.a);
+  check("ولا تبديل ثانياً", run(st, "drawSwap", { choices: cards("3") }).draw.choices[0].id === "e2");
+  check("انتهاء مهلة الاختيار يختار المتوسطة", run(choosing, "drawTimerEnd").draw.card.level === 2);
+
+  // التلميحات
+  const turn = run(choosing, "drawChoose", { level: 3 });
+  const t0 = turn.draw.timer.endsAt - 90000;
+  const hint = (s, sec, extra = {}) => run(s, "drawHint", { playerId: "a2", now: t0 + sec * 1000, ...extra });
+  check("الرسم ٩٠ ثانية", turn.draw.phase === "turn" && turn.draw.timer.total === 90);
+  check("لا تلميح قبل ربع المدة", hint(turn, 22).draw.hints.length === 0);
+  check("الرسّام والخصم لا يطلبان تلميحاً", hint(turn, 30, { playerId: "a1" }).draw.hints.length === 0 && hint(turn, 30, { playerId: "b1" }).draw.hints.length === 0);
+  st = hint(turn, 23);
+  check("الأول: الموضوع", st.draw.hints[0]?.kind === "topic" && st.draw.hints[0].topic === "حياة");
+  check("الثاني بعد نصف المدة", hint(st, 44).draw.hints.length === 1);
+  st = hint(st, 45);
+  check("ضغطتان متزامنتان لا تخصمان تلميحين", hint(st, 89, { index: 1 }).draw.hints.length === 2);
+  st = hint(st, 68, { rand: 0 });
+  check("الثاني: عدد الحروف، والثالث: حرف", st.draw.hints[1].counts?.join() === "6,3,3,4" && st.draw.hints[2].ch === "ا", JSON.stringify(st.draw.hints.slice(1)));
+  check("الصعبة بثلاثة تلميحات تساوي ١", run(st, "drawRight").draw.score.a === 1);
+  const easy = run(choosing, "drawChoose", { level: 1 });
+  const easyOne = hint(easy, 30);
+  check("السهلة تلميح واحد وقيمتها ١ بعده", drawNextHint(easyOne.draw) === null && run(easyOne, "drawRight").draw.score.a === 1);
+  check("الحكم يعطّل التلميحات", hint(run(turn, "drawConfig", { hintsOn: false }), 80).draw.hints.length === 0);
+  check("«ال» لا تُعدّ في الحروف", drawWordLetters("عصير البرتقال").map((w) => w.length).join() === "4,6");
+
+  // النقاط والمخالفة وفرصة الخصم
+  st = run(turn, "drawRight");
+  check("صح: قيمة الكلمة لفريق الرسّام", st.draw.score.a === 4 && st.draw.phase === "turnEnd" && st.draw.turns.a === 1);
+  check("«خطأ» أثناء الرسم لا يفعل شيئاً", run(turn, "drawWrong").draw.phase === "turn");
+  const steal = run(turn, "drawTimerEnd");
+  check("انتهاء الرسم: فرصة الخصم ١٥ ثانية", steal.draw.phase === "steal" && steal.draw.timer.total === 15);
+  check("جواب الخصم الصحيح بنقطة واحدة", run(steal, "drawRight").draw.score.b === 1);
+  st = run(steal, "drawWrong");
+  check("جوابه الخطأ ينهي الدور", st.draw.phase === "turnEnd" && !st.draw.score.a && !st.draw.score.b);
+  st = run(steal, "drawTimerEnd");
+  check("بالصوت: انتهاء المهلة ينتظر الحكم", st.draw.phase === "steal" && st.draw.stealOver && run(st, "drawRight").draw.score.b === 1);
+  st = run(turn, "drawFoul", { reason: "letters" });
+  check("المخالفة توقف الرسم وتنقل الفرصة", st.draw.phase === "steal" && st.draw.foul.reason === "letters");
+  st = run(turn, "drawPause");
+  check("الإيقاف المؤقت ثم الاستئناف", st.draw.phase === "paused" && run(st, "drawResume").draw.phase === "turn");
+  check("مغادرة اللعبة توقف الدور", run(turn, "setGame", { game: "huroof" }).draw.phase === "paused");
+  check("«جولة جديدة» في حروف لا تمسّ «خربشة»", run(turn, "reset").draw.card.id === "h");
+  st = run(run(steal, "drawWrong"), "drawNextTurn", { drawer: who("b1", "b") });
+  check("الدور التالي للفريق الآخر", st.draw.phase === "ready" && st.draw.turnTeam === "b" && !st.draw.card && !st.draw.foul);
+
+  // الرسّام بالتناوب
+  const seen = new Set();
+  let rot = ready;
+  for (let i = 0; i < 2; i++) {
+    const p = pickDrawPlayer(rot, "a", ["a1", "a2"]);
+    seen.add(p.id);
+    rot = run(rot, "drawPick", { drawer: p });
+  }
+  check("الرسّام يدور على أعضاء الفريق", seen.size === 2);
+
+  // الإجابة بالكتابة
+  check("المطابقة تتجاهل «ال» والهمزة والتشكيل", drawMatches(cards()[1], "العَصير برتقال") && drawMatches(cards()[2], "انتقال الى البيت الجديد") && drawMatches(cards()[0], "التفاح"));
+  const typing = run(run(run(run(base, "drawConfig", { mode: "typing" }), "drawBegin", { drawer: who("a1", "a") }), "drawStartTurn", { choices: cards() }), "drawChoose", { level: 2 });
+  check("طريقة الإجابة لا تتغيّر أثناء الدور", run(typing, "drawConfig", { mode: "voice" }).draw.mode === "typing");
+  const guess = (s, playerId, text) => run(s, "drawGuess", { playerId, text });
+  check("الرسّام والخصم لا يخمّنان أثناء الرسم", !guess(typing, "a1", "برتقال").draw.guesses.length && !guess(typing, "b1", "برتقال").draw.guesses.length);
+  st = guess(guess(typing, "a2", "ليمون"), "a2", "برتقالة");
+  check("التخمينات الخاطئة بلا حدّ وتُحفظ", st.draw.phase === "turn" && st.draw.guesses.length === 2);
+  check("الصحيح يُحسب تلقائياً", guess(st, "a2", "عصير برتقال").draw.score.a === 3);
+  check("الحكم يقبل صيغة أخرى", run(st, "drawAccept", { index: 1 }).draw.score.a === 3);
+  const over = run(st, "drawTimerEnd", { answerer: who("b2", "b") });
+  check("للخصم مجيب واحد", over.draw.answerer.id === "b2" && !guess(over, "b1", "عصير برتقال").draw.score.b);
+  check("جوابه الصحيح بنقطة", guess(over, "b2", "عصير البرتقال").draw.score.b === 1);
+  st = guess(over, "b2", "شراب");
+  check("جواب واحد فقط", st.draw.phase === "turnEnd" && !guess(st, "b2", "عصير برتقال").draw.score.b);
+  check("قبول جوابه بعد انتهاء الدور", run(st, "drawAccept", { index: 2 }).draw.score.b === 1);
+  check("وتخمين فريق الرسّام يُقبل بعد انتهاء بلا نقاط", run(st, "drawAccept", { index: 1 }).draw.score.a === 3);
+  check("بالكتابة: انتهاء المهلة ينهي الدور", run(over, "drawTimerEnd").draw.phase === "turnEnd");
+
+  // الفوز: بعد تساوي الأدوار، والتعادل بدور إضافي
+  const playTurn = (s, level) => {
+    let x = s.draw.phase === "rules" ? run(s, "drawBegin", { drawer: who("a1", "a") }) : run(s, "drawNextTurn", { drawer: who("b1", "b") });
+    x = run(run(x, "drawStartTurn", { choices: cards() }), "drawChoose", { level: level || 1 });
+    return level ? run(x, "drawRight") : run(run(x, "drawTimerEnd"), "drawWrong");
+  };
+  const short = run(base, "drawConfig", { target: 5 });
+  st = playTurn(playTurn(playTurn(short, 3), 0), 1);
+  check("بلوغ الحدّ لا ينهي اللعبة قبل تساوي الأدوار", st.draw.score.a === 6 && st.draw.phase === "turnEnd");
+  const won = playTurn(st, 0);
+  check("يفوز بعد تساوي الأدوار، ونقطة للسهرة", won.draw.phase === "over" && won.draw.winner === "a" && won.night.a === 1);
+  st = playTurn(playTurn(playTurn(playTurn(short, 3), 3), 1), 1);
+  check("التعادل عند الحدّ يمدّد", st.draw.phase === "turnEnd" && st.draw.tiebreak && st.draw.score.a === 6 && st.draw.score.b === 6);
+  st = playTurn(playTurn(st, 1), 2);
+  check("ويُحسم بعد دور لكل فريق", st.draw.winner === "b", `${st.draw.score.a}-${st.draw.score.b}`);
+
+  // بنك الكلمات والموزّع
+  const parsed = parseDrawWords("# تعليق\nقطة\t١\tهرة،قط\nالقطة\t2\nبلا درجة\n");
+  check("قراءة ملف الكلمات", parsed.cards.length === 1 && parsed.cards[0].alts.length === 2 && parsed.warnings.length === 2);
+  const words = loadDrawWords();
+  const per = [1, 2, 3].map((l) => words.filter((w) => w.level === l).length);
+  check("البنك: ٢٠٠ كلمة على الأقل في كل درجة", per.every((n) => n >= 200), per.join(" / "));
+  const packs = listDrawPacks();
+  check("كل ملفات الكلمات سليمة", packs.length >= 10 && packs.every((p) => !p.warnings && p.icon && p.levels.every((n) => n >= 10)), packs.map((p) => `${p.name}:${p.total}`).join("، "));
+  check("لا كلمة مكررة بين المواضيع", words.length === packs.reduce((n, p) => n + p.total, 0));
+  const card = { word: "زحمة السير", level: 3, alts: ["أزمة سير", "ازدحام مروري"] };
+  const round = parseDrawWords(serializeDraw({ icon: "paw", cards: [card] }));
+  check("حفظ موضوع وقراءته", round.icon === "paw" && JSON.stringify(round.cards[0]) === JSON.stringify(card), JSON.stringify(round));
+  const pool = [1, 2, 3].flatMap((level) => ["x", "y"].map((k) => ({ id: k + level, word: k + level, level, alts: [] })));
+  const dealer = createDrawDealer({ load: () => pool });
+  const first = dealer.deal();
+  first.forEach((c) => dealer.markUsed(c.id));
+  const second = dealer.deal();
+  check("المرسومة لا تعود حتى تنفد درجتها", second.every((c, i) => c.level === i + 1 && c.id !== first[i].id));
+  second.forEach((c) => dealer.markUsed(c.id));
+  check("وإذا نفدت عادت", dealer.deal()?.length === 3);
+}
+
+/** «خربشة» على خادم محلي مستقل: سرّية الكلمة، المؤقّتات، ومن يحقّ له الرسم. */
+async function drawServerTests() {
+  log("\n\x1b[36m— «خربشة»: الخادم —\x1b[0m");
+  const port = Number(PORT) + 41;
+  const server = spawn(process.execPath, [fileURLToPath(new URL("../server/index.js", import.meta.url)), "--port", String(port), "--host", "127.0.0.1", "--no-tunnel", "--no-save"], { stdio: "ignore" });
+  const sockets = [];
+  const open = async (hello) => {
+    const ws = new WebSocket(`ws://127.0.0.1:${port}/ws?room=main`);
+    ws.states = [];
+    ws.onmessage = (e) => ws.states.push(JSON.parse(e.data));
+    await new Promise((ok, fail) => { ws.onopen = ok; ws.onerror = fail; });
+    sockets.push(ws);
+    ws.send(JSON.stringify({ t: "hello", room: "main", ...hello }));
+    await sleep(150);
+    return ws;
+  };
+  const send = async (ws, msg) => { ws.send(JSON.stringify(msg)); await sleep(150); };
+  const view = (ws) => lastOf(ws, "state").state.draw;
+  const strokes = (ws) => ws.states.filter((x) => x.t === "draw" && x.m.k === "begin").length;
+  const begin = { t: "draw", m: { k: "begin", c: 1, w: 10, pts: [5, 5] } };
+
+  try {
+    for (let i = 0; i < 40; i++) {
+      try { await fetch(`http://127.0.0.1:${port}/api/health`); break; } catch { await sleep(200); }
+    }
+    const tv = await open({ role: "screen" });
+    const ref = await open({ role: "referee", pairCode: lastOf(tv, "state").pairing.code });
+    const act = (type, payload = {}) => send(ref, { t: "action", action: { type, payload } });
+    const players = {};
+    for (const [key, team] of [["a1", "a"], ["a2", "a"], ["b1", "b"], ["b2", "b"]]) {
+      const ws = await open({ role: "player", playerId: `draw${key}xx` });
+      await send(ws, { t: "join", name: key, team });
+      await send(ws, { t: "drawWatch" });
+      players[`draw${key}xx`] = ws;
+    }
+    await send(tv, { t: "drawWatch" });
+    const api = async (path, body) => (await fetch(`http://127.0.0.1:${port}/api/draw${path}`, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {})).json();
+    check("صفحة كلمات «خربشة»", (await (await fetch(`http://127.0.0.1:${port}/draw-words`)).text()).includes("initWordPacks"));
+    const saved = await api("/save", { id: "__test__", icon: "paw", cards: [{ word: "قنديل", level: 2, alts: ["لمبة كاز"] }] });
+    const got = await api("/get?id=__test__");
+    const listed = (await api("/packs")).packs.find((p) => p.id === "__test__");
+    await api("/delete", { id: "__test__" });
+    check("واجهة الكلمات: حفظ وقراءة وحذف", saved.ok && got.cards[0]?.alts[0] === "لمبة كاز" && listed?.levels.join() === "0,1,0" && !(await api("/packs")).packs.some((p) => p.id === "__test__"));
+    await act("setGame", { game: "draw" });
+    await act("drawConfig", { drawSeconds: 30 });
+    await act("drawBegin", { drawer: { id: "hacker", team: "a" } });
+    const drawerId = view(ref).drawer.id;
+    const team = view(ref).turnTeam;
+    const drawer = players[drawerId];
+    const mate = Object.entries(players).find(([id]) => id !== drawerId && id[4] === team)[1];
+    const foe = Object.entries(players).find(([id]) => id[4] !== team)[1];
+    check("الخادم يختار الرسّام من الفريق البادئ", drawerId[4] === team);
+    await act("drawStartTurn");
+    check("الكلمات الثلاث للرسّام والحكم", view(drawer).choices.length === 3 && view(ref).choices.length === 3);
+    check("ولا تصل لغيرهما", [tv, mate, foe].every((ws) => view(ws).choices.length === 0 && !view(ws).card));
+    const before = view(drawer).choices.map((c) => c.id).join();
+    await send(mate, { t: "drawSwap" });
+    check("الزميل لا يبدّل", view(drawer).choices.map((c) => c.id).join() === before);
+    await send(drawer, { t: "drawSwap" });
+    check("الرسّام يبدّل من جواله", view(drawer).choices.map((c) => c.id).join() !== before);
+    await send(drawer, begin);
+    check("لا رسم قبل اختيار الكلمة", strokes(tv) === 0);
+    await sleep(10200);
+    check("بعد ١٠ ثوانٍ تُختار المتوسطة من الخادم", view(ref).phase === "turn" && view(ref).card.level === 2, view(ref).phase);
+    check("غير الرسّام يرى الدرجة فقط", JSON.stringify(view(mate).card) === '{"level":2}' && !!view(drawer).card.word);
+    await send(mate, begin);
+    await send(foe, begin);
+    await send(drawer, begin);
+    check("الرسم من الرسّام وحده ويصل التلفاز", strokes(tv) === 1 && strokes(mate) === 1);
+    await send(mate, { t: "drawHint", index: 0 });
+    check("التلميح مقفل أولاً", view(ref).hints.length === 0);
+    await sleep(7600);
+    await send(mate, { t: "drawHint", index: 0, now: 9e15 });
+    check("تلميح الزميل يظهر على التلفاز", view(tv).hints[0]?.kind === "topic");
+    await act("drawFoul", { reason: "talk" });
+    check("المخالفة تثبّت الخط الجاري", tv.states.some((x) => x.t === "draw" && x.m.k === "end") && view(tv).phase === "steal" && !view(tv).card.word);
+    await send(drawer, begin);
+    check("لا رسم بعد انتهاء الوقت", strokes(tv) === 1);
+    await act("drawWrong");
+    check("بعد انتهاء الدور تُكشف الكلمة", !!view(tv).card.word && view(tv).phase === "turnEnd");
+    await act("undo");
+    check("التراجع يعيد فرصة الخصم موقوفة", view(ref).phase === "paused" && view(ref).pausedFrom === "steal" && !view(tv).card.word);
+    await act("drawWrong");
+    await act("drawNextTurn");
+    await act("drawStartTurn");
+    check("الدور الجديد بورقة بيضاء", tv.states.filter((x) => x.t === "draw").at(-1).m.k === "reset" && view(ref).turn === 2);
+  } finally {
+    sockets.forEach((ws) => ws.close());
+    server.kill();
+  }
+}
+
+function drawChannelTests() {
+  log("\n\x1b[36m▸ قناة الرسم المباشر\x1b[0m");
+  const channel = createDrawChannel();
+  const conn = () => ({
+    open: true,
+    got: [],
+    send(text) { this.got.push(JSON.parse(text).m); },
+    close() { this.open = false; },
+  });
+  const kinds = (c) => c.got.map((m) => m.k).join();
+  const tv = conn();
+  const artist = conn();
+  channel.join(tv);
+  channel.join(artist, true);
+  channel.handle(artist, { k: "reset" });
+  channel.handle(artist, { k: "begin", c: 4, w: 10, pts: [10, 10] });
+  channel.handle(artist, { k: "pts", pts: [20, 20] });
+  check("الرسم يصل المشاهد وهو يُرسم", kinds(tv) === "sync,reset,begin,pts", kinds(tv));
+  const late = conn();
+  channel.join(late);
+  check("من يتصل متأخراً يستلم الرسمة والخط الجاري", late.got[0]?.k === "sync" && late.got[0].live?.pts.length === 4);
+  check("المشاهد لا يرسم", channel.handle(tv, { k: "reset" }) === false && !kinds(late).includes("reset"));
+  check("لا يعود للرسّام ما أرسله", kinds(artist) === "sync");
+  channel.leave(artist);
+  check("انقطاع الرسّام يثبّت ما رسمه", kinds(tv).endsWith("end") && channel.log.ops.length === 1 && !channel.log.live);
+  const flood = conn();
+  channel.join(flood, true);
+  for (let i = 0; i < 1700 && flood.open; i++) channel.handle(flood, { k: "pts", pts: [1, 1] }, 20);
+  check("من يغرق القناة يُفصل", !flood.open);
+}
+
 /** وضع الأونلاين: خادم مستقل — غرف معزولة، ولا سرّ يصل لغير صاحبه. */
 async function onlineTests() {
   log("\n\x1b[36m— الأونلاين: الغرف والحماية —\x1b[0m");
@@ -263,6 +561,7 @@ async function onlineTests() {
     const exportUrl = `${base}/api/presets/get?id=x`;
     check("محتوى المجموعات يحتاج كلمة سر", (await fetch(exportUrl)).status === 401 && (await fetch(exportUrl, auth("no"))).status === 401);
     check("الحذف بلا كلمة سر مرفوض", (await fetch(`${base}/api/taboo/delete`, { method: "POST", body: "{}" })).status === 401);
+    check("حفظ كلمات خربشة يحتاج كلمة سر", (await fetch(`${base}/api/draw/save`, { method: "POST", body: "{}" })).status === 401);
     check("كلمة السر الصحيحة تفتح الإدارة", (await fetch(`${base}/api/ghareeb/get?id=x`, auth("test-admin-pass"))).status === 200);
     check("قائمة المجموعات للحكم بلا كلمة سر", (await fetch(`${base}/api/presets?room=${one.room}`)).status === 200);
     const net = await (await fetch(`${base}/api/network`)).json();
@@ -305,6 +604,10 @@ async function onlineTests() {
 async function main() {
   unitTests();
   fibUnitTests();
+  drawUnitTests();
+  drawGameUnitTests();
+  drawChannelTests();
+  await drawServerTests();
   await onlineTests();
   log("\n\x1b[35m▸ اختبار حروف مع حسين\x1b[0m\n");
 
@@ -332,6 +635,10 @@ async function main() {
     ["/css/ds.css", "--team"],
     ["/js/buzzer.js", "Transport"],
     ["/js/qr.js", "getBuzzerUrls"],
+    ["/js/phone-draw.js", "drawGuess"],
+    ["/js/screen-draw.js", "createDrawFeed"],
+    ["/js/referee-draw.js", "drawNextTurn"],
+    ["/draw-words", "initWordPacks"],
   ]) {
     let ok = false;
     let status = 0;

@@ -26,7 +26,10 @@ import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 import { WsServer } from "./ws.js";
+import { createDrawChannel } from "./draw-channel.js";
 import { pickDescriber } from "../shared/taboo.js";
+import { pickDrawPlayer, DRAW_ACTIVE } from "../shared/draw.js";
+import { createDrawDealer, listDrawPacks, loadDrawPack, saveDrawPack, deleteDrawPack, parseDrawWords } from "./draw-words.js";
 import { startTunnel } from "./tunnel.js";
 import { UPDATE_EXIT, currentVersion, checkLatest, download as downloadUpdate, lastResult } from "./updater.js";
 import { listTabooPacks, loadTaboo, saveTaboo, deleteTaboo, buildTabooDeck, parseTaboo } from "./taboo-packs.js";
@@ -114,6 +117,8 @@ const PATHS = {
   "/buzzer.html": "public/buzzer.html",
   "/presets": "public/presets.html",
   "/taboo-packs": "public/taboo-packs.html",
+  "/draw-words": "public/draw-words.html",
+  "/draw-words.html": "public/draw-words.html",
   "/ghareeb-words": "public/ghareeb-words.html",
   "/ghareeb-words.html": "public/ghareeb-words.html",
   "/fib-questions": "public/fib-questions.html",
@@ -186,6 +191,9 @@ const STATE_FILE = path.resolve(
 );
 let saveTimer = null;
 
+// كلمات «خربشة» التي رُسمت (مع ملف الحالة، ولا تُكتب مع --no-save)
+const drawDealer = createDrawDealer({ file: SAVE_STATE ? path.join(path.dirname(STATE_FILE), "draw-used.json") : null });
+
 function saveStateSoon(room) {
   if (!SAVE_STATE || room.id !== "main") return;
   clearTimeout(saveTimer);
@@ -231,6 +239,14 @@ function loadSavedState(board) {
     st.taboo = { ...fresh.taboo, ...(saved.taboo || {}) };
     st.ghareeb = { ...fresh.ghareeb, ...(saved.ghareeb || {}) };
     st.fib = { ...fresh.fib, ...(saved.fib || {}) };
+    st.draw = { ...fresh.draw, ...(saved.draw || {}) };
+    // دور «خربشة» كان جارياً: يُستأنف موقوفاً بما تبقّى من وقته
+    if (st.draw.timer?.running) {
+      const savedAt = Number(JSON.parse(fs.readFileSync(STATE_FILE, "utf8"))?.savedAt) || Date.now();
+      st.draw.timer = { running: false, total: st.draw.timer.total, endsAt: 0, remaining: Math.max(1000, st.draw.timer.endsAt - savedAt) };
+      st.draw.pausedFrom = st.draw.phase;
+      st.draw.phase = "paused";
+    }
     // سؤال «الجواب المخادع» كان جارياً: يُستأنف موقوفاً بما تبقّى من وقته
     if (st.fib.timer?.running) {
       const savedAt = Number(JSON.parse(fs.readFileSync(STATE_FILE, "utf8"))?.savedAt) || Date.now();
@@ -263,6 +279,8 @@ function getRoom(id = "main") {
       bankKey: JSON.stringify(saved?.presets?.active || []),
       pools: {},
       state: saved || createState(board),
+      drawChannel: createDrawChannel(),
+      drawTurn: saved?.draw?.turn || 0, // آخر دور فُتحت له ورقة
       clients: new Set(),
       playerKeys: new Map(), // سرّ كل جوال لاعب، كي لا ينتحل أحد هويته
       emptySince: Date.now(),
@@ -270,6 +288,7 @@ function getRoom(id = "main") {
       pairCode: String(crypto.randomInt(100000, 1000000)),
       timerHandle: null,
       undo: [], // نسخ سابقة من الحالة للتراجع عن آخر قرار
+      undoAt: new WeakMap(), // متى أُخذت كل نسخة
     });
   }
   return rooms.get(id);
@@ -301,6 +320,7 @@ function sweepRooms(idleMs = ROOM_IDLE_MS) {
     if (room.clients.size || Date.now() - room.emptySince < idleMs) continue;
     clearTimeout(room.timerHandle);
     clearTimeout(room.tabooHandle);
+    clearTimeout(room.drawHandle);
     rooms.delete(id);
   }
 }
@@ -351,7 +371,7 @@ function isHostComputer(req) {
 }
 
 /** صفحات الإدارة أونلاين: كلمة سر (يطلبها المتصفح بنفسه). القوائم بلا محتوى تبقى للحكم. */
-const OPEN_ADMIN_LISTS = new Set(["/api/presets", "/api/taboo/packs", "/api/ghareeb/packs", "/api/fib/packs"]);
+const OPEN_ADMIN_LISTS = new Set(["/api/presets", "/api/taboo/packs", "/api/ghareeb/packs", "/api/fib/packs", "/api/draw/packs"]);
 function adminAllowed(req, res, pathname) {
   if (!ONLINE) return true;
   if (req.method === "GET" && OPEN_ADMIN_LISTS.has(pathname)) return true;
@@ -496,14 +516,26 @@ function fibFor(st, client) {
   };
 }
 
+/**
+ * سرّية «خربشة»: الكلمة (والكلمات الثلاث) للرسّام والحكم وحدهما حتى ينتهي الدور.
+ * غيرهم يرى درجة الكلمة المختارة، وما كُشف من تلميحات.
+ */
+function drawFor(st, client) {
+  const d = st.draw;
+  if (!d || !DRAW_ACTIVE.includes(d.phase) || client?.meta?.role === "referee") return d;
+  if (client?.meta?.role === "player" && client.meta.playerId === d.drawer?.id) return d;
+  return { ...d, choices: [], card: d.card ? { level: d.card.level } : null };
+}
+
 /** نسخة الحالة المرسلة لجهاز معيّن (بحسب دوره). */
 function stateFor(room, client) {
   const st0 = room.state;
   const taboo = tabooFor(st0, client);
   const ghareeb = ghareebFor(st0, client);
   const fib = fibFor(st0, client);
-  if (taboo !== st0.taboo || ghareeb !== st0.ghareeb || fib !== st0.fib) {
-    return stateForHuroof({ ...st0, taboo, ghareeb, fib }, client);
+  const draw = drawFor(st0, client);
+  if (taboo !== st0.taboo || ghareeb !== st0.ghareeb || fib !== st0.fib || draw !== st0.draw) {
+    return stateForHuroof({ ...st0, taboo, ghareeb, fib, draw }, client);
   }
   return stateForHuroof(st0, client);
 }
@@ -569,6 +601,7 @@ function broadcast(room) {
 function scheduleTimer(room) {
   scheduleTabooTimer(room);
   scheduleFibTimer(room);
+  scheduleDrawTimer(room);
   if (room.timerHandle) {
     clearTimeout(room.timerHandle);
     room.timerHandle = null;
@@ -590,7 +623,68 @@ const UNDOABLE = new Set([
   "award", "unclaim", "noPoint", "buzzCorrect", "buzzWrong", "clear",
   "reset", "shuffle", "declareWinner", "setLetter", "playerRemove", "playerSetTeam",
   "tabooRight", "tabooSkip", "tabooPass", "tabooFoul", "tabooNew", "tabooAdjust", "nightReset",
+  "drawRight", "drawWrong", "drawFoul", "drawNew", "drawAdjust", "drawAccept",
 ]);
+
+/** مؤقّت «خربشة»: اختيار الكلمة، ثم الرسم، ثم فرصة الخصم. */
+function scheduleDrawTimer(room) {
+  clearTimeout(room.drawHandle);
+  room.drawHandle = null;
+  const t = room.state.draw?.timer;
+  if (!t?.running || !t.endsAt) return;
+  room.drawHandle = setTimeout(() => {
+    room.drawHandle = null;
+    if (!room.state.draw?.timer?.running) return;
+    handleAction(room, { type: "drawTimerEnd" });
+  }, Math.max(0, t.endsAt - Date.now()) + 60);
+}
+
+/** يوافق ورقة الرسم مع حال اللعبة: دور جديد = ورقة بيضاء، وخارج وقت الرسم يثبت الجاري. */
+function syncDraw(room) {
+  const d = room.state.draw;
+  if (!d) return;
+  if (d.turn !== room.drawTurn) {
+    room.drawTurn = d.turn;
+    room.drawChannel.clear();
+  } else if (d.phase !== "turn" && room.drawChannel.log.live) {
+    room.drawChannel.settle();
+  }
+  if (d.card) drawDealer.markUsed(d.card.id);
+}
+
+/** يجهّز العشوائية لإجراءات «خربشة» (الكلمات، الرسّام، مجيب الخصم، موضع حرف التلميح). */
+function prepareDraw(room, type, payload) {
+  const st = room.state;
+  const d = st.draw;
+  const online = onlinePlayerIds(room);
+  const opposite = (t) => (t === "a" ? "b" : "a");
+  const person = (team, list) => pickDrawPlayer(st, team, online, list);
+  // ما يجهّزه الخادم لا يُؤخذ من المرسل
+  const clean = { ...payload };
+  for (const k of ["drawer", "answerer", "choices", "rand", "now"]) delete clean[k];
+  switch (type) {
+    case "drawNew":
+      return { ...clean, startTeam: crypto.randomInt(2) === 0 ? "a" : "b" };
+    case "drawBegin":
+      return { ...clean, drawer: person(d.startTeam || "a", "drawn") };
+    case "drawPick":
+      return { ...clean, drawer: person(d.turnTeam || "a", "drawn") };
+    case "drawNextTurn":
+      return { ...clean, drawer: person(opposite(d.turnTeam), "drawn") };
+    case "drawStartTurn":
+      return d.phase === "ready" ? { ...clean, choices: drawDealer.deal(d.packs) } : clean;
+    case "drawSwap":
+      return d.phase === "choose" && !d.swapUsed[d.turnTeam] ? { ...clean, choices: drawDealer.deal(d.packs, d.choices.map((c) => c.id)) } : clean;
+    case "drawHint":
+      return { ...clean, rand: crypto.randomInt(1_000_000) / 1_000_000 };
+    case "drawTimerEnd":
+    case "drawFoul":
+    case "drawAnswerer":
+      return d.turnTeam ? { ...clean, answerer: person(opposite(d.turnTeam), "answered") } : clean;
+    default:
+      return clean;
+  }
+}
 
 /** مؤقّت دور «الكلمة الممنوعة» (مستقل عن مؤقّت حروف). */
 function scheduleTabooTimer(room) {
@@ -755,10 +849,17 @@ function handleAction(room, action) {
 
   // تراجع عن آخر قرار (اللاعبون المسجّلون يبقون كما هم)
   if (type === "undo") {
-    const prev = room.undo.pop();
+    let prev = room.undo.pop();
     if (!prev) return;
+    // التراجع داخل «خربشة» يعيد الدور موقوفاً بما كان تبقّى له، لا بمؤقّت مضى وقته
+    const then = prev.draw;
+    if (then?.timer?.running && (then.phase !== room.state.draw?.phase || then.turn !== room.state.draw?.turn)) {
+      const remaining = Math.max(1000, then.timer.endsAt - (room.undoAt.get(prev) || Date.now()));
+      prev = { ...prev, draw: { ...then, phase: "paused", pausedFrom: then.phase, timer: { running: false, total: then.timer.total, endsAt: 0, remaining } } };
+    }
     room.state = { ...prev, players: { ...prev.players, ...room.state.players }, rev: room.state.rev + 1 };
     room.state.log = [{ at: Date.now(), text: "تراجع عن آخر قرار", tone: "warn", icon: "undo" }, ...(prev.log || [])].slice(0, 40);
+    syncDraw(room);
     scheduleTimer(room);
     broadcast(room);
     saveStateSoon(room);
@@ -766,12 +867,18 @@ function handleAction(room, action) {
   }
   if (UNDOABLE.has(type)) {
     room.undo.push(room.state);
+    room.undoAt.set(room.state, Date.now());
     if (room.undo.length > 30) room.undo.shift();
   }
 
   // «الكلمة الممنوعة»: البطاقة التالية / الشارح / الفريق البادئ
   if (type === "setGame" || (typeof type === "string" && type.startsWith("taboo"))) {
     action = { ...action, payload: prepareTaboo(room, type, payload) };
+  }
+
+  // «خربشة»: الكلمات والرسّام والمجيب
+  if (typeof type === "string" && type.startsWith("draw")) {
+    action = { ...action, payload: prepareDraw(room, type, payload) };
   }
 
   // «في بينا غريب»: الكلمات والغريب والدور التالي
@@ -814,6 +921,7 @@ function handleAction(room, action) {
   }
 
   syncBank(room, type === "presets" || type === "reset" || type === "loadBoard");
+  syncDraw(room);
   scheduleTimer(room);
   broadcast(room);
   saveStateSoon(room);
@@ -875,6 +983,30 @@ function serveFile(res, absPath) {
 }
 
 /** مواضيع «الكلمة الممنوعة»: قائمة، قراءة، حفظ، حذف. */
+async function handleDrawApi(req, res, pathname, url) {
+  try {
+    if (pathname === "/api/draw/packs" && req.method === "GET") {
+      return json(res, 200, { ok: true, packs: listDrawPacks() });
+    }
+    if (pathname === "/api/draw/get" && req.method === "GET") {
+      return json(res, 200, { ok: true, ...loadDrawPack(url.searchParams.get("id") || "") });
+    }
+    if (req.method !== "POST") return json(res, 405, { ok: false, error: "POST فقط" });
+    const body = JSON.parse((await readBody(req)) || "{}");
+    if (pathname === "/api/draw/save") {
+      const data = typeof body.text === "string" ? parseDrawWords(body.text) : { icon: body.icon, cards: body.cards || [] };
+      return json(res, 200, { ok: true, ...saveDrawPack(body.id, { icon: body.icon ?? data.icon, cards: data.cards }) });
+    }
+    if (pathname === "/api/draw/delete") {
+      deleteDrawPack(body.id);
+      return json(res, 200, { ok: true });
+    }
+    return json(res, 404, { ok: false, error: "غير موجود" });
+  } catch (err) {
+    return json(res, 400, { ok: false, error: err.message });
+  }
+}
+
 async function handleTabooApi(req, res, pathname, url) {
   try {
     if (pathname === "/api/taboo/packs" && req.method === "GET") {
@@ -1229,7 +1361,7 @@ const server = http.createServer((req, res) => {
     return json(res, 200, countsFromBank(room?.bank || buildBankFromPresets([])));
   }
 
-  if (/^\/api\/(presets|taboo|ghareeb|fib)(\/|$)/.test(pathname) && !adminAllowed(req, res, pathname)) return;
+  if (/^\/api\/(presets|taboo|ghareeb|fib|draw)(\/|$)/.test(pathname) && !adminAllowed(req, res, pathname)) return;
 
   if (pathname.startsWith("/api/presets")) {
     handlePresetsApi(req, res, pathname, new URL(req.url, "http://x"));
@@ -1238,6 +1370,11 @@ const server = http.createServer((req, res) => {
 
   if (pathname.startsWith("/api/taboo")) {
     handleTabooApi(req, res, pathname, new URL(req.url, "http://x"));
+    return;
+  }
+
+  if (pathname.startsWith("/api/draw")) {
+    handleDrawApi(req, res, pathname, new URL(req.url, "http://x"));
     return;
   }
 
@@ -1352,6 +1489,7 @@ wss.onconnection = (conn, req) => {
       case "hello": {
         // كل «hello» يبدأ من الصفر: لا يرث الاتصال تحقّقاً سابقاً
         room?.clients.delete(conn);
+        room?.drawChannel.leave(conn);
         conn.meta = { role: msg.role || "screen", room: String(msg.room || "main") };
         // جرس فريق: 'a' أو 'b' — لا يحتاج رمز اقتران، وظيفته الضغط فقط
         if (conn.meta.role === "buzzer") conn.meta.team = msg.team === "b" ? "b" : "a";
@@ -1464,6 +1602,47 @@ wss.onconnection = (conn, req) => {
         break;
       }
 
+      // «خربشة»: متابعة الورقة (التلفاز، الحكم، الجوالات)
+      case "drawWatch": {
+        if (!room) return;
+        room.drawChannel.join(conn);
+        break;
+      }
+
+      // ضربات الفرشاة: من الرسّام الحالي وفي وقت الرسم فقط
+      case "draw": {
+        const d = room?.state.draw;
+        if (!d || conn.meta.role !== "player" || room.state.game !== "draw" || d.phase !== "turn" || d.drawer?.id !== conn.meta.playerId) return;
+        room.drawChannel.claim(conn);
+        room.drawChannel.handle(conn, msg.m, text.length);
+        break;
+      }
+
+      // الرسّام: اختيار إحدى الكلمات الثلاث أو تبديلها
+      case "drawChoose":
+      case "drawSwap": {
+        if (!room || conn.meta.role !== "player" || room.state.game !== "draw") return;
+        if (room.state.draw.drawer?.id !== conn.meta.playerId) return;
+        handleAction(room, { type: msg.t, payload: { level: Number(msg.level) } });
+        break;
+      }
+
+      // زملاء الرسّام يطلبون تلميحاً، ومن يُكتب له يخمّن (المحرّك يتحقّق من الفريق والدور)
+      case "drawHint":
+      case "drawGuess": {
+        if (!room || conn.meta.role !== "player" || room.state.game !== "draw") return;
+        if (!room.state.players?.[conn.meta.playerId]) return;
+        if (msg.t === "drawGuess") {
+          if (Date.now() - (conn.drawGuessAt || 0) < 400) return;
+          conn.drawGuessAt = Date.now();
+        }
+        handleAction(room, {
+          type: msg.t,
+          payload: { playerId: conn.meta.playerId, index: Number(msg.index) || 0, text: String(msg.text || "").slice(0, 100) },
+        });
+        break;
+      }
+
       // ⏭ الشارح يتخطّى الكلمة من جواله (فقط الشارح الحالي)
       case "tabooSkip": {
         if (!room || conn.meta.role !== "player") return;
@@ -1548,6 +1727,7 @@ wss.onconnection = (conn, req) => {
   };
 
   conn.onclose = () => {
+    room?.drawChannel.leave(conn);
     // نستدعي المعالج الأصلي أولاً حتى يُزال الاتصال من قائمة الخادم
     if (conn._wsCleanup) conn._wsCleanup();
     if (!room) return;

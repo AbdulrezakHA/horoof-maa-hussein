@@ -8,6 +8,7 @@ import { sfx } from "/js/sfx.js";
 import { applyGameColors } from "/shared/ds-theme.js";
 import { icon, replay, bump, confetti, ring, fitScale } from "/js/ds.js";
 import { initTabooScreen, renderTabooScreen } from "/js/screen-taboo.js";
+import { initDrawScreen, renderDrawScreen } from "/js/screen-draw.js";
 import { renderGhareebScreen } from "/js/screen-ghareeb.js";
 import { initFibScreen, renderFibScreen } from "/js/screen-fib.js";
 import { mountUpdate } from "/js/update.js";
@@ -22,6 +23,7 @@ const el = {
   huroof: $("huroofLayer"),
   hub: $("hubScreen"),
   taboo: $("tabooScreen"),
+  draw: $("drawScreen"),
   ghareeb: $("ghareebScreen"),
   fib: $("fibScreen"),
   selHex: $("selectedHexGroup"),
@@ -202,6 +204,7 @@ for (let r = 0; r < 5; r++) {
   }
 }
 
+let drawFeed = null; // قناة «خربشة»، تُجهَّز مع شاشتها
 const transport = new Transport("screen", room);
 let spectator = false; // شاشة مشاهدة (تلفاز أو بيت آخر): بلا رمز الحكم
 
@@ -226,6 +229,7 @@ $("lobbyPairPill").addEventListener("click", () => {
 });
 
 transport.onStatus = (s) => {
+  drawFeed?.status(s);
   // بعد كل اتصال (أو إعادة اتصال) نُبلغ الخادم بحالة ملء الشاشة
   if (s === "online") setTimeout(() => reportFullscreen(true), 300);
   setIcon(el.connBadgeDot, s === "online" ? "wifi" : "warning");
@@ -263,6 +267,7 @@ transport.onState = (msg) => {
   render();
   renderTimer();
   screenSfx(state);
+  if (state.game === "draw") drawFeed.tick();
 };
 
 transport.connect();
@@ -456,6 +461,7 @@ function applyRouteVisibility() {
 }
 
 transport.onMessage = (msg) => {
+  drawFeed?.message(msg);
   if (msg.t === "net") initLobby();
 };
 
@@ -467,6 +473,15 @@ function launchConfetti(mainColor) {
   const rest = ["--sun", "--mint", "--bubble", "--sky", "--paper"].map((v) => css.getPropertyValue(v).trim());
   confetti(mainColor ? [mainColor, ...rest] : rest, 140);
 }
+
+drawFeed = initDrawScreen({
+  sfx,
+  transport,
+  getState: () => state,
+  remainingMs: (t) => remainingMs(t, transport.serverOffset),
+  now: () => Date.now() + transport.serverOffset,
+  confetti: (color) => launchConfetti(color),
+});
 
 initTabooScreen({
   sfx,
@@ -506,6 +521,8 @@ function render() {
     const layer = el[game] || el.hub;
     el.huroof.hidden = game !== "huroof";
     el.taboo.hidden = game !== "taboo";
+    el.draw.hidden = game !== "draw";
+    if (game !== "draw") drawFeed.use(null);
     el.ghareeb.hidden = game !== "ghareeb";
     el.fib.hidden = game !== "fib";
     el.hub.hidden = game !== "none";
@@ -513,6 +530,7 @@ function render() {
   }
   if (game === "none") renderHubScreen();
   if (game === "taboo") renderTabooScreen(state);
+  if (game === "draw") renderDrawScreen(state);
   if (game === "ghareeb") renderGhareebScreen(state);
   if (game === "fib") renderFibScreen(state);
   if (game !== "huroof") return;

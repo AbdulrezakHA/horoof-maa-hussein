@@ -62,6 +62,18 @@
   --panel-side: #c7c0b2;
   --panel-ink: #1d1235;
   --panel-glow: rgba(255, 255, 255, 0.55);
+  --draw-paper: #fffdf6;
+  --draw-1: #1d1235;
+  --draw-2: #948da8;
+  --draw-3: #8c5a3c;
+  --draw-4: #e5484d;
+  --draw-5: #f7882f;
+  --draw-6: #ffcf2e;
+  --draw-7: #2fa862;
+  --draw-8: #45bde8;
+  --draw-9: #3563d4;
+  --draw-10: #9257d6;
+  --draw-11: #f27bb0;
   --team-a: #6965ae;
   --team-a-hi: #8786bf;
   --team-a-side: #3c337b;
@@ -1412,6 +1424,7 @@ body.ds-page {
   visibility: visible;
 }
 .ds-modal .ds-card {
+  box-sizing: border-box;
   width: min(460px, 100%);
   transform: translateY(30px) scale(0.9);
   transition: transform var(--dur-3) var(--ease-pop);
@@ -3249,6 +3262,385 @@ button.ds-option:disabled:not([aria-pressed="true"]):not(.is-right) {
 }
 .ds-game-tile--grape .ds-game-tile-tag {
   color: inherit;
+}
+
+/* ================================================================
+   الرسم («خربشة»): الورقة، الأدوات، الألوان، خانات الحروف، اختيار الكلمة
+   ================================================================ */
+/* ورقة الرسم: نسبة ٤:٣ ثابتة على كل الأجهزة */
+.ds-canvas {
+  position: relative;
+  flex: none;
+  box-sizing: border-box;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  background: var(--draw-paper);
+  border: var(--line) solid var(--ink);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+}
+.ds-canvas > canvas,
+.ds-canvas > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* ورقة الرسّام: نقاط دقيقة باهتة كل 32 وحدة، تكبر وتتحرك مع الزوم */
+.ds-canvas--dots > canvas,
+.ds-canvas--dots > svg {
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--ink) 22%, transparent) 0.8px, transparent 1.4px);
+  background-size: 4% 5.3333%;
+}
+/* رسم توضيحي بـ SVG: خطوط مستديرة، واللون من --sw */
+.ds-canvas > svg * {
+  fill: none;
+  stroke: var(--sw, var(--draw-1));
+  stroke-width: 10;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ds-canvas > svg .is-filled {
+  fill: var(--sw, var(--draw-1));
+}
+/* ملاحظة فوق الورقة: «توقّف الرسم» */
+.ds-canvas-note {
+  position: absolute;
+  inset-block-start: var(--sp-3);
+  inset-inline: 0;
+  margin-inline: auto;
+  width: max-content;
+  max-width: calc(100% - 2 * var(--sp-3));
+}
+/* زر «الحجم الأصلي»: يظهر في زاوية الورقة ما دامت مكبّرة */
+.ds-canvas-reset {
+  position: absolute;
+  z-index: 2;
+  inset-block-end: var(--sp-3);
+  inset-inline-end: var(--sp-2);
+}
+.ds-canvas-reset[hidden] {
+  display: none;
+}
+/* تحريك الورقة بالفأرة (مع مسطرة المسافة) */
+.ds-canvas.is-pan > canvas {
+  cursor: grab;
+}
+.ds-canvas.is-panning > canvas {
+  cursor: grabbing;
+}
+/* صف الأدوات وصف الأحجام */
+.ds-tools {
+  position: relative;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: var(--sp-1);
+}
+.ds-tool {
+  display: grid;
+  place-items: center;
+  min-height: var(--tap);
+  padding: 0;
+  font-size: var(--fs-lg);
+  color: var(--ink);
+  background: var(--paper);
+  border: var(--line-thin) solid var(--ink);
+  border-radius: var(--r-sm);
+  box-shadow: 0 var(--lift-sm) 0 var(--ink);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform var(--dur-1) var(--ease-out);
+}
+.ds-tool[aria-pressed="true"] {
+  background: linear-gradient(180deg, var(--sun-hi), var(--sun) 55%);
+  color: var(--sun-ink);
+  box-shadow: inset 0 var(--line-thin) 0 var(--shine), 0 1px 0 var(--ink);
+  transform: translateY(2px);
+}
+.ds-tool:active {
+  transform: translateY(var(--lift-sm));
+}
+.ds-tool:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.ds-tool:focus-visible,
+.ds-ink:focus-visible,
+.ds-pick:focus-visible {
+  outline: var(--focus-w) solid var(--focus);
+  outline-offset: var(--focus-gap);
+}
+/* نقطة بحجم الفرشاة: <i class="ds-nib" style="--d: 12px"> */
+.ds-nib {
+  width: var(--d, 8px);
+  height: var(--d, 8px);
+  border-radius: 50%;
+  background: var(--sw, var(--ink));
+}
+/* قائمة الأشكال: تطفو فوق صف الأدوات فلا يتحرّك شيء في الشاشة */
+.ds-toolpop {
+  position: absolute;
+  z-index: 3;
+  inset-block-end: calc(100% + var(--sp-3));
+  inset-inline: var(--sp-6);
+  padding: var(--sp-2) var(--sp-2) var(--sp-3);
+  background: var(--paper-2);
+  border: var(--line) solid var(--ink);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-lg);
+  animation: dsPop var(--dur-2) var(--ease-pop) both;
+}
+.ds-toolpop[hidden] {
+  display: none;
+}
+/* ألوان الرسم: ستة في الصف، بلمسة واحدة (آخرها اللون المخصّص) */
+.ds-inks {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--sp-2);
+}
+.ds-ink {
+  min-height: var(--tap);
+  padding: 0;
+  background: var(--sw);
+  border: var(--line) solid var(--ink);
+  border-radius: var(--r-pill);
+  box-shadow: inset 0 var(--line-thin) 0 var(--shine), 0 var(--lift-sm) 0 var(--ink);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform var(--dur-2) var(--ease-pop);
+}
+.ds-ink[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 var(--line) var(--draw-paper), inset 0 0 0 calc(var(--line) + var(--line-thin)) var(--ink), 0 var(--lift-sm) 0 var(--ink);
+  transform: translateY(-3px) scale(1.04);
+}
+/* زر اللون المخصّص: قوس ألوان، وبعد الاختيار يظهر اللون في وسطه */
+.ds-ink--custom {
+  display: grid;
+  place-items: center;
+  padding: var(--sp-2);
+  font-size: var(--fs-lg);
+  color: var(--ink);
+  background: conic-gradient(from 90deg, hsl(0 90% 62%), hsl(50 95% 58%), hsl(130 60% 50%), hsl(195 85% 56%), hsl(265 75% 62%), hsl(325 85% 64%), hsl(360 90% 62%));
+}
+.ds-ink--custom > i {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  min-height: 1.4em;
+  font-style: normal;
+  background: var(--sw, var(--paper));
+  border: var(--line-thin) solid var(--ink);
+  border-radius: var(--r-pill);
+}
+.ds-ink--custom.has-color .ds-icon {
+  visibility: hidden;
+}
+/* منتقي اللون: مربّع الدرجة (--h زاوية اللون) وشريط الألوان */
+.ds-shade {
+  position: relative;
+  direction: ltr;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  background: linear-gradient(to top, hsl(0 0% 0%), hsl(0 0% 0% / 0)), linear-gradient(to right, hsl(0 0% 100%), hsl(var(--h, 0) 100% 50%));
+  border: var(--line) solid var(--ink);
+  border-radius: var(--r-md);
+  cursor: crosshair;
+  touch-action: none;
+}
+.ds-shade-dot {
+  position: absolute;
+  left: var(--x, 100%);
+  top: var(--y, 0%);
+  width: 26px;
+  height: 26px;
+  translate: -50% -50%;
+  background: var(--sw);
+  border: var(--line) solid var(--white);
+  border-radius: 50%;
+  box-shadow: 0 0 0 var(--line-thin) var(--ink);
+  pointer-events: none;
+}
+.ds-hue {
+  appearance: none;
+  direction: ltr;
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--tap);
+  margin: 0;
+  background: linear-gradient(to right, hsl(0 100% 50%), hsl(60 100% 50%), hsl(120 100% 50%), hsl(180 100% 50%), hsl(240 100% 50%), hsl(300 100% 50%), hsl(360 100% 50%));
+  border: var(--line) solid var(--ink);
+  border-radius: var(--r-pill);
+  cursor: pointer;
+  touch-action: none;
+}
+.ds-hue::-webkit-slider-thumb {
+  appearance: none;
+  width: 22px;
+  height: var(--tap);
+  background: var(--paper);
+  border: var(--line) solid var(--ink);
+  border-radius: var(--r-pill);
+}
+.ds-hue::-moz-range-thumb {
+  width: 16px;
+  height: 40px;
+  background: var(--paper);
+  border: var(--line) solid var(--ink);
+  border-radius: var(--r-pill);
+}
+.ds-shade:focus-visible,
+.ds-hue:focus-visible {
+  outline: var(--focus-w) solid var(--focus);
+  outline-offset: var(--focus-gap);
+}
+/* حدود الممحاة فوق الورقة: دائرة بقطرها الحقيقي، ظاهرة فوق أي لون */
+.ds-brushring {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: var(--d);
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  box-sizing: content-box;
+  border: var(--line-thin) dashed var(--ink);
+  border-radius: 50%;
+  box-shadow: 0 0 0 var(--line-thin) var(--white), inset 0 0 0 var(--line-thin) var(--white);
+  pointer-events: none;
+}
+.ds-brushring[hidden] {
+  display: none;
+}
+/* شاشة الرسّام: أضيق مسافات كي تتّسع على 360×640 بلا تمرير */
+.ds-phone--draw {
+  touch-action: pan-y; /* إصبعان لا يكبّران الصفحة؛ الزوم للورقة وحدها */
+  gap: var(--sp-3);
+  padding: var(--sp-3);
+}
+/* خانات حروف الكلمة (تلميح): خانة لكل حرف، والمكشوف is-open */
+.ds-letters {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--sp-3);
+}
+.ds-letters-word {
+  display: flex;
+  gap: var(--sp-1);
+}
+.ds-letterbox {
+  display: grid;
+  place-items: center;
+  width: 1.5em;
+  height: 1.8em;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: var(--fs-lg);
+  color: var(--ink);
+  background: var(--paper);
+  border: var(--line-thin) solid var(--ink);
+  border-radius: var(--r-sm);
+  box-shadow: 0 var(--lift-sm) 0 var(--ink);
+}
+.ds-letterbox.is-open {
+  background: var(--sun);
+  color: var(--sun-ink);
+  animation: dsPop var(--dur-3) var(--ease-pop) both;
+}
+/* بطاقة اختيار الكلمة: اللون بحسب الدرجة */
+.ds-pick {
+  --pick: var(--mint);
+  --pick-ink: var(--mint-ink);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-3);
+  width: 100%;
+  min-height: calc(var(--tap) * 1.75);
+  padding: var(--sp-3) var(--sp-4);
+  text-align: start;
+  font-family: var(--font-body);
+  color: var(--ink);
+  background: var(--paper);
+  border: var(--line) solid var(--ink);
+  border-inline-start: var(--sp-3) solid var(--pick);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow);
+  cursor: pointer;
+  transition: transform var(--dur-1) var(--ease-out);
+}
+.ds-pick:active {
+  transform: translateY(var(--lift-sm));
+}
+.ds-pick--medium {
+  --pick: var(--sun);
+  --pick-ink: var(--sun-ink);
+}
+.ds-pick--hard {
+  --pick: var(--coral);
+  --pick-ink: var(--coral-ink);
+}
+.ds-pick-word {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: var(--fs-xl);
+  line-height: 1.2;
+}
+.ds-pick-meta {
+  grid-column: 1;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+}
+.ds-pick-points {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  display: grid;
+  place-items: center;
+  width: 2.6em;
+  height: 2.6em;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: var(--fs-lg);
+  color: var(--pick-ink);
+  background: var(--pick);
+  border: var(--line-thin) solid var(--ink);
+  border-radius: 50%;
+}
+/* شاشة التلفاز: الورقة بأقصى ارتفاع، وعمود المعلومات بجانبها */
+.ds-tvdraw {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: var(--sp-6);
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+.ds-tvdraw > .ds-canvas {
+  width: auto;
+  height: 100%;
+}
+.ds-tvdraw-side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-4);
+  min-width: 0;
+  min-height: 0;
+  text-align: center;
+}
+.ds-tvdraw-side > .ds-stack {
+  align-items: center;
+}
+.ds-tvdraw-side > .ds-duo,
+.ds-tvdraw-side > .ds-banner,
+.ds-tvdraw-side > .ds-timebar {
+  align-self: stretch;
 }
 
 /* ================================================================

@@ -13,6 +13,7 @@ import { icon, hydrateIcons, toast as dsToast, replay } from "/js/ds.js";
 import { initTaboo, renderTaboo } from "/js/referee-taboo.js";
 import { initGhareeb, renderGhareeb } from "/js/referee-ghareeb.js";
 import { initFib, renderFib } from "/js/referee-fib.js";
+import { initDraw, renderDraw, watchDraw } from "/js/referee-draw.js";
 
 window.__appStarted = true; // انظر /js/diag.js
 
@@ -22,6 +23,7 @@ const HUB_GAMES = [
   { id: "taboo", icon: "hush", name: "الكلمة الممنوعة", desc: "اشرح دون الكلمات الممنوعة", tone: "coral" },
   { id: "ghareeb", icon: "eye", name: "في بينا غريب", desc: "كلمة واحدة… وغريب بينكم", tone: "mint" },
   { id: "fib", icon: "mask", name: "الجواب المخادع", desc: "اكتب كذبة… واكشف الحقيقة", tone: "grape" },
+  { id: "draw", icon: "brush", name: "خربشة", desc: "ارسم ولا تتكلّم", tone: "sky" },
 ];
 
 const params = new URLSearchParams(location.search);
@@ -59,6 +61,7 @@ const ui = {
   homeIcon: el("homeIcon"),
   appTitle: el("appTitle"),
   tabooCard: el("tabooCard"),
+  drawCard: el("drawCard"),
   ghareebCard: el("ghareebCard"),
   fibCard: el("fibCard"),
   qHex: el("qHex"),
@@ -184,6 +187,7 @@ for (const id of ["managePresets", "managePacks"]) {
   if (link) link.href += `&${new URLSearchParams({ room })}`;
 }
 const savedPairCode = sessionStorage.getItem(`hive-pair-${room}`) || "";
+let drawFeed = null; // قناة «خربشة»، تُجهَّز مع شاشتها
 const transport = new Transport("referee", room, savedPairCode);
 
 const CONN = {
@@ -217,6 +221,7 @@ transport.onStatus = (s) => {
     wasOnline = false;
     goHome(); // إعادة الاتصال تبدأ دائماً من الرئيسية
   }
+  drawFeed?.status(s);
   const [cls, ic, text] = CONN[s] || CONN.other;
   ui.connChip.className = `ds-pill ${cls}`;
   setIcon(ui.connIcon, ic);
@@ -373,7 +378,7 @@ function renderHub() {
   const wrap = el("hubGames");
   if (!wrap) return;
   nightBoard(el("nightBoardHub"));
-  const key = JSON.stringify([state.night, state.taboo?.phase, state.winner]);
+  const key = JSON.stringify([state.night, state.taboo?.phase, state.draw?.phase, state.winner]);
   if (key === hubKey && wrap.childElementCount) return;
   hubKey = key;
   wrap.replaceChildren();
@@ -441,6 +446,12 @@ const TABS = {
     ["screen", "الشاشة", "tv", "p-screen"],
     ["log", "السجل", "scroll", "p-log"],
   ],
+  draw: [
+    ["settings", "الإعدادات", "sliders", "p-dsettings"],
+    ["teams", "الفرق", "users", "p-teams"],
+    ["screen", "الشاشة", "tv", "p-screen"],
+    ["log", "السجل", "scroll", "p-log"],
+  ],
   fib: [
     ["monitor", "المتابعة", "eye", "p-fmonitor"],
     ["settings", "الإعدادات", "sliders", "p-fsettings"],
@@ -501,6 +512,7 @@ function applyView() {
   ui.tabooCard.hidden = game !== "taboo";
   ui.ghareebCard.hidden = game !== "ghareeb";
   ui.fibCard.hidden = game !== "fib";
+  ui.drawCard.hidden = game !== "draw";
   applyTabs();
 }
 
@@ -519,10 +531,14 @@ function render() {
   renderTaboo();
   renderGhareeb();
   renderFib();
+  renderDraw();
+  watchDraw();
 
   syncPresetsFromState();
 
-  ui.roomLabel.textContent = viewGame() === "fib"
+  ui.roomLabel.textContent = viewGame() === "draw"
+    ? "ارسم ولا تتكلّم"
+    : viewGame() === "fib"
     ? "اكتب كذبة… واكشف الحقيقة"
     : viewGame() === "taboo"
     ? "شرح بالكلام بلا كلمات ممنوعة"
@@ -830,6 +846,7 @@ async function drawPlayQrs() {
 }
 el("qrSheetClose")?.addEventListener("click", () => el("qrSheet").classList.remove("is-open"));
 transport.onMessage = (msg) => {
+  drawFeed?.message(msg);
   if (msg.t === "net") drawPlayQrs();
 };
 
@@ -1296,6 +1313,17 @@ el("endGameYes")?.addEventListener("click", () => {
   act("setGame", { game: null });
   goHome();
   toast("عادت قائمة الألعاب على التلفاز", "gamepad");
+});
+
+drawFeed = initDraw({
+  act,
+  toast,
+  transport,
+  getState: () => state,
+  inGameView: () => refView === "game",
+  getPeers: () => peers,
+  remainingMs: (t) => remainingMs(t, transport.serverOffset),
+  now: () => Date.now() + transport.serverOffset,
 });
 
 initTaboo({

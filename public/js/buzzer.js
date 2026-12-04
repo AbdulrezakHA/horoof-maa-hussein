@@ -19,6 +19,7 @@ import { icon, hydrateIcons, confetti, replay, ring } from "/js/ds.js";
 import { initTabooPhone, renderTabooPhone } from "/js/phone-taboo.js";
 import { initGhareebPhone, renderGhareebPhone, hideGhareebDock } from "/js/phone-ghareeb.js";
 import { initFibPhone, renderFibPhone } from "/js/phone-fib.js";
+import { initDrawPhone, renderDrawPhone, hideDrawPhone } from "/js/phone-draw.js";
 
 window.__appStarted = true; // انظر /js/diag.js
 
@@ -105,12 +106,23 @@ const el = {
   taboo: document.getElementById("tabooPhone"),
   ghareeb: document.getElementById("ghareebPhone"),
   fib: document.getElementById("fibPhone"),
+  draw: document.getElementById("drawPhone"),
 };
 const ringCtl = ring(el.ring);
 
 const link = PLAYER_MODE
   ? new Transport("player", room, "", { playerId: ME, playerKey: playerKeyOnThisPhone() })
   : new Transport("buzzer", room, "", { team: LEGACY_TEAM });
+
+const drawFeed = initDrawPhone({
+  me: ME,
+  myTeam: () => myTeam(),
+  transport: link,
+  sfx,
+  getState: () => snap?.state,
+  remainingMs: (t) => remainingMs(t, link.serverOffset),
+  now: () => Date.now() + link.serverOffset,
+});
 
 initTabooPhone({
   me: ME,
@@ -545,8 +557,19 @@ function render() {
   // اللعبة الحالية: «الكلمة الممنوعة» و«في بينا غريب» لهما واجهتهما الخاصة على الجوال
   const game = state?.game || null;
   const inJoin = el.join && !el.join.hidden;
+  const drawOn = game === "draw" && !inJoin && joined();
+  show(el.draw, drawOn);
+  el.app.classList.toggle("ds-phone--draw", drawOn);
+  if (!drawOn) hideDrawPhone();
   const tabooOn = game === "taboo" && !inJoin && joined();
   show(el.taboo, tabooOn);
+  if (drawOn) {
+    // أقسام الألعاب الأخرى تُخفى قبل العودة
+    for (const other of [el.stage, el.stats, el.taboo, el.ghareeb, el.fib]) show(other, false);
+    hideGhareebDock();
+    renderDrawPhone(state);
+    return;
+  }
   if (tabooOn) {
     show(el.stage, false);
     renderTabooPhone(state);
@@ -733,6 +756,7 @@ link.onStatus = (status) => {
   if (el.connText) el.connText.textContent = s.text;
   setIcon(el.connIcon, s.icon);
   if (status !== "online") sent = false;
+  drawFeed.status(status);
   render();
 };
 
@@ -754,6 +778,7 @@ link.onBuzzed = () => {
 
 // الحكم أخرج هذا اللاعب: نعود لشاشة الانضمام
 link.onMessage = (msg) => {
+  drawFeed.message(msg);
   if (msg.t === "adopt" && /^[A-Za-z0-9_-]{6,40}$/.test(msg.playerId || "")) {
     // لاعب بنفس الاسم موجود (دخل سابقاً من الطريق الآخر): نعود إليه بنفس فريقه ونقاطه
     try {
