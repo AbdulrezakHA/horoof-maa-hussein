@@ -24,3 +24,6 @@ data/draw-used.json
 ~$*
 data/active-port.txt
 data/cloudflared.pid
+
+# صور تنتظر الإضافة إلى بنك الصور (scripts/photos-add.py)
+صور-جديدة/

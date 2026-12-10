@@ -16,8 +16,11 @@ export const APP_ID = "horoof-maa-hussein";
 export const REPO = "AbdulrezakHA/horoof-maa-hussein";
 export const BUNDLE_NAME = "horoof-update.json.gz";
 export const UPDATE_EXIT = 75;
-const MAX_DOWNLOAD = 60 * 1024 * 1024;
-const MAX_UNPACKED = 250 * 1024 * 1024;
+/** حدّ حجم ملف التحديث المنزَّل. النسخ حتى 1.4.0 حدّها 60 MB (LEGACY_MAX_DOWNLOAD)، فتجاوزه يعني أنها لن تتحدّث. */
+export const MAX_DOWNLOAD = 200 * 1024 * 1024;
+export const LEGACY_MAX_DOWNLOAD = 60 * 1024 * 1024;
+// الصور لا تنضغط وbase64 يزيدها الثلث؛ ويبقى تحت أقصى طول نص في Node (~512 MB)
+const MAX_UNPACKED = 450 * 1024 * 1024;
 
 // للاختبار فقط: خادم إصدارات محلي بدل GitHub
 const testApi = () => process.env.HOROOF_UPDATE_API || "";
@@ -116,7 +119,7 @@ function unpack(buf, version) {
 
 /** ينزّل الإصدار ويتحقق منه ويتركه جاهزاً للتطبيق. */
 export async function download(root, info) {
-  const res = await fetch(info.url, { headers: { "User-Agent": "horoof-game" }, signal: AbortSignal.timeout(240000) });
+  const res = await fetch(info.url, { headers: { "User-Agent": "horoof-game" }, signal: AbortSignal.timeout(15 * 60000) });
   if (!res.ok) throw new Error(`تعذّر تنزيل التحديث (${res.status})`);
   const chunks = [];
   let size = 0;

@@ -14,7 +14,7 @@ import path from "node:path";
 import zlib from "node:zlib";
 import { spawn, execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { APP_ID, REPO, BUNDLE_NAME, isShippable, sha256, currentVersion } from "../server/updater.js";
+import { APP_ID, REPO, BUNDLE_NAME, MAX_DOWNLOAD, LEGACY_MAX_DOWNLOAD, isShippable, sha256, currentVersion } from "../server/updater.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DIST = path.join(ROOT, "dist");
@@ -63,7 +63,15 @@ for (const rel of files) {
 fs.mkdirSync(DIST, { recursive: true });
 const bundleFile = path.join(DIST, BUNDLE_NAME);
 fs.writeFileSync(bundleFile, zlib.gzipSync(JSON.stringify(bundle), { level: 9 }));
-console.log(`${tag}: ${files.length} ملف — ملف التحديث ${(fs.statSync(bundleFile).size / 1024).toFixed(0)} KB`);
+const bundleSize = fs.statSync(bundleFile).size;
+console.log(`${tag}: ${files.length} ملف — ملف التحديث ${(bundleSize / 1024).toFixed(0)} KB`);
+const mb = (n) => `${(n / 1024 / 1024).toFixed(0)} MB`;
+if (bundleSize > MAX_DOWNLOAD) fail(`ملف التحديث ${mb(bundleSize)} أكبر من حدّ التحديث ${mb(MAX_DOWNLOAD)} — لن يصل لأحد`);
+if (bundleSize > LEGACY_MAX_DOWNLOAD) {
+  const msg = `ملف التحديث ${mb(bundleSize)} أكبر من ${mb(LEGACY_MAX_DOWNLOAD)}: من عنده 1.4.0 أو أقدم لن يتحدّث بالزر`;
+  if (publish && !args.includes("--allow-legacy-break")) fail(`${msg} (للنشر رغم ذلك: --allow-legacy-break)`);
+  console.warn(`[!] ${msg}`);
+}
 
 /* ---------------- 2) حزمة التثبيت ---------------- */
 const stageRoot = fs.mkdtempSync(path.join(os.tmpdir(), "horoof-release-"));

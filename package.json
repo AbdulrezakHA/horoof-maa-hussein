@@ -10,6 +10,7 @@
     "test:update": "node scripts/test-update.mjs",
     "dev": "node server/index.js",
     "build:questions": "node scripts/build-questions.mjs",
+    "photos:add": "python scripts/photos-add.py",
     "ds:theme": "node scripts/gen-ds-theme.mjs",
     "ds:check": "node scripts/check-ds.mjs && node scripts/gen-ds-theme.mjs --check"
   },
