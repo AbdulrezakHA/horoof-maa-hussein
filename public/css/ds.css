@@ -234,7 +234,7 @@ html {
   color: var(--on-stage);
   -webkit-font-smoothing: antialiased;
 }
-.ds :where(h1, h2, h3, .ds-display) {
+.ds :where(h1, h2, h3) {
   font-family: var(--font-display);
   font-weight: 800;
   line-height: 1.15;
@@ -799,6 +799,26 @@ body.ds-page {
 .ds-game-tile--fit .ds-game-tile-tag {
   font-size: clamp(0.75rem, 8cqi, var(--fs-sm));
   line-height: 1.35;
+  text-wrap: balance;
+}
+/* صف بطاقات الألعاب (قائمة التلفاز): أعمدة متساوية العرض، وكل البطاقات بارتفاع الأطول منها،
+   فلا تتبع البطاقة طول اسمها ولا يُقصّ رمز أو وصف. --cols لعدد الأعمدة. */
+.ds-game-row {
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 5), minmax(0, 1fr));
+  gap: var(--sp-5);
+  width: min(100%, calc(var(--cols, 5) * 15rem * var(--scale)));
+  margin-inline: auto;
+}
+.ds-game-row > .ds-game-tile {
+  min-width: 0;
+  aspect-ratio: auto;
+  align-self: stretch;
+  padding-block: var(--sp-6) calc(var(--sp-6) + 0.6em);
+}
+.ds-game-row .ds-game-tile-name,
+.ds-game-row .ds-game-tile-tag {
+  line-height: 1.25;
   text-wrap: balance;
 }
 @keyframes dsFloat {
@@ -1891,20 +1911,6 @@ button.ds-hex:focus-visible {
 /* ================================================================
    التخطيط — الألعاب ترتّب شاشاتها بهذه الأصناف فقط (لا CSS تخطيط داخل اللعبة)
    ================================================================ */
-/* شاشة التلفاز: هامش أمان، وثلاثة صفوف (أعلى: النتيجة · وسط: اللعب · أسفل: الحالة) */
-.ds-screen {
-  min-height: 100vh;
-  box-sizing: border-box;
-  padding: var(--safe);
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
-  gap: var(--sp-6);
-}
-.ds-screen-main {
-  display: grid;
-  place-items: center;
-  min-height: 0;
-}
 /* شاشة الجوال: عمود واحد بعرض مريح */
 .ds-phone {
   box-sizing: border-box;
@@ -2474,14 +2480,6 @@ input.ds-code {
 /* ================================================================
    لوحة الحكم والصفحات الإدارية: قوائم، طيّ، حقول إضافية، عيّنات ألوان
    ================================================================ */
-/* شريط علوي ثابت (رأس الحكم ولوحة الحكم) */
-.ds-sticky {
-  position: sticky;
-  inset-block-start: 0;
-  z-index: 20;
-  padding-block: var(--sp-2);
-  background: var(--stage);
-}
 /* بطاقة قابلة للطيّ: <details class="ds-card ds-collapse"><summary class="ds-card-title"> */
 .ds-collapse > summary {
   display: flex;
@@ -2654,9 +2652,6 @@ input.ds-code {
 .ds-textarea:focus-visible {
   outline: var(--focus-w) solid var(--focus);
   outline-offset: var(--focus-gap);
-}
-.ds-textarea--tall {
-  min-height: 55vh;
 }
 .ds-input--sm,
 .ds-select--sm {

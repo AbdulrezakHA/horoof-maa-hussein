@@ -41,6 +41,7 @@
 3. **لا `font-family`** إلا `var(--font-display)` أو `var(--font-body)`.
 4. **لا تعريف ولا تعديل لأي `.ds-…` خارج `ds.css`**، ولا حتى `.شاشتي .ds-btn { … }`.
 5. **لا أرقام مقاسات عشوائية.** المسافات من `--sp-*`، والزوايا من `--r-*`، والخطوط من `--fs-*`.
+6. **لا عنصر مستعمل في لعبة إلا وهو معروض في `/design`.** الفحص يقارن كل صنف `ds-…` معرّف في `ds.css` وتستعمله الألعاب بما في `public/design.html`. (تجارب الأفاتار المؤجلة مستثناة.)
 
 ملف اللعبة **يرتّب** العناصر في الشاشة ويربطها بالحالة، **ولا يرسمها**.
 
@@ -119,14 +120,12 @@
 
 | الصنف | الاستعمال |
 |---|---|
-| `ds-screen` (+ `ds-screen-main`) | شاشة التلفاز: هامش أمان، وثلاثة صفوف (أعلى: النتيجة · وسط: اللعب · أسفل: الحالة) |
 | `ds-phone` | شاشة الجوال: عمود واحد بعرض مريح |
 | `ds-container` | صفحة عريضة (لوحة الحكم على الكمبيوتر، صفحات الإدارة) |
 | `ds-stack` (`--tight` / `--loose`) | عمود بمسافات ثابتة |
 | `ds-cluster` (`--tight` / `--center` / `--between`) | صف يلتفّ: أزرار، شارات |
 | `ds-tvroot` / `ds-tvstage` / `ds-tvlayer` (+ `--rows` / `--solid`) / `ds-tvside` / `ds-tvfloat` (+ `--top`) / `ds-tvmain` | **شاشة التلفاز**: مسرح 16:9 يتكيّف مع أي شاشة (`fitScale`)، وطبقات فوقه، وعمود جانبي، وعناصر عائمة |
 | `ds-duo` | عمودان متساويان (النتيجة، فريقان) |
-| `ds-sticky` | شريط علوي ثابت (رأس الحكم) |
 | `ds-row` | صف بلا التفاف: أيقونة ثم نص (`ds-text`) يأخذ الباقي |
 | `ds-grid` (+ `--min` / `--2` عمودان دائماً) | شبكة بطاقات تتكيّف مع العرض |
 | `ds-center` | محتوى في المنتصف |
@@ -156,7 +155,7 @@
 | زر | `ds-btn` + `--primary` / `--success` / `--danger` / `--info` / `--grape` / `--team` / `--ghost` / `aria-pressed="true"` (مختار) · `--sm` / `--lg` / `--block` / `--icon` · `is-loading` + `ds-spinner` |
 | الجرس الكبير | `ds-buzzer` (داخل `ds-team-a` / `ds-team-b`) |
 | بطاقة | `ds-card` (+ `--stage` / `--team` / `--sm`) · `ds-card-title` |
-| بطاقة لعبة | `ds-game-tile` (+ `--coral` / `--sky` / `--mint` / `--grape` / `--sm` / `--fit`) · `-art` · `-name` · `-tag` |
+| بطاقة لعبة | `ds-game-tile` (+ `--coral` / `--sky` / `--mint` / `--grape` / `--sm` / `--fit`) · `-art` · `-name` · `-tag` · `ds-game-row` (صف بأعمدة متساوية وبطاقات بارتفاع واحد، `--cols` لعددها: قائمة الألعاب على التلفاز) |
 | الفريق والنتيجة | `ds-team` (+ `--stack` / `is-turn` / `is-waiting`) · `ds-score` (+ `bump()`) · `ds-dots` / `ds-dot` |
 | شارات ورقائق | `ds-pill` (+ `--team` / `--dark` / `--sun` / `--sky` / `--coral` / `--mint` / `--lg`) · `ds-chip` (+ `--right` / `--skip` / `--pass` / `--foul` / `--forbidden`) |
 | لاعب | `ds-player` · `ds-avatar` |
@@ -164,7 +163,7 @@
 | العدّاد | `ds-ring` (+ `--sm`، و`ring()`) · `ds-timebar` (`--p`) |
 | لافتة / رسالة | `ds-banner` (+ `--success` / `--danger` / `--info` / `--team` / `--sm`، و`-text` / `-sub`) · `toast()` |
 | قالب الحكم | `ds-col` (عمود واحد) · `ds-appbar` (+ `-title` / `-tools`) · `ds-tabs` / `ds-tab` (`aria-selected`) / `ds-tab-panel` · `ds-section` (+ `-head` / `-title`) · `ds-now` (+ `--info` / `--success` / `--danger` / `--team`، و`-status` / `-body` / `-actions`) · `ds-sheet` (مع `ds-modal`) · `ds-qr--sm` |
-| جداول | `ds-table` (داخل `ds-table-wrap`) · `ds-textarea` (+ `--tall`) · `ds-input--sm` / `ds-select--sm` · `ds-select.is-warn` / `.is-manual` · `ds-input.is-warn` · `ds-slots` (خانات متعدّدة في خلية) |
+| جداول | `ds-table` (داخل `ds-table-wrap`) · `ds-textarea` · `ds-input--sm` / `ds-select--sm` · `ds-select.is-warn` / `.is-manual` · `ds-input.is-warn` · `ds-slots` (خانات متعدّدة في خلية) |
 | قوائم | `ds-list` / `ds-list-item` · `ds-collapse` (بطاقة قابلة للطيّ) · `ds-kbd` · `ds-swatch` / `ds-swatches` · `ds-card--preview` · `ds-text--soft` |
 | حقول | `ds-field` · `ds-label` · `ds-input` (+ `--num`) · `ds-select` · `ds-color` · `ds-hint` · `ds-switch` · `ds-seg` (+ `segmented()`) · `ds-stepper` |
 | أيقونات | `ds-icon` · `ds-badge-icon` (+ `--lg`) |

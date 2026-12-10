@@ -480,7 +480,14 @@
       <!-- ================= الأيقونات ================= -->
       <section class="dz-sec" id="icons" aria-labelledby="iconsH">
         <h2 id="iconsH">الأيقونات</h2>
-        <p class="dz-lead">رموز مرسومة فقط، بخط واحد مستدير. لا إيموجي في أي مكان.</p>
+        <p class="dz-lead">رموز مرسومة فقط، بخط واحد مستدير. لا إيموجي في أي مكان. كل رمز <code>ds-icon</code> بحجم النص المحيط به.</p>
+        <span class="dz-label">الأحجام: <bdi>ds-icon--sm</bdi> · <bdi>ds-icon</bdi> · <bdi>ds-icon--lg</bdi> · <bdi>ds-icon--xl</bdi></span>
+        <div class="ds-cluster">
+          <span data-i="star" class="ds-icon--sm"></span>
+          <span data-i="star"></span>
+          <span data-i="star" class="ds-icon--lg"></span>
+          <span data-i="star" class="ds-icon--xl"></span>
+        </div>
         <div class="dz-icons" id="iconGrid"></div>
       </section>
 
@@ -514,7 +521,7 @@
           <button class="ds-btn ds-btn--team ds-team-a" type="button" aria-pressed="true"><span data-i="users"></span>الأولاد</button>
           <button class="ds-btn ds-btn--team ds-team-b" type="button" aria-pressed="false"><span data-i="users"></span>البنات</button>
         </div>
-        <p class="dz-p dz-dim">الصنف <code>ds-dock</code> يثبّت أي زر أسفل الشاشة (مثل «اضغط لتشغيل الصوت»).</p>
+        <p class="dz-p dz-dim">الصنف <code>ds-dock</code> يثبّت أي زر أسفل الشاشة (مثل «اضغط لتشغيل الصوت»)، ويوضع بعده <code>ds-dock-space</code> تحت آخر المحتوى كي لا يغطّيه الزر.</p>
         <span class="dz-label">صف: أيقونة ثم نص</span>
         <div class="ds-card"><div class="ds-row"><span class="ds-badge-icon"><span data-i="hush"></span></span><span class="ds-text">ممنوع قول الكلمة نفسها أو جزء منها أو أي كلمة من عائلتها</span></div></div>
         <span class="dz-label">النصوص والعناوين الصغيرة</span>
@@ -686,6 +693,7 @@
             <span class="ds-pill ds-pill--sky"><span data-i="wifi"></span>نفس الواي فاي</span>
           </div>
         </div>
+        <p class="dz-p dz-dim">زر «نسخ الرابط» ينسخ عبر حقل مؤقت مخفي خارج الشاشة (<code>ds-offscreen</code>)، فلا يُرى.</p>
       </section>
 
       <!-- ================= حروف مع حسين ================= -->
@@ -775,7 +783,16 @@
         <div class="ds-table-wrap">
           <table class="ds-table"><tbody><tr><td><input class="ds-input ds-input--sm is-warn" value="ستارة" aria-label="الكلمة" /></td><td><div class="ds-slots"><input class="ds-input ds-input--sm" value="نافذة" aria-label="ممنوعة" /><input class="ds-input ds-input--sm" value="قماش" aria-label="ممنوعة" /><input class="ds-input ds-input--sm" value="شمس" aria-label="ممنوعة" /></div></td></tr></tbody></table>
         </div>
-        <div class="ds-cluster">
+        <span class="dz-label">صفحات التحرير (الكلمات والأسئلة): حاوية عريضة <bdi>ds-container</bdi> · مسافات واسعة <bdi>ds-stack--loose</bdi> · لصق جدول <bdi>ds-textarea</bdi> · قائمة صغيرة <bdi>ds-select--sm</bdi></span>
+        <div class="ds-container ds-stack ds-stack--loose">
+          <div class="ds-card ds-stack">
+            <label class="ds-label" for="demoPaste">لصق من جدول</label>
+            <textarea class="ds-textarea" id="demoPaste" spellcheck="false">بطيخة	1	جبس
+زحمة السير	3	ازدحام مروري</textarea>
+            <div class="ds-table-wrap">
+              <table class="ds-table"><tbody><tr><td><input class="ds-input ds-input--sm" value="بطيخة" aria-label="الكلمة" /></td><td><select class="ds-select ds-select--sm" aria-label="الدرجة"><option>سهلة</option><option>متوسطة</option><option>صعبة</option></select></td></tr></tbody></table>
+            </div>
+          </div>
         </div>
         <div class="ds-banner ds-banner--team ds-team-a"><span class="ds-banner-icon"><span data-i="bolt"></span></span><span class="ds-banner-text"><span>سامر يجيب!</span><span class="ds-banner-sub">الأولاد</span></span></div>
         <div class="ds-cluster">
@@ -820,7 +837,7 @@
                 <div class="ds-appbar-title"><span>الكلمة الممنوعة</span><span>دور الأولاد</span></div>
                 <div class="ds-appbar-tools"><span class="ds-pill ds-pill--mint"><span data-i="wifi"></span></span><button class="ds-btn ds-btn--icon ds-btn--sm" type="button" aria-label="تراجع"><span data-i="undo"></span></button></div>
               </div>
-              <div class="dz-phone-in">
+              <div class="ds-col">
                 <div class="ds-now ds-now--info">
                   <div class="ds-now-status"><span data-i="bolt"></span><span>سامر يجيب — بقي 3 ث</span></div>
                   <div class="ds-now-actions"><button class="ds-btn ds-btn--success ds-btn--lg ds-btn--block" type="button"><span data-i="check"></span>صح للأولاد</button><button class="ds-btn ds-btn--danger ds-btn--lg ds-btn--block" type="button"><span data-i="close"></span>خطأ</button></div>
@@ -831,10 +848,30 @@
                   <button class="ds-tab" role="tab" aria-selected="false" type="button">الأجراس</button>
                   <button class="ds-tab" role="tab" aria-selected="false" type="button">الفرق</button>
                 </div>
-                <section class="ds-section"><div class="ds-section-head"><h4 class="ds-section-title"><span data-i="users"></span>اللاعبون</h4><button class="ds-btn ds-btn--sm" type="button">رمز الدخول</button></div><div class="ds-qr ds-qr--sm"><div class="ds-qr-frame"><canvas id="qrSmDemo"></canvas></div><span class="ds-hint">اضغط للتكبير</span></div></section>
+                <div class="ds-tab-panel" role="tabpanel">
+                  <section class="ds-section"><div class="ds-section-head"><h4 class="ds-section-title"><span data-i="users"></span>اللاعبون</h4><button class="ds-btn ds-btn--sm" type="button">رمز الدخول</button></div><div class="ds-qr ds-qr--sm"><div class="ds-qr-frame"><canvas id="qrSmDemo"></canvas></div><span class="ds-hint">اضغط للتكبير</span></div></section>
+                </div>
               </div>
             </div>
-            <div class="dz-phone-cap">هاتف</div>
+            <div class="dz-phone-cap">هاتف: <bdi>ds-col</bdi> ثم <bdi>ds-now</bdi> ثم <bdi>ds-tabs</bdi> ثم <bdi>ds-tab-panel</bdi></div>
+          </div>
+          <div>
+            <div class="dz-phone ds-stage">
+              <div class="ds-col">
+                <div class="ds-now ds-now--team ds-team-a">
+                  <div class="ds-now-status"><span data-i="pen"></span><span>دور الأولاد في الرسم</span></div>
+                  <div class="ds-now-body"><span>الرسّام: سامر</span><span>الكلمة: بركان</span></div>
+                  <div class="ds-now-actions"><button class="ds-btn ds-btn--success ds-btn--lg ds-btn--block" type="button"><span data-i="check"></span>خمّنوها</button></div>
+                </div>
+                <div class="ds-now ds-now--success">
+                  <div class="ds-now-status"><span data-i="check"></span><span>نقطة للأولاد</span></div>
+                </div>
+                <div class="ds-now ds-now--danger">
+                  <div class="ds-now-status"><span data-i="close"></span><span>انتهى الوقت</span></div>
+                </div>
+              </div>
+            </div>
+            <div class="dz-phone-cap"><bdi>ds-now--team</bdi> مع <bdi>ds-now-body</bdi> · <bdi>ds-now--success</bdi> · <bdi>ds-now--danger</bdi></div>
           </div>
           <div>
             <div class="dz-phone ds-stage">
@@ -1211,7 +1248,7 @@
           </div>
         </div>
 
-        <span class="dz-label">اللون المخصص (يفتح في نافذة)، وحدود الممحاة أثناء المسح</span>
+        <span class="dz-label">اللون المخصص (يفتح في نافذة)، وحدود الممحاة أثناء المسح <bdi>ds-brushring</bdi></span>
         <div class="dz-phones">
           <div>
             <div class="ds-card ds-stack" id="pickerDemo">
@@ -1320,14 +1357,64 @@
         <h2 id="screensH">نماذج الشاشات</h2>
         <p class="dz-lead">كيف ستبدو الشاشات بعد إعادة التصميم.</p>
 
-        <span class="dz-label">قائمة الألعاب على التلفاز (معاينة بمقاس 1920 مصغّرة)</span>
+        <span class="dz-label">هيكل شاشة التلفاز: «حروف مع حسين» (اللوحة الحقيقية تُحمَّل من /screen)</span>
+        <p class="dz-p dz-dim">
+          على التلفاز: <code>ds-tvroot</code> على <code>&lt;body&gt;</code> يملأ الشاشة، وفيه مسرح <code>ds-tvstage</code> بنسبة 16:9 تُرصّ فوقه الطبقات.
+          اللوحة <code>ds-tvboard</code> (SVG): خلفيتان <code>ds-tvbg-left</code> و<code>ds-tvbg-right</code>، وهدفا الفريق الأول <code>ds-tvgoal</code>،
+          وخلايا <code>ds-tvcell</code> من <code>ds-tvcell-path</code> و<code>ds-tvcell-shine</code> و<code>ds-tvcell-text</code>، وموجة الالتقاط <code>ds-tvcell-ripple</code>.
+          فوقها العمود الجانبي <code>ds-tvside</code>، والعناصر العائمة <code>ds-tvfloat</code> (الزاوية) و<code>ds-tvfloat--top</code> (أعلى الوسط).
+        </p>
+        <div class="dz-tv ds-stage ds-scaled" id="tvBoardDemo">
+          <div id="tvBoardSlot"></div>
+          <div class="ds-tvside">
+            <div class="ds-steps"><span class="ds-step is-on"><span class="ds-step-num">1</span>أول من يضغط</span><span class="ds-step"><span class="ds-step-num">2</span>الفريق الآخر</span><span class="ds-step"><span class="ds-step-num">3</span>مفتوح للجميع</span></div>
+            <div class="ds-qpanel">
+              <div class="ds-hex ds-letter-badge is-selected"><div class="ds-hex-in"><div class="ds-hex-face"><span class="ds-hex-letter">م</span></div></div></div>
+              <div class="ds-qpanel-text">مدينة سورية تُلقّب بالشهباء</div>
+            </div>
+            <div class="ds-center"><span class="ds-answer"><span data-i="check"></span><span class="ds-answer-label">الجواب الصحيح</span>حلب</span></div>
+            <div class="ds-duo">
+              <div class="ds-team ds-team-a"><div class="ds-team-name">الأولاد</div><div class="ds-score">3</div></div>
+              <div class="ds-team ds-team-b"><div class="ds-team-name">البنات</div><div class="ds-score">2</div></div>
+            </div>
+          </div>
+          <div class="ds-tvfloat ds-tvfloat--top"><span class="ds-pill ds-pill--lg ds-pill--dark"><span data-i="timer"></span>10 الدور</span></div>
+          <span class="ds-pill ds-pill--dark ds-tvfloat"><span data-i="judge"></span>الحكم متصل</span>
+        </div>
+        <div class="ds-cluster" style="margin-top: var(--sp-3)">
+          <button class="ds-btn ds-btn--team ds-btn--sm ds-team-a" type="button" id="tvClaimA"><span data-i="plus"></span>التقاط للأولاد</button>
+          <button class="ds-btn ds-btn--team ds-btn--sm ds-team-b" type="button" id="tvClaimB"><span data-i="plus"></span>التقاط للبنات</button>
+          <button class="ds-btn ds-btn--primary ds-btn--sm" type="button" id="tvWin"><span data-i="trophy"></span>مسار فوز</button>
+          <button class="ds-btn ds-btn--sm" type="button" id="tvIn"><span data-i="undo"></span>جولة جديدة</button>
+        </div>
+
+        <span class="dz-label">طبقة بترويسة وجسم <bdi>ds-tvlayer--rows</bdi>، وجسمها <bdi>ds-tvbody</bdi> (في بينا غريب) أو <bdi>ds-tvmain</bdi> (الكلمة الممنوعة وخربشة)</span>
         <div class="dz-tv ds-stage ds-scaled">
-          <div class="dz-tv-in ds-stack">
+          <div class="ds-tvlayer ds-tvlayer--rows">
+            <div class="ds-cluster ds-cluster--between">
+              <span class="ds-pill ds-pill--lg ds-pill--team ds-team-a">الأولاد 3</span>
+              <h3 class="ds-title ds-title--sm"><span data-i="eye"></span> في بينا غريب</h3>
+              <span class="ds-pill ds-pill--lg ds-pill--team ds-team-b">البنات 2</span>
+            </div>
+            <div class="ds-tvbody">
+              <span class="ds-badge-icon ds-badge-icon--lg ds-float"><span data-i="question"></span></span>
+              <div class="ds-word">من الغريب؟</div>
+              <div class="ds-banner ds-banner--info"><span class="ds-banner-icon"><span data-i="users"></span></span><span class="ds-banner-text"><span>اسألوا بعضكم بالدور</span><span class="ds-banner-sub">الحكم يفتح التصويت</span></span></div>
+            </div>
+          </div>
+        </div>
+
+        <span class="dz-label">قائمة الألعاب على التلفاز: طبقة <bdi>ds-tvlayer</bdi> وصف <bdi>ds-game-row</bdi> (معاينة بمقاس 1920 مصغّرة)</span>
+        <div class="dz-tv ds-stage ds-scaled">
+          <div class="ds-tvlayer">
             <h3 class="ds-title"><span data-i="gamepad"></span> سهرة الألعاب</h3>
-            <div class="ds-grid" style="--min: calc(300px * var(--scale)); width: 80%">
+            <p class="ds-text ds-text--dim">الحكم يختار اللعبة من جواله…</p>
+            <div class="ds-game-row">
               <div class="ds-game-tile" style="--i: 0"><span class="ds-game-tile-art"><span data-i="hexagon"></span></span><span class="ds-game-tile-name">حروف مع حسين</span><span class="ds-game-tile-tag">أسئلة وأجراس</span></div>
               <div class="ds-game-tile ds-game-tile--coral is-active" style="--i: 1"><span class="ds-game-tile-art"><span data-i="hush"></span></span><span class="ds-game-tile-name">الكلمة الممنوعة</span><span class="ds-game-tile-tag">شرح بالكلام</span></div>
-              <div class="ds-game-tile ds-game-tile--sky" style="--i: 2"><span class="ds-game-tile-art"><span data-i="sparkle"></span></span><span class="ds-game-tile-name">قريباً</span><span class="ds-game-tile-tag">لعبة جديدة</span></div>
+              <div class="ds-game-tile ds-game-tile--mint" style="--i: 2"><span class="ds-game-tile-art"><span data-i="eye"></span></span><span class="ds-game-tile-name">في بينا غريب</span><span class="ds-game-tile-tag">كلمة واحدة وغريب</span></div>
+              <div class="ds-game-tile ds-game-tile--grape" style="--i: 3"><span class="ds-game-tile-art"><span data-i="mask"></span></span><span class="ds-game-tile-name">الجواب المخادع</span><span class="ds-game-tile-tag">اخدع أصحابك</span></div>
+              <div class="ds-game-tile ds-game-tile--sky" style="--i: 4"><span class="ds-game-tile-art"><span data-i="brush"></span></span><span class="ds-game-tile-name">خربشة</span><span class="ds-game-tile-tag">ارسم ولا تتكلّم</span></div>
             </div>
             <div class="ds-cluster ds-cluster--center">
               <span class="ds-pill ds-pill--team ds-team-a"><span data-i="trophy"></span>الأولاد 1</span>
@@ -1345,9 +1432,9 @@
           </div>
         </div>
 
-        <span class="dz-label">شاشة الفوز</span>
+        <span class="dz-label">شاشة الفوز: طبقة بخلفية تغطّي ما تحتها <bdi>ds-tvlayer--solid</bdi></span>
         <div class="dz-tv ds-stage ds-scaled">
-          <div class="dz-tv-in ds-stack" id="winStage">
+          <div class="ds-tvlayer ds-tvlayer--solid" id="winStage">
             <span data-i="trophy" class="ds-trophy ds-float"></span>
             <h3 class="ds-winner ds-pop-in" id="winTitle">فاز الأولاد!</h3>
             <div class="ds-cluster ds-cluster--center"><span class="ds-pill">10 : 7</span><span class="ds-pill ds-pill--dark"><span data-i="star"></span>نقطة للسهرة</span></div>
@@ -1836,6 +1923,56 @@
       };
       showRules();
       setInterval(showRules, 3800);
+
+      // هيكل التلفاز: لوحة SVG الحقيقية من /screen (نفس الملف، فلا تختلف المعاينة عن اللعبة)
+      fetch("/screen")
+        .then((r) => r.text())
+        .then((html) => {
+          const svg = new DOMParser().parseFromString(html, "text/html").getElementById("gameSvg");
+          if (!svg) return;
+          $("tvBoardSlot").replaceWith(document.importNode(svg, true));
+          const cells = [...document.querySelectorAll("#tvBoardDemo .ds-tvcell")];
+          const LET = "أبتثجحخدذرزسشصضطظعغفقكلمن";
+          cells.forEach((g, i) => (g.querySelector(".ds-tvcell-text").textContent = LET[i]));
+          cells[12].classList.add("is-selected");
+          const replaySvg = (node, cls) => {
+            node.classList.remove(cls);
+            void node.getBoundingClientRect();
+            node.classList.add(cls);
+            node.addEventListener("animationend", () => node.classList.remove(cls), { once: true });
+          };
+          const claim = (team) => {
+            const free = cells.filter((g) => !g.classList.contains("is-a") && !g.classList.contains("is-b"));
+            if (!free.length) return;
+            const g = free[Math.floor(Math.random() * free.length)];
+            g.classList.remove("is-selected");
+            g.classList.add(`is-${team}`);
+            replaySvg(g, "is-claim");
+            const ripple = g.querySelector(".ds-tvcell-path").cloneNode(false);
+            ripple.setAttribute("class", `ds-tvcell-ripple ds-team-${team}`);
+            g.appendChild(ripple);
+            setTimeout(() => ripple.remove(), 800);
+          };
+          $("tvClaimA").onclick = () => claim("a");
+          $("tvClaimB").onclick = () => claim("b");
+          $("tvWin").onclick = () => {
+            const row = cells.slice(10, 15);
+            row.forEach((g, i) => {
+              g.classList.remove("is-b", "is-selected");
+              g.classList.add("is-a");
+              g.style.animationDelay = `${i * 90}ms`;
+              replaySvg(g, "is-win");
+            });
+          };
+          $("tvIn").onclick = () => {
+            cells.forEach((g, i) => {
+              g.classList.remove("is-a", "is-b", "is-selected");
+              g.style.animationDelay = `${i * 28}ms`;
+              replaySvg(g, "is-in");
+            });
+            cells[12].classList.add("is-selected");
+          };
+        });
 
       $("winReplay").onclick = () => {
         replay($("winTitle"), "ds-pop-in");

@@ -71,6 +71,28 @@ function check(file) {
 
 const files = walk(path.join(ROOT, "public")).filter((f) => !LIBRARY.has(rel(f)));
 let errors = 0;
+
+// 5) كل مكوّن من ds.css تستعمله الألعاب يجب أن يظهر في صفحة العرض /design (الخطوة 2 في DESIGN.md).
+//    تجارب الأفاتار المؤجلة (خطة-الأفاتار.md) مستثناة حتى يُحسم أمرها.
+const SHOWCASE = "public/design.html";
+const EXPERIMENTS = /(^|\/)(avatar[^/]*|_ref-[^/]*)$/;
+const tokens = (text) => new Set([...text.matchAll(/(?<![\w-])ds-[a-z0-9]+(?:--?[a-z0-9]+)*/g)].map((m) => m[0]));
+const libCss = stripComments(fs.readFileSync(path.join(ROOT, "public/css/ds.css"), "utf8"), ".css");
+const defined = tokens(libCss.match(/[^{}]*(?=\{)/g).join("\n"));
+const shown = tokens(fs.readFileSync(path.join(ROOT, SHOWCASE), "utf8"));
+const notShown = new Map();
+for (const f of files) {
+  if (rel(f) === SHOWCASE || EXPERIMENTS.test(rel(f))) continue;
+  for (const t of tokens(fs.readFileSync(f, "utf8"))) {
+    if (!defined.has(t) || shown.has(t)) continue;
+    if (!notShown.has(t)) notShown.set(t, rel(f));
+  }
+}
+for (const [t, where] of notShown) {
+  errors += 1;
+  console.log(`\x1b[31m✗ ${t}\x1b[0m مستعمل في ${where} وغير معروض في /design — اعرضه في ${SHOWCASE}`);
+}
+
 let legacyCount = 0;
 const legacyFiles = new Set();
 for (const f of files) {
