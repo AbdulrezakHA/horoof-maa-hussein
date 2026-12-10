@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="" />
+    <title>حقوق صور الألعاب</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@500;700;800&family=Tajawal:wght@500;700;800&display=swap"
+          rel="stylesheet" media="print" onload="this.media='all'" />
+    <link rel="stylesheet" href="/css/ds.css" />
+  </head>
+  <body class="ds ds-page">
+    <div class="ds-container ds-stack">
+      <header class="ds-cluster ds-cluster--between">
+        <h1 class="ds-title ds-title--sm"><span data-i="scroll"></span> حقوق صور الألعاب</h1>
+        <a class="ds-btn ds-btn--sm" href="/"><span data-i="arrow"></span>رجوع</a>
+      </header>
+
+      <section class="ds-card ds-stack">
+        <p class="ds-text">صور «سمّيها» و«مين شافها أول؟» و«قطعة قطعة» من ويكيميديا كومنز ومصادر حرّة، تحت رخصها المذكورة. قُصّت مربّعة وصُغّرت لتناسب اللعب. الشعارات والعلامات التجارية ملك أصحابها، وتُعرض للتعرّف عليها فقط.</p>
+        <label class="ds-field">
+          <span class="ds-label">بحث</span>
+          <input class="ds-input" id="q" type="search" placeholder="اسم الجواب أو المصوّر أو الرخصة" />
+        </label>
+        <p class="ds-hint" id="count">جارٍ التحميل…</p>
+      </section>
+
+      <div class="ds-table-wrap">
+        <table class="ds-table">
+          <thead><tr><th>الجواب</th><th>القسم</th><th>المصوّر / المصدر</th><th>الرخصة</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <script type="module">
+      import { hydrateIcons } from "/js/ds.js";
+      hydrateIcons();
+      const rows = document.getElementById("rows");
+      const count = document.getElementById("count");
+      const q = document.getElementById("q");
+      const safe = (u) => (/^https?:\/\//i.test(u || "") ? u : "");
+      const link = (text, href) => {
+        const url = safe(href);
+        if (!url) return document.createTextNode(text || "—");
+        const a = document.createElement("a");
+        a.href = url;
+        a.target = "_blank";
+        a.rel = "noopener";
+        a.textContent = text || "المصدر";
+        return a;
+      };
+      const cell = (...kids) => {
+        const td = document.createElement("td");
+        td.append(...kids);
+        return td;
+      };
+      let list = [];
+      function render() {
+        const term = q.value.trim().toLowerCase();
+        const shown = term ? list.filter((c) => [c.answer, c.category, c.author, c.license, c.title].join(" ").toLowerCase().includes(term)) : list;
+        rows.replaceChildren(
+          ...shown.slice(0, 400).map((c) => {
+            const tr = document.createElement("tr");
+            tr.append(cell(document.createTextNode(c.answer)), cell(document.createTextNode(c.category)), cell(link(c.author || c.title, c.source)), cell(link(c.license, c.deed)));
+            return tr;
+          })
+        );
+        count.textContent = `${shown.length} صورة${shown.length > 400 ? " · يظهر أول ٤٠٠، ابحث لتضييق القائمة" : ""}`;
+      }
+      fetch("/api/photos/credits")
+        .then((r) => r.json())
+        .then((data) => {
+          list = data.sort((a, b) => a.answer.localeCompare(b.answer, "ar"));
+          render();
+        })
+        .catch(() => (count.textContent = "تعذّر تحميل القائمة"));
+      q.addEventListener("input", render);
+    </script>
+  </body>
+</html>

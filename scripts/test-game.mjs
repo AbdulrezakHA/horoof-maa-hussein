@@ -13,7 +13,12 @@ import { letterOfAnswer } from "../shared/letters.js";
 import { readFileSync, readdirSync } from "node:fs";
 import { spawn, spawnSync } from "node:child_process";
 import { parseTaboo } from "../server/taboo-packs.js";
+import { loadCodenamesWords, parseCodenamesWords, serializeCodenames, dealCodenames } from "../server/codenames-words.js";
 import { fileURLToPath } from "node:url";
+import fs from "node:fs";
+import path from "node:path";
+import { photoAnswers, photoPacks, photoPool, photoQueue, PHOTOS_IMAGES } from "../server/photos-bank.js";
+import { photoTiles } from "../shared/photos.js";
 
 const PORT = process.argv[2] || 3111;
 const BASE = `http://127.0.0.1:${PORT}`;
@@ -1449,6 +1454,272 @@ async function main() {
     send("setGame", { game: "huroof" });
     await sleep(200);
     pa1.close(); pa2.close(); pb1.close(); pb2.close();
+    await sleep(150);
+  }
+
+  // ================= «الأسماء السرّية» =================
+  {
+    log("\x1b[36m▸ الأسماء السرّية\x1b[0m");
+    const send = (type, payload = {}) => ref2.send(JSON.stringify({ t: "action", action: { type, payload } }));
+    const st = () => last(ref2).state;
+    const packs = (await (await fetch(BASE + "/api/codenames/packs")).json()).packs || [];
+    check("مجموعات الأسماء السرّية: ٢٥ كلمة على الأقل", packs.reduce((n, p) => n + p.total, 0) >= 25);
+    const page = await fetch(BASE + "/codenames-words");
+    check("صفحة كلمات الأسماء السرّية تعمل", page.ok && (await page.text()).includes("الأسماء السرّية"));
+    {
+      const pool = loadCodenamesWords([]);
+      check("بنك الأسماء السرّية: أكثر من ١٠٠٠ كلمة", pool.length >= 1000, pool.length);
+      const parsed = parseCodenamesWords("# أيقونة: lock\nنسر\tطيور، سماء\tجوارح\nقمر\tسماء\n");
+      check("الصيغة: كلمة وموضوعات وعائلة", parsed.entries[0].family === "جوارح" && parsed.entries[0].themes.join() === "طيور,سماء" && parsed.entries[1].themes.join() === "سماء");
+      check("الحفظ يحفظ الموضوعات والعائلة", parseCodenamesWords(serializeCodenames({ entries: parsed.entries })).entries[0].family === "جوارح");
+      const info = new Map(pool.map((e) => [e.word, e]));
+      const seen = new Set();
+      const words = [];
+      let famOk = true;
+      let linkedOk = true;
+      for (let g = 0; g < 10; g++) {
+        const d = dealCodenames([], { seen });
+        words.push(...d.cards.map((k) => k.word));
+        const fams = d.cards.map((k) => info.get(k.word).family).filter(Boolean);
+        if (new Set(fams).size !== fams.length) famOk = false;
+        const th = (kind) => new Set(d.cards.filter((k) => k.kind === kind).flatMap((k) => info.get(k.word).themes));
+        const A = th("a");
+        if (![...th("b")].some((t) => A.has(t))) linkedOk = false;
+      }
+      check("١٠ خرائط بلا كلمة مكررة", new Set(words).size === 250);
+      check("لا كلمتان من عائلة واحدة في خريطة", famOk);
+      check("المترابطة: موضوع مشترك بين الفريقين في كل خريطة", linkedOk);
+      const small = Array.from({ length: 30 }, (_, i) => ({ word: `ك${i}`, themes: [], family: "" }));
+      const s2 = new Set();
+      dealCodenames([], { seen: s2, load: () => small });
+      const again = dealCodenames([], { seen: s2, load: () => small });
+      check("إذا نفدت الكلمات تبدأ الدورة من جديد", again?.cards.length === 25);
+      const plain = dealCodenames([], { linked: false });
+      check("العشوائية تعطي خريطة كاملة", plain.cards.length === 25 && plain.cards.filter((k) => k.kind === "black").length === 1);
+    }
+
+    const ids = { cnA1xyz: "a", cnA2xyz: "a", cnB1xyz: "b", cnB2xyz: "b" };
+    const ph = {};
+    for (const id of Object.keys(ids)) ph[id] = await connect("player", "main", "", { playerId: id });
+    await sleep(200);
+    for (const [id, team] of Object.entries(ids)) ph[id].send(JSON.stringify({ t: "join", name: id, team }));
+    await sleep(300);
+
+    send("setGame", { game: "codenames" });
+    send("codenamesConfig", { linked: false });
+    await sleep(150);
+    check("مفتاح «كلمات مترابطة» يُحفظ", last(ref2).state.codenames.linked === false);
+    send("codenamesConfig", { clueMode: "typed", spySeconds: 60, packs: [], linked: true });
+    send("codenamesNew");
+    await sleep(250);
+    check("لا خريطة قبل تعيين الجاسوسين", st().codenames.phase === "setup");
+    send("codenamesSpy", { team: "a", spy: { id: "cnA1xyz" } });
+    send("codenamesSpy", { team: "b", random: true });
+    await sleep(250);
+    check("الجاسوس يدوياً وبالقرعة", st().codenames.spies.a?.id === "cnA1xyz" && ["cnB1xyz", "cnB2xyz"].includes(st().codenames.spies.b?.id));
+    send("codenamesSpy", { team: "b", spy: { id: "cnB1xyz" } });
+    const night0 = { ...st().night };
+    send("codenamesNew", { cards: [{ word: "x", kind: "black" }], startTeam: "a" });
+    await sleep(300);
+    const c = st().codenames;
+    check("خريطة جديدة: ٢٥ بطاقة ومؤقّت الجاسوس", c.phase === "clue" && c.cards.length === 25 && c.timer.running);
+    check("الخادم لا يقبل خريطة من المرسل", c.cards[0].word !== "x");
+    const T = c.turnTeam;
+    const spy = T === "a" ? "cnA1xyz" : "cnB1xyz";
+    const guesser = T === "a" ? "cnA2xyz" : "cnB2xyz";
+    const rivalSpy = T === "a" ? "cnB1xyz" : "cnA1xyz";
+    const kindsOf = (ws) => last(ws).state.codenames.cards.filter((k) => k.kind).length;
+    check("🔒 الشاشة لا ترى المفتاح", kindsOf(screen) === 0);
+    check("🔒 لاعبو التخمين لا يرون المفتاح", kindsOf(ph.cnA2xyz) === 0 && kindsOf(ph.cnB2xyz) === 0);
+    check("🔒 الجاسوسان والحكم يرون المفتاح", kindsOf(ph.cnA1xyz) === 25 && kindsOf(ph.cnB1xyz) === 25 && kindsOf(ref2) === 25);
+    check("الفرق مقفلة أثناء اللعب", teamsLocked(st()));
+
+    ph[guesser].send(JSON.stringify({ t: "codenamesClue", word: "سماء", count: 2 }));
+    ph[rivalSpy].send(JSON.stringify({ t: "codenamesClue", word: "سماء", count: 2 }));
+    await sleep(250);
+    check("التلميح لجاسوس الدور وحده", st().codenames.phase === "clue");
+    ph[spy].send(JSON.stringify({ t: "codenamesClue", word: "سماء", count: 2 }));
+    await sleep(250);
+    check("الجاسوس يرسل التلميح من جواله", st().codenames.phase === "guess" && st().codenames.clue?.word === "سماء" && !st().codenames.timer.running);
+
+    const key = st().codenames.cards;
+    const mine = key.map((k, i) => (k.kind === T ? i : -1)).filter((i) => i >= 0);
+    const neutral = key.findIndex((k) => k.kind === "neutral");
+    ph[spy].send(JSON.stringify({ t: "codenamesVote", i: mine[0] }));
+    await sleep(200);
+    check("الجاسوس لا يرشّح", !Object.keys(st().codenames.votes).length);
+    ph[guesser].send(JSON.stringify({ t: "codenamesVote", i: mine[0] }));
+    await sleep(200);
+    check("الترشيح يصل التلفاز", last(screen).state.codenames.votes[guesser] === mine[0]);
+    ph[guesser].send(JSON.stringify({ t: "codenamesConfirm", i: mine[0], n: st().codenames.reveals }));
+    await sleep(250);
+    const l1 = last(screen).state.codenames;
+    check("كشف صحيح يظهر للجميع بنوعه", l1.cards[mine[0]].open && l1.cards[mine[0]].kind === T && l1.last?.ok === true);
+    check("🔒 المكشوفة فقط تظهر على الشاشة", kindsOf(screen) === 1);
+    ph[guesser].send(JSON.stringify({ t: "codenamesVote", i: neutral }));
+    await sleep(200);
+    ph[guesser].send(JSON.stringify({ t: "codenamesConfirm", i: neutral, n: st().codenames.reveals }));
+    await sleep(250);
+    check("المحايدة تنهي الدور وتُعلَّم خطأ", st().codenames.turnTeam !== T && st().codenames.phase === "clue" && st().codenames.last?.ok === false);
+
+    send("undo");
+    await sleep(250);
+    check("تراجع يعيد البطاقة المحايدة", !st().codenames.cards[neutral].open && st().codenames.turnTeam === T);
+
+    const black = st().codenames.cards.findIndex((k) => k.kind === "black");
+    send("codenamesConfirm", { i: black });
+    await sleep(250);
+    const O = T === "a" ? "b" : "a";
+    check("السوداء خسارة فورية ونقطة سهرة للخصم", st().codenames.winner === O && st().night[O] === night0[O] + 1);
+    check("بعد النهاية يُكشف المفتاح للجميع", kindsOf(screen) === 25);
+
+    send("codenamesReset");
+    send("setGame", { game: "huroof" });
+    await sleep(200);
+    for (const ws of Object.values(ph)) ws.close();
+    await sleep(150);
+  }
+
+  // ================= ألعاب الصور =================
+  {
+    log("\x1b[36m▸ ألعاب الصور\x1b[0m");
+    const send = (type, payload = {}) => ref2.send(JSON.stringify({ t: "action", action: { type, payload } }));
+    const st = () => last(ref2).state;
+    {
+      // وحدات: البنك والأقسام
+      const general = photoPacks("blur", "general");
+      check("بنك الصور: أكثر من ٨٠٠ جواب", photoAnswers().length >= 800, photoAnswers().length);
+      check("كل قسم ظاهر فيه ١٠٠ صورة على الأقل (داخل المجموعة نفسها)", general.every((p) => p.mixed || p.count >= 100), JSON.stringify(general));
+      check("لا جواب يضيع بين الأقسام", general.reduce((n, p) => n + p.count, 0) === photoPool("blur", "general", []).length);
+      const enth = photoPacks("blur", "enthusiast");
+      const art = photoPool("blur", "general", []).filter((a) => a.category === "لوحات مشهورة").length;
+      check("قسم صغير لا يظهر وحده لكن صوره تبقى (في عائلته أو المنوّعات)", !general.some((p) => p.id === "لوحات مشهورة") && art > 0 && enth.every((p) => p.mixed || p.count >= 100));
+      const files = photoAnswers().flatMap((a) => a.variants.map((v) => v.file));
+      check("كل الصور موجودة مضغوطة", files.every((f) => fs.existsSync(path.join(PHOTOS_IMAGES, f))));
+      const seen = new Set();
+      const q1 = photoQueue("rapid", "general", [], { seen });
+      check("سمّيها: يدان متساويتان بلا تكرار", q1.queue.length === q1.second.length && new Set([...q1.queue, ...q1.second]).size === q1.queue.length * 2);
+      const q2 = photoQueue("blur", "general", [], { rounds: 5, seen: new Set(q1.queue) });
+      check("الطابور يقدّم ما لم يُعرض في السهرة", q2.queue.length === 5 && q2.queue.every((id) => !q1.queue.includes(id)));
+      const t = photoTiles(0, 4, [15, 0, 3]);
+      check("قطعة قطعة: القطعة الأهم أولاً", t[0] === 0 && t.length === 3 && new Set(t).size === 3);
+    }
+
+    const ids = { phA1xyz: "a", phB1xyz: "b" };
+    const ph = {};
+    for (const id of Object.keys(ids)) ph[id] = await connect("player", "main", "", { playerId: id });
+    await sleep(200);
+    for (const [id, team] of Object.entries(ids)) ph[id].send(JSON.stringify({ t: "join", name: id, team }));
+    await sleep(300);
+    const ring = (id) => ph[id].send(JSON.stringify({ t: "photosRing" }));
+
+    // «مين شافها أول؟»
+    send("setGame", { game: "photoBlur" });
+    send("photosConfig", { mode: "blur", rounds: 2, answer: 3, penalty: 2, blur: 5, final: 3, poolSize: 999 });
+    await sleep(200);
+    const night0 = { ...st().night };
+    send("photosStart", { mode: "blur", queue: ["x"], photo: { id: "x", answer: "غش", src: "/x" } });
+    await sleep(300);
+    let g = st().photos.blur;
+    check("بدأت «مين شافها أول؟» بصورتين من الخادم", g.phase === "reveal" && g.total === 2 && g.photo?.src?.startsWith("/photos/") && g.photo.answer !== "غش");
+    const img = await fetch(BASE + g.photo.src);
+    check("الصورة تُخدم من /photos/", img.ok && (img.headers.get("content-type") || "").includes("webp"));
+    check("🔒 الشاشة والجوال لا يريان الجواب قبل الكشف", !lastOf(screen, "state").state.photos.blur.photo.answer && !lastOf(ph.phA1xyz, "state").state.photos.blur.photo.answer && !lastOf(screen, "state").state.photos.blur.queue.length);
+    check("🔒 الحكم يرى الجواب", !!g.photo.answer);
+    check("الفرق مقفلة أثناء اللعب", teamsLocked(st()));
+    ring("phA1xyz");
+    ring("phB1xyz");
+    await sleep(250);
+    g = st().photos.blur;
+    check("أول جرس يُقبل وحده", g.phase === "answer" && g.buzz?.id === "phA1xyz");
+    send("photosWrong", { mode: "blur", n: g.n });
+    await sleep(200);
+    g = st().photos.blur;
+    check("الخطأ يقفل جرس الفريق ويستأنف الكشف", g.phase === "reveal" && g.locks.a > Date.now() && !g.buzz);
+    ring("phA1xyz");
+    await sleep(300);
+    check("الفريق المقفول لا يضغط", st().photos.blur.phase === "reveal");
+    send("undo");
+    await sleep(200);
+    check("تراجع يعيد الإجابة للاعب", st().photos.blur.phase === "answer" && st().photos.blur.buzz?.id === "phA1xyz");
+    await sleep(3300);
+    g = st().photos.blur;
+    check("انتهاء مهلة الإجابة يقفل الفريق (الخادم)", g.phase === "reveal" && g.last?.kind === "timeout" && g.locks.a > 0);
+    ring("phB1xyz");
+    await sleep(250);
+    g = st().photos.blur;
+    send("photosRight", { mode: "blur", n: g.n });
+    send("photosRight", { mode: "blur", n: g.n }); // ضغطة مكررة
+    await sleep(250);
+    g = st().photos.blur;
+    check("صح: نقطة واحدة والجواب يظهر للجميع", g.phase === "result" && g.score.b === 1 && lastOf(screen, "state").state.photos.blur.photo.answer === g.photo.answer);
+    send("photosNext", { mode: "blur", n: g.n });
+    await sleep(250);
+    g = st().photos.blur;
+    check("الصورة التالية", g.phase === "reveal" && g.played === 2);
+    send("photosPause", { mode: "blur" });
+    await sleep(200);
+    check("إيقاف مؤقت يمنع الجرس", (ring("phA1xyz"), await sleep(250), st().photos.blur.phase === "reveal" && !!st().photos.blur.pausedAt));
+    send("photosResume", { mode: "blur" });
+    await sleep(8300); // ٥ ث تغبيش + ٣ ث فرصة أخيرة
+    g = st().photos.blur;
+    check("اكتمال الصورة بلا جرس يكشفها بلا نقطة", g.phase === "result" && g.last?.kind === "none" && g.score.a === 0);
+    send("photosNext", { mode: "blur", n: g.n });
+    await sleep(250);
+    g = st().photos.blur;
+    check("آخر صورة: الفائز ونقطة سهرة", g.phase === "end" && g.winner === "b" && st().night.b === night0.b + 1);
+
+    // «قطعة قطعة»
+    send("setGame", { game: "photoPieces" });
+    send("photosConfig", { mode: "pieces", rounds: 1, grid: 3, poolSize: 999 });
+    await sleep(150);
+    send("photosStart", { mode: "pieces" });
+    await sleep(250);
+    g = st().photos.pieces;
+    check("قطعة قطعة: ٩ قطع والأولى قطعة التركيز", g.phase === "reveal" && g.tiles.length === 9 && g.tiles[0] === photoTiles(g.photo.focus, 3, [])[0]);
+    check("blur متوقفة في الخلفية", !!st().photos.blur.pausedAt === false && st().photos.blur.phase === "end");
+    send("photosReveal", { mode: "pieces", n: g.n });
+    await sleep(200);
+    send("photosNext", { mode: "pieces", n: st().photos.pieces.n });
+    await sleep(200);
+    check("تعادل بلا نقطة سهرة", st().photos.pieces.phase === "end" && st().photos.pieces.winner === null && st().night.b === night0.b + 1);
+
+    // «سمّيها»
+    send("setGame", { game: "photoName" });
+    send("photosConfig", { mode: "rapid", rapid: 15 });
+    await sleep(150);
+    send("photosStart", { mode: "rapid" });
+    await sleep(250);
+    g = st().photos.rapid;
+    check("سمّيها: دور الفريق الأول بلا جرس", g.phase === "rapid" && g.turn === "a" && g.until > Date.now());
+    ring("phA1xyz");
+    await sleep(250);
+    check("لا جرس في سمّيها", st().photos.rapid.phase === "rapid");
+    send("photosRight", { mode: "rapid", n: st().photos.rapid.n });
+    await sleep(200);
+    send("photosSkip", { mode: "rapid", n: st().photos.rapid.n });
+    await sleep(200);
+    g = st().photos.rapid;
+    check("صح وتخطٍّ", g.score.a === 1 && g.played === 3);
+    send("photosPause", { mode: "rapid" });
+    await sleep(200);
+    send("setGame", { game: "none" });
+    await sleep(150);
+    send("setGame", { game: "photoName" });
+    await sleep(200);
+    check("الخروج والعودة لا يفقدان الدور", st().photos.rapid.phase === "rapid" && st().photos.rapid.pausedAt > 0);
+    send("photosResume", { mode: "rapid" });
+    await sleep(200);
+    send("photosReset", { mode: "rapid" });
+    await sleep(150);
+    check("العودة للإعداد", st().photos.rapid.phase === "setup" && st().photos.rapid.config.rapid === 15);
+
+    const credits = await (await fetch(BASE + "/api/photos/credits")).json();
+    check("صفحة حقوق الصور", credits.length >= 1000 && (await fetch(BASE + "/photo-credits")).ok);
+
+    send("setGame", { game: "huroof" });
+    await sleep(200);
+    for (const ws of Object.values(ph)) ws.close();
     await sleep(150);
   }
 

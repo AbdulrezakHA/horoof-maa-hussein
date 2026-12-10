@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="" />
+    <title>كلمات «الأسماء السرّية»</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@500;700;800&family=Tajawal:wght@500;700;800&display=swap"
+          rel="stylesheet" media="print" onload="this.media='all'" />
+    <link rel="stylesheet" href="/css/ds.css" />
+  </head>
+  <body class="ds ds-page">
+    <div class="ds-container ds-stack">
+      <header class="ds-cluster ds-cluster--between">
+        <h1 class="ds-title ds-title--sm"><span data-i="lock"></span> كلمات «الأسماء السرّية»</h1>
+        <a class="ds-btn ds-btn--sm" id="backBtn" href="/"><span data-i="arrow"></span><span id="backLabel">رجوع</span></a>
+      </header>
+
+      <details class="ds-card ds-collapse">
+        <summary class="ds-card-title"><span data-i="info"></span> كيف تُكتب الكلمات؟</summary>
+        <ul class="ds-stack ds-stack--tight">
+          <li class="ds-text">كل صف <b>كلمة واحدة</b> تظهر بطاقةً في الشبكة. كل خريطة تأخذ ٢٥ كلمة، ولا تتكرر كلمة في السهرة حتى تنفد الكلمات.</li>
+          <li class="ds-text"><b>الموضوعات</b> (اختيارية، بفاصلة): فكرة تجمع كلمات متقاربة (نسر: طيور، سماء). في وضع «كلمات مترابطة» تأخذ الخريطة ٣ موضوعات وتوزّع كلماتها بين الفريقين، فيحتاج الجاسوس لتلميح دقيق.</li>
+          <li class="ds-text"><b>العائلة</b> (اختيارية): كلمات تكاد تكون مترادفة (صقر ونسر: جوارح). لا تجتمع كلمتان من عائلة واحدة في خريطة.</li>
+          <li class="ds-text">الموضوع يحتاج ٤ كلمات على الأقل ليُستعمل. تجنّب الكلمات الطويلة والعبارات؛ البطاقة صغيرة على الجوال.</li>
+        </ul>
+        <p class="ds-text">مثال أعمدة تنسخها من Excel أو Google Sheets، أو تحفظها ملفاً:</p>
+        <div class="ds-table-wrap">
+          <table class="ds-table">
+            <thead><tr><th>الكلمة</th><th>الموضوعات</th><th>العائلة</th></tr></thead>
+            <tbody><tr><td>نسر</td><td>طيور، سماء</td><td>جوارح</td></tr><tr><td>قمر</td><td>سماء، ليل</td><td></td></tr><tr><td>مفتاح</td><td>بيت</td><td></td></tr></tbody>
+          </table>
+        </div>
+      </details>
+
+      <section class="ds-card ds-stack">
+        <div class="ds-card-title">المجموعات — اختر مجموعة لتعديلها</div>
+        <div class="ds-grid" id="packs"></div>
+        <div class="ds-cluster">
+          <button class="ds-btn ds-btn--primary" id="newBtn" type="button"><span data-i="plus"></span>مجموعة جديدة</button>
+          <button class="ds-btn ds-btn--info" id="importBtn" type="button"><span data-i="scroll"></span>استيراد ملف من جهازك</button>
+          <input type="file" id="fileInput" accept=".tsv,.csv,.txt" multiple hidden />
+        </div>
+        <p class="ds-hint">ملف ‎.tsv أو ‎.csv أو ‎.txt — يصير مجموعة جديدة باسم الملف، ويمكنك اختيار عدة ملفات.</p>
+      </section>
+
+      <section class="ds-card ds-stack" id="editor" hidden>
+        <div class="ds-field">
+          <label class="ds-label" for="name">اسم المجموعة</label>
+          <input class="ds-input" id="name" maxlength="60" placeholder="اسم المجموعة" />
+        </div>
+        <details class="ds-card ds-card--sm ds-collapse" id="iconBox">
+          <summary class="ds-card-title"><span id="iconNow"></span> أيقونة المجموعة</summary>
+          <div class="ds-cluster ds-cluster--tight" id="iconPicker"></div>
+        </details>
+        <div class="ds-cluster" id="stats"></div>
+        <div class="ds-cluster">
+          <input class="ds-input" id="search" type="search" placeholder="ابحث عن كلمة…" />
+          <button class="ds-btn" id="pasteBtn" type="button"><span data-i="scroll"></span>لصق من جدول</button>
+          <button class="ds-btn" id="addBtn" type="button"><span data-i="plus"></span>كلمة</button>
+          <button class="ds-btn" id="exportBtn" type="button"><span data-i="arrow"></span>تصدير ملف</button>
+        </div>
+        <div class="ds-table-wrap">
+          <table class="ds-table">
+            <thead><tr><th>#</th><th>الكلمة</th><th>الموضوعات</th><th>العائلة</th><th></th></tr></thead>
+            <tbody id="tbody"></tbody>
+          </table>
+        </div>
+        <p class="ds-text ds-text--soft" id="emptyMsg" hidden>لا توجد صفوف — أضف واحداً أو الصق من جدول.</p>
+        <div class="ds-cluster ds-cluster--between">
+          <button class="ds-btn ds-btn--success ds-btn--lg" id="saveBtn" type="button"><span data-i="check"></span><span id="saveLabel">حفظ</span></button>
+          <button class="ds-btn ds-btn--danger" id="deleteBtn" type="button"><span data-i="close"></span>حذف المجموعة</button>
+        </div>
+      </section>
+    </div>
+
+    <div class="ds-modal" id="pasteModal" role="dialog" aria-modal="true" aria-labelledby="pasteTitle">
+      <div class="ds-card ds-stack">
+        <h2 class="ds-card-title" id="pasteTitle">لصق من جدول</h2>
+        <p class="ds-text">كلمة في كل سطر، وبعدها (اختيارياً) عمود الموضوعات ثم عمود العائلة.</p>
+        <textarea class="ds-textarea" id="pasteText" spellcheck="false" aria-label="الكلمات الملصوقة"></textarea>
+        <div class="ds-table-wrap" id="pastePreview" hidden>
+          <table class="ds-table">
+            <thead><tr><th>الكلمة</th><th>—</th><th>الحالة</th></tr></thead>
+            <tbody id="pasteBody"></tbody>
+          </table>
+        </div>
+        <p class="ds-hint" id="pasteInfo"></p>
+        <div class="ds-cluster">
+          <button class="ds-btn" id="pasteCancel" type="button">إلغاء</button>
+          <button class="ds-btn ds-btn--success" id="pasteApply" type="button" disabled><span data-i="check"></span>أضف إلى الجدول</button>
+        </div>
+      </div>
+    </div>
+
+    <script type="module">
+      import { initWordPacks } from "/js/word-packs.js";
+      import { drawAnswerKey } from "/shared/draw.js";
+      initWordPacks({
+        api: "/api/codenames",
+        noun: "مجموعة",
+        unit: "كلمة",
+        columns: ["الكلمة", "الموضوعات (بفاصلة)", "العائلة"],
+        keyOf: drawAnswerKey,
+        toRows: (data) => (data.entries || []).map((e) => [e.word, e.themes.join("، "), e.family || ""]),
+        toBody: (rows) => ({ entries: rows.map((r) => ({ word: r[0], themes: r[1] || "", family: r[2] || "" })) }),
+        fromCells: (cells) => [cells[0] || "", cells[1] || "", cells[2] || ""],
+        check(row) {
+          if (!drawAnswerKey(row[0])) return { error: "كلمة بلا حروف" };
+          if (row[0].trim().length > 16) return { error: "طويلة (16 حرفاً على الأكثر)" };
+          if (/\s/.test(row[0].trim())) return { warn: "الأفضل كلمة واحدة" };
+          return (row[1] || "").trim() ? {} : { warn: "بلا موضوع: تظهر عشوائياً فقط" };
+        },
+        stats(rows) {
+          const themes = new Map();
+          for (const r of rows) for (const t of (r[1] || "").split(/[،,]/).map((x) => x.trim()).filter(Boolean)) themes.set(t, (themes.get(t) || 0) + 1);
+          const usable = [...themes.values()].filter((n) => n >= 4).length;
+          return [
+            { text: rows.length >= 25 ? "تكفي لخريطة كاملة" : `تحتاج ${25 - rows.length} كلمة لخريطة وحدها`, tone: rows.length >= 25 ? "ds-pill--mint" : "ds-pill--sun", icon: "target" },
+            { text: `${themes.size} موضوع · ${usable} صالح للربط (٤ كلمات فأكثر)`, tone: "", icon: "shapes" },
+          ];
+        },
+      });
+    </script>
+  </body>
+</html>

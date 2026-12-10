@@ -11,6 +11,9 @@ import { initTabooScreen, renderTabooScreen } from "/js/screen-taboo.js";
 import { initDrawScreen, renderDrawScreen } from "/js/screen-draw.js";
 import { renderGhareebScreen } from "/js/screen-ghareeb.js";
 import { initFibScreen, renderFibScreen } from "/js/screen-fib.js";
+import { initCodenamesScreen, renderCodenamesScreen } from "/js/screen-codenames.js";
+import { initPhotosScreen, renderPhotosScreen } from "/js/screen-photos.js";
+import { PHOTO_GAMES } from "/shared/photos.js";
 import { mountUpdate } from "/js/update.js";
 import { copyButton, openOnClick, openWindow } from "/js/links.js";
 
@@ -26,6 +29,8 @@ const el = {
   draw: $("drawScreen"),
   ghareeb: $("ghareebScreen"),
   fib: $("fibScreen"),
+  codenames: $("codenamesScreen"),
+  photos: $("photosScreen"),
   selHex: $("selectedHexGroup"),
   selHexText: $("selectedHexText"),
   qPanel: $("qPanel"),
@@ -490,6 +495,20 @@ initTabooScreen({
   confetti: (color) => launchConfetti(color),
 });
 
+initCodenamesScreen({
+  sfx,
+  getState: () => state,
+  remainingMs: (t) => remainingMs(t, transport.serverOffset),
+  confetti: (color) => launchConfetti(color),
+});
+
+initPhotosScreen({
+  sfx,
+  getState: () => state,
+  now: () => Date.now() + transport.serverOffset,
+  confetti: (color) => launchConfetti(color),
+});
+
 initFibScreen({
   sfx,
   getState: () => state,
@@ -525,14 +544,18 @@ function render() {
     if (game !== "draw") drawFeed.use(null);
     el.ghareeb.hidden = game !== "ghareeb";
     el.fib.hidden = game !== "fib";
+    el.codenames.hidden = game !== "codenames";
+    el.photos.hidden = !PHOTO_GAMES[game];
     el.hub.hidden = game !== "none";
-    replay(layer, "ds-pop-in");
+    replay(PHOTO_GAMES[game] ? el.photos : layer, "ds-pop-in");
   }
   if (game === "none") renderHubScreen();
   if (game === "taboo") renderTabooScreen(state);
   if (game === "draw") renderDrawScreen(state);
   if (game === "ghareeb") renderGhareebScreen(state);
   if (game === "fib") renderFibScreen(state);
+  if (game === "codenames") renderCodenamesScreen(state);
+  renderPhotosScreen(state);
   if (game !== "huroof") return;
 
   // تحديث خلايا اللوحة الـ 25 (مع اكتشاف ما تغيّر لتشغيل الحركات المناسبة)

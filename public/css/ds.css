@@ -74,6 +74,45 @@
   --draw-9: #3563d4;
   --draw-10: #9257d6;
   --draw-11: #f27bb0;
+  --skin-1: #ffe1c9;
+  --skin-1-hi: #fff4e3;
+  --skin-1-side: #e3c3a9;
+  --skin-2: #f7c9a0;
+  --skin-2-hi: #ffe0c3;
+  --skin-2-side: #dcab7f;
+  --skin-3: #e7a777;
+  --skin-3-hi: #edbf9e;
+  --skin-3-side: #cd8954;
+  --skin-4: #c98552;
+  --skin-4-hi: #cf9e7b;
+  --skin-4-side: #b0672c;
+  --skin-5: #9a5e38;
+  --skin-5-hi: #a1755c;
+  --skin-5-side: #814214;
+  --skin-6: #6a3e26;
+  --skin-6-hi: #735342;
+  --skin-6-side: #522407;
+  --hair-1: #2f2536;
+  --hair-1-hi: #504756;
+  --hair-1-side: #0a0310;
+  --hair-2: #4b2f24;
+  --hair-2-hi: #6c534a;
+  --hair-2-side: #210801;
+  --hair-3: #7b4a2b;
+  --hair-3-hi: #9c725a;
+  --hair-3-side: #4d1e00;
+  --hair-4: #b0773f;
+  --hair-4-hi: #d2a277;
+  --hair-4-side: #7f4700;
+  --hair-5: #efc766;
+  --hair-5-hi: #fff3a8;
+  --hair-5-side: #bc9422;
+  --hair-6: #d4642c;
+  --hair-6-hi: #f3966d;
+  --hair-6-side: #a02e00;
+  --hair-7: #bdb7c9;
+  --hair-7-hi: #e7e2f1;
+  --hair-7-side: #8c8697;
   --team-a: #6965ae;
   --team-a-hi: #8786bf;
   --team-a-side: #3c337b;
@@ -1981,6 +2020,58 @@ button.ds-hex:focus-visible {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--sp-4);
 }
+/* معرض مصغّر؛ يبقى المربع كاملاً مهما كانت أبعاد الصورة الأصلية. */
+.ds-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.5rem), 1fr));
+  gap: var(--sp-3);
+}
+.ds-gallery-filters {
+  display: grid;
+  gap: var(--sp-2);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.ds-gallery-filters select { width: 100%; min-width: 0; }
+@media (min-width: 760px) {
+  .ds-gallery-filters { grid-template-columns: 2fr repeat(3, minmax(0, 1fr)); }
+}
+.ds-gallery-tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding: var(--sp-2);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: start;
+  font: inherit;
+  color: var(--ink);
+  background: var(--paper);
+  border: var(--line-thin) solid var(--paper-side);
+  border-radius: var(--r-sm);
+  cursor: pointer;
+}
+.ds-gallery-tile:hover, .ds-gallery-tile:focus-visible { border-color: var(--ink); }
+.ds-gallery-tile:focus-visible { outline: var(--focus-w) solid var(--focus); }
+.ds-gallery-image {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1;
+  overflow: hidden;
+  background: var(--white);
+  border-radius: var(--sp-2);
+}
+.ds-gallery-image > img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.ds-gallery-tile .ds-hint { margin: 0; }
+.ds-dialog {
+  box-sizing: border-box;
+  width: min(44rem, calc(100% - 2 * var(--sp-3)));
+  max-height: calc(100% - 2 * var(--sp-3));
+  margin: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+.ds-dialog::backdrop { background: var(--scrim); }
 /* عنصر عائم أسفل الشاشة (زر «شغّل الصوت») */
 .ds-dock {
   position: fixed;
@@ -3250,13 +3341,10 @@ button.ds-option:disabled:not([aria-pressed="true"]):not(.is-right) {
 .ds-game-tile--grape {
   --tile: var(--grape);
   --tile-side: var(--grape-side);
-  color: var(--grape-ink);
 }
-.ds-game-tile--grape .ds-game-tile-art {
-  color: var(--ink);
-}
+/* نص البطاقة داكن كباقي البطاقات؛ والوصف بالحبر الكامل ليبقى مقروءاً على البنفسجي */
 .ds-game-tile--grape .ds-game-tile-tag {
-  color: inherit;
+  color: var(--ink);
 }
 
 /* ================================================================
@@ -3277,6 +3365,8 @@ button.ds-option:disabled:not([aria-pressed="true"]):not(.is-right) {
   touch-action: none;
   user-select: none;
 }
+.ds-canvas--square { aspect-ratio: 1; }
+.ds-canvas--square > img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .ds-canvas > canvas,
 .ds-canvas > svg {
   display: block;
@@ -3639,6 +3729,256 @@ button.ds-option:disabled:not([aria-pressed="true"]):not(.is-right) {
 }
 
 /* ================================================================
+   الأسماء السرّية: شبكة ٥×٥ من بطاقات الكلمات
+   للجميع: البطاقة ورقية حتى تُكشف (is-open) فتأخذ لون نوعها.
+   مفتاح الجاسوس والحكم: كل البطاقات بلون نوعها، والمكشوف منها يخفت (is-gone).
+   الأنواع: --a / --b (لون الفريق من الثيم) · --neutral · --black
+   ================================================================ */
+.ds-game-tile--bubble {
+  --tile: var(--bubble);
+  --tile-side: var(--bubble-side);
+}
+.ds-spygrid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--sp-4) var(--sp-3);
+  width: 100%;
+}
+.ds-spycard {
+  --card: var(--paper);
+  --card-ink: var(--ink);
+  position: relative;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: calc(4.6rem * var(--scale));
+  margin: 0 0 var(--lift);
+  padding: var(--sp-2);
+  font: inherit;
+  text-align: center;
+  background: var(--card);
+  color: var(--card-ink);
+  border: var(--line) solid var(--ink);
+  border-radius: var(--r-md);
+  box-shadow: inset 0 var(--lift-sm) 0 var(--shine), 0 var(--lift) 0 var(--ink);
+  transition:
+    transform var(--dur-1) var(--ease-out),
+    box-shadow var(--dur-1) var(--ease-out),
+    opacity var(--dur-2) var(--ease-out);
+}
+.ds-spycard-word {
+  max-width: 100%;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: var(--fs-lg);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.ds-spycard--a {
+  --card: var(--team-a);
+  --card-ink: var(--team-a-ink);
+}
+.ds-spycard--b {
+  --card: var(--team-b);
+  --card-ink: var(--team-b-ink);
+}
+.ds-spycard--neutral {
+  --card: var(--cream);
+  --card-ink: var(--cream-ink);
+}
+.ds-spycard--black {
+  --card: var(--ink);
+  --card-ink: var(--paper);
+}
+/* علامة النوع في الزاوية (بعد الكشف، وفي المفتاح) */
+.ds-spycard-mark {
+  position: absolute;
+  inset-block-start: var(--sp-1);
+  inset-inline-start: var(--sp-1);
+  font-size: var(--fs-sm);
+  opacity: 0.8;
+}
+button.ds-spycard {
+  min-height: max(var(--tap), calc(4.6rem * var(--scale)));
+  cursor: pointer;
+}
+button.ds-spycard:hover:not(:disabled) {
+  transform: translateY(-2px);
+}
+button.ds-spycard:active:not(:disabled) {
+  transform: translateY(var(--lift));
+  box-shadow: inset 0 var(--lift-sm) 0 var(--shine), 0 0 0 var(--ink);
+}
+button.ds-spycard:focus-visible {
+  outline: var(--focus-w) solid var(--focus);
+  outline-offset: var(--focus-gap);
+}
+button.ds-spycard:disabled {
+  cursor: default;
+}
+/* ترشيحي: حلقة سماوية حول البطاقة */
+.ds-spycard[aria-pressed="true"],
+.ds-spycard.is-picked {
+  transform: translateY(-3px);
+  box-shadow:
+    inset 0 var(--lift-sm) 0 var(--shine),
+    0 var(--lift) 0 var(--ink),
+    0 0 0 calc(var(--line) * 1.5) var(--sky);
+}
+.ds-spycard.is-open {
+  animation: dsFlip var(--dur-3) var(--ease-pop) both;
+}
+/* نتيجة الكشف لحظة التأكيد: صح (حلقة خضراء ونطّة) أو خطأ (حلقة حمراء واهتزاز) */
+.ds-spycard.is-right {
+  box-shadow:
+    inset 0 var(--lift-sm) 0 var(--shine),
+    0 var(--lift) 0 var(--ink),
+    0 0 0 calc(var(--line) * 2) var(--mint);
+  animation: dsPop var(--dur-3) var(--ease-pop) both;
+}
+.ds-spycard.is-wrong {
+  box-shadow:
+    inset 0 var(--lift-sm) 0 var(--shine),
+    0 var(--lift) 0 var(--ink),
+    0 0 0 calc(var(--line) * 2) var(--coral);
+  animation: dsShake var(--dur-3) var(--ease-out) both;
+}
+/* حاوية الشبكة: تحمل إشعار النتيجة فوقها */
+.ds-spywrap {
+  position: relative;
+  min-width: 0;
+}
+.ds-spyresult {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  padding: var(--sp-4);
+  pointer-events: none;
+  background: radial-gradient(closest-side, var(--scrim), transparent);
+}
+.ds-spyresult > .ds-banner {
+  max-width: 100%;
+  font-size: var(--fs-xl);
+  animation: dsPop var(--dur-3) var(--ease-pop) both;
+}
+.ds-spyresult--sm > .ds-banner {
+  width: 100%;
+  box-sizing: border-box;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  font-size: var(--fs-md);
+  border-radius: var(--r-md);
+}
+.ds-spycard.is-gone {
+  opacity: 0.38;
+  box-shadow: inset 0 0 0 0 transparent, 0 0 0 var(--ink);
+  transform: translateY(var(--lift));
+}
+.ds-spycard.is-gone .ds-spycard-word {
+  text-decoration: line-through;
+  text-decoration-thickness: 0.08em;
+}
+/* من رشّح البطاقة: وجوه صغيرة على حافتها السفلية */
+.ds-spycard-votes {
+  position: absolute;
+  inset-block-end: calc(var(--sp-3) * -1);
+  inset-inline: 0;
+  display: flex;
+  justify-content: center;
+  gap: 0.15em;
+  font-size: var(--fs-xs);
+  pointer-events: none;
+}
+.ds-spycard-votes:empty {
+  display: none;
+}
+.ds-spycard-votes .ds-avatar {
+  animation: dsPop var(--dur-3) var(--ease-pop) both;
+}
+/* الجوال: شبكة أصغر */
+.ds-spygrid--sm {
+  gap: var(--sp-3) var(--sp-1);
+}
+.ds-spygrid--sm .ds-spycard {
+  min-height: var(--tap);
+  padding: var(--sp-1);
+  border-width: var(--line-thin);
+  border-radius: var(--r-sm);
+}
+.ds-spygrid--sm .ds-spycard-word {
+  font-size: var(--fs-xs);
+}
+.ds-spygrid--sm .ds-spycard-mark {
+  display: none;
+}
+/* التلميح: الكلمة وعدد الإجابات في دائرة */
+.ds-clue {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+  max-width: 100%;
+  padding: 0.2em 0.3em 0.2em 0.9em;
+  background: var(--sun);
+  color: var(--sun-ink);
+  border: var(--line) solid var(--ink);
+  border-radius: var(--r-pill);
+  box-shadow: 0 var(--lift-sm) 0 var(--ink);
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: var(--fs-2xl);
+  line-height: 1.2;
+}
+.ds-clue-word {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ds-clue-count {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 1.5em;
+  height: 1.5em;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 0.8em;
+  font-variant-numeric: tabular-nums;
+}
+.ds-clue--team {
+  background: var(--team);
+  color: var(--team-ink);
+}
+.ds-clue--sm {
+  font-size: var(--fs-lg);
+}
+/* التلفاز: الشبكة بأقصى عرض، وعمود المعلومات بجانبها */
+.ds-tvspy {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) calc(19rem * var(--scale));
+  gap: var(--sp-8);
+  align-items: center;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+.ds-tvspy-side {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: var(--sp-5);
+  min-width: 0;
+  text-align: center;
+}
+.ds-tvspy-side > .ds-clue,
+.ds-tvspy-side > .ds-title {
+  align-self: center;
+}
+
+/* ================================================================
    تقليل الحركة: نُبقي المحتوى ظاهراً بلا حركة
    ================================================================ */
 @media (prefers-reduced-motion: reduce) {
@@ -3654,4 +3994,365 @@ button.ds-option:disabled:not([aria-pressed="true"]):not(.is-right) {
   .ds-confetti {
     display: none;
   }
+}
+
+/* ================================================================
+   الأفاتار (js/avatar.js): وجوه كرتونية بحبر سميك ولمعة أعلى اليسار
+   ================================================================ */
+.ds-av {
+  --avl: 2.6; /* سُمك الحبر داخل مربّع 100 */
+  --sk: var(--skin-2);
+  --sk-hi: var(--skin-2-hi);
+  --sk-side: var(--skin-2-side);
+  --hr: var(--hair-1);
+  --hr-hi: var(--hair-1-hi);
+  --hr-side: var(--hair-1-side);
+  --c: var(--sky);
+  --c-hi: var(--sky-hi);
+  --c-side: var(--sky-side);
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ds-av--s1 { --sk: var(--skin-1); --sk-hi: var(--skin-1-hi); --sk-side: var(--skin-1-side); }
+.ds-av--s2 { --sk: var(--skin-2); --sk-hi: var(--skin-2-hi); --sk-side: var(--skin-2-side); }
+.ds-av--s3 { --sk: var(--skin-3); --sk-hi: var(--skin-3-hi); --sk-side: var(--skin-3-side); }
+.ds-av--s4 { --sk: var(--skin-4); --sk-hi: var(--skin-4-hi); --sk-side: var(--skin-4-side); }
+.ds-av--s5 { --sk: var(--skin-5); --sk-hi: var(--skin-5-hi); --sk-side: var(--skin-5-side); }
+.ds-av--s6 { --sk: var(--skin-6); --sk-hi: var(--skin-6-hi); --sk-side: var(--skin-6-side); }
+.ds-av--h1 { --hr: var(--hair-1); --hr-hi: var(--hair-1-hi); --hr-side: var(--hair-1-side); }
+.ds-av--h2 { --hr: var(--hair-2); --hr-hi: var(--hair-2-hi); --hr-side: var(--hair-2-side); }
+.ds-av--h3 { --hr: var(--hair-3); --hr-hi: var(--hair-3-hi); --hr-side: var(--hair-3-side); }
+.ds-av--h4 { --hr: var(--hair-4); --hr-hi: var(--hair-4-hi); --hr-side: var(--hair-4-side); }
+.ds-av--h5 { --hr: var(--hair-5); --hr-hi: var(--hair-5-hi); --hr-side: var(--hair-5-side); }
+.ds-av--h6 { --hr: var(--hair-6); --hr-hi: var(--hair-6-hi); --hr-side: var(--hair-6-side); }
+.ds-av--h7 { --hr: var(--hair-7); --hr-hi: var(--hair-7-hi); --hr-side: var(--hair-7-side); }
+.ds-av--c-sun { --c: var(--sun); --c-hi: var(--sun-hi); --c-side: var(--sun-side); }
+.ds-av--c-mint { --c: var(--mint); --c-hi: var(--mint-hi); --c-side: var(--mint-side); }
+.ds-av--c-coral { --c: var(--coral); --c-hi: var(--coral-hi); --c-side: var(--coral-side); }
+.ds-av--c-sky { --c: var(--sky); --c-hi: var(--sky-hi); --c-side: var(--sky-side); }
+.ds-av--c-grape { --c: var(--grape); --c-hi: var(--grape-hi); --c-side: var(--grape-side); }
+.ds-av--c-bubble { --c: var(--bubble); --c-hi: var(--bubble-hi); --c-side: var(--bubble-side); }
+.ds-av--c-ink { --c: var(--ink-soft); --c-hi: var(--stage-3); --c-side: var(--ink); }
+.ds-av--c-paper { --c: var(--paper); --c-hi: var(--paper-hi); --c-side: var(--paper-side); }
+
+/* البشرة */
+.ds-av-skin {
+  fill: var(--sk);
+  stroke: var(--ink);
+  stroke-width: var(--avl);
+}
+.ds-av-skin--side {
+  fill: var(--sk-side);
+}
+.ds-av-skinfill {
+  fill: var(--sk-side);
+}
+.ds-av-skinline {
+  fill: none;
+  stroke: var(--sk-side);
+  stroke-width: 2.4;
+}
+.ds-av-freckle {
+  fill: var(--sk-side);
+  stroke: var(--ink);
+  stroke-width: 0.3;
+  stroke-opacity: 0.4;
+}
+.ds-av-blush {
+  fill: var(--bubble);
+  opacity: 0.55;
+}
+
+/* الشعر */
+.ds-av-hair {
+  fill: var(--hr);
+  stroke: var(--ink);
+  stroke-width: var(--avl);
+}
+.ds-av-hair--thin {
+  fill-opacity: 0.6;
+}
+.ds-av-hair--flat {
+  stroke: none;
+}
+.ds-av-hair--fine {
+  stroke-width: 1.8;
+}
+.ds-av-hair--hole {
+  fill-rule: evenodd;
+}
+.ds-av-hairline {
+  fill: none;
+  stroke: var(--hr-side);
+  stroke-width: 1.8;
+}
+.ds-av-stubble {
+  fill: var(--hr);
+  fill-rule: evenodd;
+  opacity: 0.28;
+}
+.ds-av-brow {
+  fill: none;
+  stroke: var(--hr-side);
+  stroke-width: 2.6;
+}
+.ds-av-brow--thick {
+  stroke-width: 3.8;
+}
+
+/* الملامح */
+.ds-av-ink {
+  fill: var(--ink);
+}
+.ds-av-line {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: var(--avl);
+}
+.ds-av-line--fill {
+  fill: var(--ink);
+}
+.ds-av-line--thin {
+  stroke-width: 1.6;
+}
+.ds-av-white {
+  fill: var(--paper-hi);
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+.ds-av-glint {
+  fill: var(--paper-hi);
+}
+.ds-av-mouth {
+  fill: var(--ink);
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+.ds-av-tongue {
+  fill: var(--coral);
+  stroke: var(--ink);
+  stroke-width: 1.6;
+}
+.ds-av-tongueline {
+  fill: none;
+  stroke: var(--coral-side);
+  stroke-width: 1.2;
+}
+.ds-av-teeth {
+  fill: var(--paper-hi);
+}
+
+/* اللمعة: ثابتة أعلى اليسار مثل أزرار المكتبة */
+.ds-av-shine {
+  fill: none;
+  stroke-width: 2.6;
+}
+.ds-av-shine--skin {
+  stroke: var(--sk-hi);
+}
+.ds-av-shine--hair {
+  stroke: var(--hr-hi);
+}
+.ds-av-shine--cloth {
+  stroke: var(--c-hi);
+}
+.ds-av-shine--paper {
+  stroke: var(--paper-hi);
+}
+
+/* اللبس وغطاء الرأس */
+.ds-av-cloth {
+  fill: var(--c);
+  stroke: var(--ink);
+  stroke-width: var(--avl);
+}
+.ds-av-cloth--side {
+  fill: var(--c-side);
+}
+.ds-av-cloth--hole {
+  fill-rule: evenodd;
+}
+.ds-av-clothline {
+  fill: none;
+  stroke: var(--c-side);
+  stroke-width: 1.8;
+}
+.ds-av-paper {
+  fill: var(--paper);
+  stroke: var(--ink);
+  stroke-width: var(--avl);
+}
+.ds-av-paper--side {
+  fill: var(--paper-side);
+}
+.ds-av-paperline {
+  fill: none;
+  stroke: var(--paper-side);
+  stroke-width: 1.8;
+}
+.ds-av-paperline--bold {
+  stroke-width: 2.6;
+}
+.ds-av-paperdot {
+  fill: var(--paper-side);
+}
+.ds-av-shemagh {
+  fill: var(--coral);
+  stroke: var(--ink);
+  stroke-width: var(--avl);
+}
+.ds-av-dot {
+  fill: var(--paper);
+}
+.ds-av-agal {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 3.4;
+}
+.ds-av-stitch {
+  fill: none;
+  stroke: var(--paper-side);
+  stroke-width: 1.6;
+  stroke-dasharray: 0.1 3;
+}
+.ds-av-rib {
+  fill: none;
+  stroke: var(--ink);
+  stroke-opacity: 0.3;
+  stroke-width: 1.4;
+}
+.ds-av-band {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 6.4;
+}
+.ds-av-band--in {
+  stroke: var(--c);
+  stroke-width: 2.6;
+}
+.ds-av-string {
+  fill: none;
+  stroke: var(--paper);
+  stroke-width: 1.6;
+}
+.ds-av-lapel {
+  fill: none;
+  stroke: var(--c-side);
+  stroke-width: 2.2;
+}
+
+/* النظارة */
+.ds-av-glass {
+  fill: var(--paper-hi);
+  fill-opacity: 0.28;
+  stroke: var(--ink);
+  stroke-width: 2.2;
+}
+.ds-av-glass--thick {
+  stroke-width: 2.8;
+}
+.ds-av-frame {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2.2;
+}
+.ds-av-frame--thick {
+  stroke-width: 2.8;
+}
+.ds-av-shades {
+  fill: var(--ink);
+  stroke: var(--ink);
+  stroke-width: 2.4;
+}
+.ds-av-shades-glint {
+  fill: none;
+  stroke: var(--paper-hi);
+  stroke-opacity: 0.6;
+  stroke-width: 1.5;
+}
+
+/* الأفاتار داخل دائرة لاعب بلون فريقه (الجذع يقصّه الإطار) */
+.ds-avatar--art {
+  width: 2.4em;
+  height: 2.4em;
+  overflow: hidden;
+  flex: none;
+}
+.ds-avatar--plain {
+  background: var(--stage-3);
+}
+.ds-avatar--lg {
+  font-size: var(--fs-2xl);
+  border-width: var(--line);
+}
+.ds-avatar--xl {
+  font-size: var(--fs-hero);
+  border-width: var(--line);
+  box-shadow: 0 var(--lift) 0 var(--ink);
+}
+/* خانة اختيار في المحرّر أو المعرض */
+.ds-avpick {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  padding: var(--sp-1);
+  background: var(--paper);
+  border: var(--line-thin) solid var(--ink);
+  border-radius: var(--r-md);
+  box-shadow: 0 var(--lift-sm) 0 var(--ink);
+  cursor: pointer;
+  transition: transform var(--dur-2) var(--ease-pop);
+}
+.ds-avpick > .ds-avatar {
+  width: 100%;
+  height: 100%;
+}
+.ds-avpick:hover {
+  transform: translateY(-2px);
+}
+.ds-avpick:active {
+  transform: translateY(var(--lift-sm));
+  box-shadow: none;
+}
+.ds-avpick:focus-visible {
+  outline: var(--focus-w) solid var(--focus);
+  outline-offset: var(--focus-gap);
+}
+.ds-avpick[aria-pressed="true"] {
+  background: var(--sun);
+  border-width: var(--line);
+}
+/* خانة لون (بشرة / شعر / لبس) */
+.ds-avpick--swatch {
+  padding: var(--sp-2);
+}
+.ds-av-swatch {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  border: var(--line-thin) solid var(--ink);
+}
+.ds-av-swatch--skin {
+  background: var(--sk);
+  box-shadow: inset 0 calc(-1 * var(--lift-sm)) 0 var(--sk-side), inset 0 var(--lift-sm) 0 var(--sk-hi);
+}
+.ds-av-swatch--hair {
+  background: var(--hr);
+  box-shadow: inset 0 calc(-1 * var(--lift-sm)) 0 var(--hr-side), inset 0 var(--lift-sm) 0 var(--hr-hi);
+}
+.ds-av-swatch--cloth {
+  background: var(--c);
+  box-shadow: inset 0 calc(-1 * var(--lift-sm)) 0 var(--c-side), inset 0 var(--lift-sm) 0 var(--c-hi);
+}
+.ds-avgrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+  gap: var(--sp-3);
+}
+.ds-avgrid--lg {
+  grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
 }

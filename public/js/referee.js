@@ -14,6 +14,9 @@ import { initTaboo, renderTaboo } from "/js/referee-taboo.js";
 import { initGhareeb, renderGhareeb } from "/js/referee-ghareeb.js";
 import { initFib, renderFib } from "/js/referee-fib.js";
 import { initDraw, renderDraw, watchDraw } from "/js/referee-draw.js";
+import { initCodenames, renderCodenames } from "/js/referee-codenames.js";
+import { initPhotos, renderPhotos } from "/js/referee-photos.js";
+import { PHOTO_GAMES } from "/shared/photos.js";
 
 window.__appStarted = true; // انظر /js/diag.js
 
@@ -24,6 +27,10 @@ const HUB_GAMES = [
   { id: "ghareeb", icon: "eye", name: "في بينا غريب", desc: "كلمة واحدة… وغريب بينكم", tone: "mint" },
   { id: "fib", icon: "mask", name: "الجواب المخادع", desc: "اكتب كذبة… واكشف الحقيقة", tone: "grape" },
   { id: "draw", icon: "brush", name: "خربشة", desc: "ارسم ولا تتكلّم", tone: "sky" },
+  { id: "codenames", icon: "lock", name: "الأسماء السرّية", desc: "تلميح بكلمة واحدة", tone: "bubble" },
+  { id: "photoName", icon: "timer", name: "سمّيها", desc: "سمِّ أكثر الصور قبل الوقت", tone: "mint" },
+  { id: "photoBlur", icon: "sparkle", name: "مين شافها أول؟", desc: "اضغط قبل أن يزول التغبيش", tone: "sky" },
+  { id: "photoPieces", icon: "shapes", name: "قطعة قطعة", desc: "اعرفها من القطع المكشوفة", tone: "grape" },
 ];
 
 const params = new URLSearchParams(location.search);
@@ -64,6 +71,8 @@ const ui = {
   drawCard: el("drawCard"),
   ghareebCard: el("ghareebCard"),
   fibCard: el("fibCard"),
+  codenamesCard: el("codenamesCard"),
+  photosCard: el("photosCard"),
   qHex: el("qHex"),
   timerReadoutText: el("timerReadoutText"),
   buzzReadoutText: el("buzzReadoutText"),
@@ -459,6 +468,18 @@ const TABS = {
     ["screen", "الشاشة", "tv", "p-screen"],
     ["log", "السجل", "scroll", "p-log"],
   ],
+  codenames: [
+    ["settings", "الإعدادات", "sliders", "p-csettings"],
+    ["teams", "الفرق", "users", "p-teams"],
+    ["screen", "الشاشة", "tv", "p-screen"],
+    ["log", "السجل", "scroll", "p-log"],
+  ],
+  photos: [
+    ["settings", "الإعدادات", "sliders", "p-psettings"],
+    ["teams", "الفرق", "users", "p-teams"],
+    ["screen", "الشاشة", "tv", "p-screen"],
+    ["log", "السجل", "scroll", "p-log"],
+  ],
   ghareeb: [
     ["teams", "الفرق", "users", "p-teams"],
     ["screen", "الشاشة", "tv", "p-screen"],
@@ -466,7 +487,7 @@ const TABS = {
   ],
 };
 const activeTab = {};
-const tabContext = () => (viewGame() === "none" ? "home" : viewGame());
+const tabContext = () => (viewGame() === "none" ? "home" : PHOTO_GAMES[viewGame()] ? "photos" : viewGame());
 
 function applyTabs() {
   const ctx = tabContext();
@@ -513,6 +534,8 @@ function applyView() {
   ui.ghareebCard.hidden = game !== "ghareeb";
   ui.fibCard.hidden = game !== "fib";
   ui.drawCard.hidden = game !== "draw";
+  ui.codenamesCard.hidden = game !== "codenames";
+  ui.photosCard.hidden = !PHOTO_GAMES[game];
   applyTabs();
 }
 
@@ -533,11 +556,17 @@ function render() {
   renderFib();
   renderDraw();
   watchDraw();
+  renderCodenames();
+  renderPhotos();
 
   syncPresetsFromState();
 
   ui.roomLabel.textContent = viewGame() === "draw"
     ? "ارسم ولا تتكلّم"
+    : viewGame() === "codenames"
+    ? "تلميح بكلمة واحدة"
+    : PHOTO_GAMES[viewGame()]
+    ? HUB_GAMES.find((g) => g.id === viewGame())?.desc || ""
     : viewGame() === "fib"
     ? "اكتب كذبة… واكشف الحقيقة"
     : viewGame() === "taboo"
@@ -1343,6 +1372,21 @@ initGhareeb({
   goHome,
   getPeers: () => peers,
   remainingMs: (t) => remainingMs(t, transport.serverOffset),
+});
+
+initCodenames({
+  act,
+  toast,
+  getState: () => state,
+  getPeers: () => peers,
+  remainingMs: (t) => remainingMs(t, transport.serverOffset),
+});
+
+initPhotos({
+  act,
+  toast,
+  getState: () => state,
+  now: () => Date.now() + transport.serverOffset,
 });
 
 initFib({

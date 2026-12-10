@@ -404,6 +404,7 @@
           <a href="#huroof">حروف مع حسين</a>
           <a href="#answers">الأجوبة والترتيب</a>
           <a href="#draw">الرسم (خربشة)</a>
+          <a href="#spy">الأسماء السرّية</a>
           <a href="#motion">الحركة</a>
           <a href="#screens">نماذج الشاشات</a>
         </nav>
@@ -1268,6 +1269,11 @@
           </div>
         </div>
 
+        <div class="dz-ringdemo"><div class="ds-canvas ds-canvas--square"><svg viewBox="0 0 100 100" aria-label="مثال لإطار صور مربع"><use href="/icons.svg#shapes" x="25" y="25" width="50" height="50"/></svg></div><div class="dz-phone-cap">إطار الصور المربع · ١:١</div></div>
+        <span class="dz-label">معرض الصور: بطاقة مصغّرة وتفاصيل عند الضغط</span>
+        <div class="ds-gallery-filters"><label class="ds-field"><span class="ds-label">القسم</span><select class="ds-select"><option>كل الأقسام</option></select></label></div>
+        <div class="ds-gallery"><button class="ds-gallery-tile" id="galleryDemo" type="button" aria-haspopup="dialog"><span class="ds-gallery-image"><span data-i="shapes"></span></span><strong class="ds-label">أشكال هندسية</strong><span class="ds-hint">رسوم · عادية</span></button></div>
+        <dialog class="ds-card ds-dialog" id="galleryDialog" aria-label="تفاصيل الصورة"><div class="ds-stack"><h3 class="ds-section-title">أشكال هندسية</h3><form method="dialog"><button class="ds-btn" type="submit">إغلاق</button></form></div></dialog>
         <span class="dz-label">خانات الحروف: تلميح العدد، ثم حرف مكشوف</span>
         <div class="ds-cluster ds-cluster--center">
           <div class="ds-letters" aria-label="خمسة حروف"><div class="ds-letters-word"><span class="ds-letterbox"></span><span class="ds-letterbox"></span><span class="ds-letterbox"></span><span class="ds-letterbox"></span><span class="ds-letterbox"></span></div></div>
@@ -1348,6 +1354,156 @@
                 <span class="ds-pill ds-pill--mint ds-pill--lg"><span data-i="plus"></span>نقطة للأولاد</span>
                 <p class="ds-text ds-text--dim">الدور التالي: ليلى</p>
               </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================== الأسماء السرّية ===================== -->
+      <section class="dz-sec" id="spy" aria-labelledby="spyH">
+        <h2 id="spyH">الأسماء السرّية</h2>
+        <p class="dz-lead">نموذج للاعتماد قبل البناء. اضغط بطاقة في جوال اللاعب لترشيحها، ثم «أكّد» لتُكشف على التلفاز وفي كل الجوالات.</p>
+
+        <span class="dz-label">بطاقات الكلمات <bdi>ds-spycard</bdi>: مخفية، ومرشّحة، ثم مكشوفة بلون نوعها (فريق، محايدة، سوداء)</span>
+        <div class="ds-spygrid" style="max-width: 760px">
+          <div class="ds-spycard"><span class="ds-spycard-word">قمر</span></div>
+          <div class="ds-spycard is-picked"><span class="ds-spycard-word">بحر</span><span class="ds-spycard-votes"><span class="ds-avatar ds-team-a">س</span><span class="ds-avatar ds-team-a">ه</span></span></div>
+          <div class="ds-spycard ds-spycard--a is-open"><span class="ds-spycard-mark" data-i="check"></span><span class="ds-spycard-word">نخلة</span></div>
+          <div class="ds-spycard ds-spycard--neutral is-open"><span class="ds-spycard-word">جسر</span></div>
+          <div class="ds-spycard ds-spycard--black is-open"><span class="ds-spycard-mark" data-i="ban"></span><span class="ds-spycard-word">قناع</span></div>
+        </div>
+        <span class="dz-label">لحظة الكشف: صح <bdi>is-right</bdi> وخطأ <bdi>is-wrong</bdi>، ومعها إشعار فوق الشبكة <bdi>ds-spyresult</bdi> داخل <bdi>ds-spywrap</bdi></span>
+        <div class="ds-spygrid" style="max-width: 760px">
+          <div class="ds-spycard ds-spycard--a is-open is-right"><span class="ds-spycard-mark" data-i="check"></span><span class="ds-spycard-word">نخلة</span></div>
+          <div class="ds-spycard ds-spycard--b is-open is-wrong"><span class="ds-spycard-mark" data-i="check"></span><span class="ds-spycard-word">ليل</span></div>
+          <div class="ds-spycard ds-spycard--neutral is-open is-wrong"><span class="ds-spycard-word">جسر</span></div>
+        </div>
+        <span class="dz-label">التلميح <bdi>ds-clue</bdi>: الكلمة وعدد الإجابات، وبلون الفريق <bdi>ds-clue--team</bdi>، وأصغر للجوال <bdi>ds-clue--sm</bdi></span>
+        <div class="ds-cluster">
+          <span class="ds-clue"><span class="ds-clue-word">صحراء</span><span class="ds-clue-count">3</span></span>
+          <span class="ds-clue ds-clue--team ds-team-b"><span class="ds-clue-word">ليل</span><span class="ds-clue-count">2</span></span>
+          <span class="ds-clue ds-clue--sm"><span class="ds-clue-word">صحراء</span><span class="ds-clue-count">3</span></span>
+        </div>
+
+        <span class="dz-label">التلفاز أثناء التخمين: الشبكة <bdi>ds-tvspy</bdi>، وبجانبها العمود <bdi>ds-tvspy-side</bdi></span>
+        <div class="dz-tv ds-stage ds-scaled">
+          <div class="dz-tv-in">
+            <div class="ds-tvspy">
+              <div class="ds-spygrid" id="spyTv"></div>
+              <div class="ds-tvspy-side">
+                <h3 class="ds-title ds-title--sm"><span data-i="mask"></span> الأسماء السرّية</h3>
+                <div class="ds-duo">
+                  <div class="ds-team ds-team--stack ds-team-a is-turn"><span class="ds-team-name">الأولاد</span><span class="ds-score" id="spyLeftA">6</span><span class="ds-team-meta">كلمات باقية</span></div>
+                  <div class="ds-team ds-team--stack ds-team-b is-waiting"><span class="ds-team-name">البنات</span><span class="ds-score" id="spyLeftB">8</span><span class="ds-team-meta">كلمات باقية</span></div>
+                </div>
+                <span class="ds-pill ds-pill--team ds-team-a" style="align-self: center">سامر أعطى التلميح</span>
+                <span class="ds-clue ds-clue--team ds-team-a"><span class="ds-clue-word">صحراء</span><span class="ds-clue-count">3</span></span>
+                <span class="ds-pill ds-pill--dark" style="align-self: center"><span data-i="target"></span>باقي 3 تخمينات</span>
+                <div class="ds-banner ds-banner--sm ds-banner--info" id="spyNote"><span class="ds-banner-icon"><span data-i="users"></span></span><span class="ds-banner-text"><span>الأولاد يتناقشون</span><span class="ds-banner-sub">رشّحوا من جوالاتكم</span></span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="ds-cluster" style="margin-top: var(--sp-3)">
+          <button class="ds-btn ds-btn--sm" type="button" id="spyReset"><span data-i="undo"></span>ابدأ النموذج من جديد</button>
+        </div>
+
+        <span class="dz-label">الجوالات أثناء دور «الأولاد»</span>
+        <div class="dz-phones">
+          <div>
+            <div class="dz-phone ds-stage">
+              <div class="dz-phone-in">
+                <div class="ds-cluster ds-cluster--between">
+                  <span class="ds-pill ds-pill--team ds-team-a"><span data-i="eye"></span>أنت الجاسوس</span>
+                  <span class="ds-pill ds-pill--dark"><span data-i="timer"></span>48</span>
+                </div>
+                <div class="ds-spygrid ds-spygrid--sm" id="spyKey"></div>
+                <label class="ds-label" for="spyClueIn">التلميح (كلمة واحدة)</label>
+                <input class="ds-input" id="spyClueIn" type="text" value="صحراء" maxlength="32" />
+                <div class="ds-stepper" style="justify-content: center">
+                  <button class="ds-btn ds-btn--icon ds-btn--sm" type="button" aria-label="أقل"><span data-i="minus"></span></button>
+                  <span class="ds-stepper-value">3</span>
+                  <button class="ds-btn ds-btn--icon ds-btn--sm" type="button" aria-label="أكثر"><span data-i="plus"></span></button>
+                </div>
+                <button class="ds-btn ds-btn--team ds-team-a ds-btn--block" type="button"><span data-i="megaphone"></span>أرسل التلميح</button>
+              </div>
+            </div>
+            <div class="dz-phone-cap">الجاسوس (يرى المفتاح)</div>
+          </div>
+          <div>
+            <div class="dz-phone ds-stage">
+              <div class="dz-phone-in">
+                <div class="ds-cluster ds-cluster--between">
+                  <span class="ds-pill ds-pill--team ds-team-a">الأولاد 6</span>
+                  <span class="ds-pill ds-pill--team ds-team-b">البنات 8</span>
+                </div>
+                <div class="ds-center"><span class="ds-clue ds-clue--sm ds-clue--team ds-team-a"><span class="ds-clue-word">صحراء</span><span class="ds-clue-count">3</span></span></div>
+                <div class="ds-spygrid ds-spygrid--sm" id="spyPhone"></div>
+                <button class="ds-btn ds-btn--success ds-btn--block" type="button" id="spyConfirm" disabled><span data-i="check"></span>اختر بطاقة</button>
+                <button class="ds-btn ds-btn--ghost ds-btn--sm ds-btn--block" type="button"><span data-i="hand"></span>نكتفي هذا الدور</button>
+              </div>
+            </div>
+            <div class="dz-phone-cap">لاعب من الفريق صاحب الدور</div>
+          </div>
+          <div>
+            <div class="dz-phone ds-stage">
+              <div class="dz-phone-in ds-spywrap" id="spyOther">
+                <div class="ds-center" style="margin-top: 3rem">
+                  <span class="ds-badge-icon ds-badge-icon--lg ds-float"><span data-i="mask"></span></span>
+                  <h3 style="font-size: var(--fs-xl)">دور الأولاد</h3>
+                  <span class="ds-clue ds-clue--sm ds-clue--team ds-team-a"><span class="ds-clue-word">صحراء</span><span class="ds-clue-count">3</span></span>
+                  <p class="dz-p dz-dim">انتظروا دوركم، وراقبوا ما يكشفون.</p>
+                </div>
+              </div>
+            </div>
+            <div class="dz-phone-cap">الفريق الآخر</div>
+          </div>
+        </div>
+
+        <span class="dz-label">لوحة الحكم: ماذا يحدث الآن، والمفتاح كاملاً، وطريقة التلميح</span>
+        <div class="dz-phones">
+          <div class="ds-card ds-stack" style="width: min(380px, 100%)">
+            <section class="ds-now ds-now--team ds-team-a">
+              <div class="ds-now-status"><svg class="ds-icon"><use href="/icons.svg#users" /></svg><span>الأولاد يخمّنون</span></div>
+              <div class="ds-now-body"><span>التلميح: صحراء · 3</span><span>كُشفت 1 من 4</span></div>
+              <div class="ds-now-actions"><button class="ds-btn ds-btn--sm" type="button"><span data-i="skip"></span>إنهاء دورهم</button></div>
+            </section>
+            <div class="ds-spygrid ds-spygrid--sm" id="spyRef"></div>
+          </div>
+          <div class="ds-card ds-stack" style="width: min(380px, 100%)">
+            <h3 class="ds-card-title"><span data-i="sliders"></span> إعدادات الأسماء السرّية</h3>
+            <span class="dz-label dz-label--ink">التلميح</span>
+            <div class="ds-seg" id="spyMode">
+              <button type="button" data-value="typed" aria-pressed="true"><span data-i="pen"></span>يُكتب على الجوال</button>
+              <button type="button" data-value="voice" aria-pressed="false"><span data-i="megaphone"></span>بالصوت</button>
+            </div>
+            <span class="dz-label dz-label--ink">وقت الجاسوس بالثواني</span>
+            <div class="ds-stepper">
+              <button class="ds-btn ds-btn--icon ds-btn--sm" type="button" aria-label="أقل"><span data-i="minus"></span></button>
+              <span class="ds-stepper-value">60</span>
+              <button class="ds-btn ds-btn--icon ds-btn--sm" type="button" aria-label="أكثر"><span data-i="plus"></span></button>
+            </div>
+            <span class="dz-label dz-label--ink">الجواسيس</span>
+            <div class="ds-cluster">
+              <span class="ds-player ds-team-a"><span class="ds-avatar">س</span><span class="ds-player-name">سامر</span><svg class="ds-icon ds-player-mark"><use href="/icons.svg#eye" /></svg></span>
+              <span class="ds-player ds-team-b"><span class="ds-avatar">ل</span><span class="ds-player-name">ليلى</span><svg class="ds-icon ds-player-mark"><use href="/icons.svg#eye" /></svg></span>
+              <button class="ds-btn ds-btn--sm" type="button"><span data-i="dice"></span>قرعة</button>
+            </div>
+            <button class="ds-btn ds-btn--primary ds-btn--block" type="button"><span data-i="play"></span>ابدأ خريطة جديدة</button>
+          </div>
+        </div>
+
+        <span class="dz-label">قائمة الألعاب بعد إضافتها: ست بطاقات، والجديدة بلون <bdi>ds-game-tile--bubble</bdi></span>
+        <div class="dz-tv ds-stage ds-scaled">
+          <div class="ds-tvlayer">
+            <h3 class="ds-title"><span data-i="gamepad"></span> سهرة الألعاب</h3>
+            <div class="ds-game-row" style="--cols: 3">
+              <div class="ds-game-tile" style="--i: 0"><span class="ds-game-tile-art"><span data-i="hexagon"></span></span><span class="ds-game-tile-name">حروف مع حسين</span><span class="ds-game-tile-tag">أسئلة وأجراس</span></div>
+              <div class="ds-game-tile ds-game-tile--coral" style="--i: 1"><span class="ds-game-tile-art"><span data-i="hush"></span></span><span class="ds-game-tile-name">الكلمة الممنوعة</span><span class="ds-game-tile-tag">شرح بالكلام</span></div>
+              <div class="ds-game-tile ds-game-tile--mint" style="--i: 2"><span class="ds-game-tile-art"><span data-i="eye"></span></span><span class="ds-game-tile-name">في بينا غريب</span><span class="ds-game-tile-tag">كلمة واحدة وغريب</span></div>
+              <div class="ds-game-tile ds-game-tile--grape" style="--i: 3"><span class="ds-game-tile-art"><span data-i="mask"></span></span><span class="ds-game-tile-name">الجواب المخادع</span><span class="ds-game-tile-tag">اخدع أصحابك</span></div>
+              <div class="ds-game-tile ds-game-tile--sky" style="--i: 4"><span class="ds-game-tile-art"><span data-i="brush"></span></span><span class="ds-game-tile-name">خربشة</span><span class="ds-game-tile-tag">ارسم ولا تتكلّم</span></div>
+              <div class="ds-game-tile ds-game-tile--bubble is-active" style="--i: 5"><span class="ds-game-tile-art"><span data-i="lock"></span></span><span class="ds-game-tile-name">الأسماء السرّية</span><span class="ds-game-tile-tag">تلميح بكلمة واحدة</span></div>
             </div>
           </div>
         </div>
@@ -1715,6 +1871,7 @@
       $("toastBtn").onclick = () => toast("صح +1، الكلمة التالية", "check");
       $("shakeBtn").onclick = () => replay($("foulBanner"), "ds-shake");
       $("modalBtn").onclick = () => $("modal").classList.add("is-open");
+      $("galleryDemo").onclick = () => $("galleryDialog").showModal();
       $("modal").addEventListener("click", (e) => {
         if (e.target === $("modal") || e.target.closest("[data-close]")) $("modal").classList.remove("is-open");
       });
@@ -1973,6 +2130,105 @@
             cells[12].classList.add("is-selected");
           };
         });
+
+      // الأسماء السرّية: نموذج حيّ (الترشيح من جوال اللاعب، والكشف على التلفاز والجوالات معاً)
+      {
+        const WORDS = "نخلة قمر بحر جمل خيمة ذهب قهوة سيف عسل نجمة جسر رمل بئر قناع مطر بوصلة صقر تاج ليل سفينة ساعة ريشة دلة مرآة قطار".split(" ");
+        const KIND = "a b a a n b k a n b n a b n a b n a b b n a b n a".split(" ");
+        const KIND_CLASS = { a: "ds-spycard--a", b: "ds-spycard--b", n: "ds-spycard--neutral", k: "ds-spycard--black" };
+        const MARK = { a: "check", b: "check", n: "", k: "ban" };
+        let open, pick;
+        const card = (i, { key, button } = {}) => {
+          const el = document.createElement(button ? "button" : "div");
+          if (button) el.type = "button";
+          el.className = "ds-spycard";
+          const shown = key || open.has(i);
+          if (shown) el.classList.add(KIND_CLASS[KIND[i]]);
+          if (open.has(i)) el.classList.add(key ? "is-gone" : "is-open");
+          if (button) {
+            el.disabled = open.has(i);
+            el.setAttribute("aria-pressed", String(pick === i));
+            el.onclick = () => { pick = pick === i ? null : i; draw(); };
+          } else if (pick === i && !key) el.classList.add("is-picked");
+          if (shown && MARK[KIND[i]]) el.insertAdjacentHTML("beforeend", `<span class="ds-spycard-mark">${iconHTML(MARK[KIND[i]])}</span>`);
+          const w = document.createElement("span");
+          w.className = "ds-spycard-word";
+          w.textContent = WORDS[i];
+          el.append(w);
+          if (pick === i && !key) el.insertAdjacentHTML("beforeend", `<span class="ds-spycard-votes"><span class="ds-avatar ds-team-a">ه</span></span>`);
+          return el;
+        };
+        const fill = (id, opts) => {
+          $(id).replaceChildren(...WORDS.map((_, i) => card(i, opts)));
+          if (last) $(id).children[last.i].classList.add(last.ok ? "is-right" : "is-wrong");
+        };
+        // كل شبكة داخل ds-spywrap كي يظهر إشعار النتيجة فوقها
+        const wraps = ["spyTv", "spyPhone", "spyKey", "spyRef"].map((id) => {
+          const w = document.createElement("div");
+          w.className = "ds-spywrap";
+          $(id).before(w);
+          w.append($(id));
+          return w;
+        });
+        wraps.push($("spyOther"));
+        let last = null, timer = 0;
+        function announce(i) {
+          const k = KIND[i];
+          const ok = k === "a";
+          last = { i, ok };
+          const word = `«${WORDS[i]}»`;
+          const [tone, ico, title, sub] = ok
+            ? ["success", "check", `صح! ${word} للأولاد`, "تابعوا التخمين"]
+            : k === "k"
+              ? ["danger", "ban", `البطاقة السوداء! ${word}`, "فاز البنات"]
+              : ["danger", "close", `خطأ! ${word} ${k === "b" ? "للبنات" : "محايدة"}`, "انتهى دور الأولاد"];
+          wraps.forEach((w, n) => {
+            w.querySelector(".ds-spyresult")?.remove();
+            const r = document.createElement("div");
+            r.className = "ds-spyresult" + (n ? " ds-spyresult--sm" : "");
+            r.innerHTML = `<div class="ds-banner ds-banner--${tone}"><span class="ds-banner-icon">${iconHTML(ico)}</span><span class="ds-banner-text"><span></span><span class="ds-banner-sub"></span></span></div>`;
+            r.querySelector(".ds-banner-text > span").textContent = title;
+            r.querySelector(".ds-banner-sub").textContent = sub;
+            w.append(r);
+          });
+          clearTimeout(timer);
+          timer = setTimeout(() => {
+            wraps.forEach((w) => w.querySelector(".ds-spyresult")?.remove());
+            last = null;
+            draw();
+          }, 2600);
+        }
+        function draw() {
+          fill("spyTv");
+          fill("spyPhone", { button: true });
+          fill("spyKey", { key: true });
+          fill("spyRef", { key: true });
+          const left = (k) => KIND.filter((x, i) => x === k && !open.has(i)).length;
+          $("spyLeftA").textContent = left("a");
+          $("spyLeftB").textContent = left("b");
+          const c = $("spyConfirm");
+          c.disabled = pick == null;
+          c.innerHTML = pick == null ? `${iconHTML("check")}اختر بطاقة` : `${iconHTML("check")}أكّد: ${WORDS[pick]}`;
+        }
+        $("spyConfirm").onclick = () => {
+          if (pick == null) return;
+          const i = pick;
+          open.add(i);
+          pick = null;
+          announce(i);
+          draw();
+        };
+        $("spyReset").onclick = () => {
+          clearTimeout(timer);
+          last = null;
+          wraps.forEach((w) => w.querySelector(".ds-spyresult")?.remove());
+          open = new Set([0, 3]);
+          pick = 2;
+          draw();
+        };
+        segmented($("spyMode"));
+        $("spyReset").onclick();
+      }
 
       $("winReplay").onclick = () => {
         replay($("winTitle"), "ds-pop-in");

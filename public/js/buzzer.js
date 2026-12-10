@@ -20,6 +20,9 @@ import { initTabooPhone, renderTabooPhone } from "/js/phone-taboo.js";
 import { initGhareebPhone, renderGhareebPhone, hideGhareebDock } from "/js/phone-ghareeb.js";
 import { initFibPhone, renderFibPhone } from "/js/phone-fib.js";
 import { initDrawPhone, renderDrawPhone, hideDrawPhone } from "/js/phone-draw.js";
+import { initCodenamesPhone, renderCodenamesPhone } from "/js/phone-codenames.js";
+import { initPhotosPhone, renderPhotosPhone } from "/js/phone-photos.js";
+import { PHOTO_GAMES } from "/shared/photos.js";
 
 window.__appStarted = true; // انظر /js/diag.js
 
@@ -107,6 +110,8 @@ const el = {
   ghareeb: document.getElementById("ghareebPhone"),
   fib: document.getElementById("fibPhone"),
   draw: document.getElementById("drawPhone"),
+  codenames: document.getElementById("codenamesPhone"),
+  photos: document.getElementById("photosPhone"),
 };
 const ringCtl = ring(el.ring);
 
@@ -140,6 +145,24 @@ initGhareebPhone({
   sfx,
   getState: () => snap?.state,
   remainingMs: (t) => remainingMs(t, link.serverOffset),
+});
+
+initCodenamesPhone({
+  me: ME,
+  myTeam: () => myTeam(),
+  sendRaw: (m) => link.sendRaw(m),
+  sfx,
+  getState: () => snap?.state,
+  remainingMs: (t) => remainingMs(t, link.serverOffset),
+});
+
+initPhotosPhone({
+  me: ME,
+  myTeam: () => myTeam(),
+  sendRaw: (m) => link.sendRaw(m),
+  sfx,
+  getState: () => snap?.state,
+  now: () => Date.now() + link.serverOffset,
 });
 
 initFibPhone({
@@ -591,6 +614,24 @@ function render() {
     show(el.stage, false);
     if (el.stats) show(el.stats, false);
     renderFibPhone(state);
+    return;
+  }
+
+  const codenamesOn = game === "codenames" && !inJoin && joined();
+  show(el.codenames, codenamesOn);
+  if (codenamesOn) {
+    show(el.stage, false);
+    if (el.stats) show(el.stats, false);
+    renderCodenamesPhone(state);
+    return;
+  }
+
+  const photosOn = !!PHOTO_GAMES[game] && !inJoin && joined();
+  show(el.photos, photosOn);
+  if (photosOn) {
+    show(el.stage, false);
+    if (el.stats) show(el.stats, false);
+    renderPhotosPhone(state);
     return;
   }
 

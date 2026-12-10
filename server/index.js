@@ -30,6 +30,10 @@ import { createDrawChannel } from "./draw-channel.js";
 import { pickDescriber } from "../shared/taboo.js";
 import { pickDrawPlayer, DRAW_ACTIVE } from "../shared/draw.js";
 import { createDrawDealer, listDrawPacks, loadDrawPack, saveDrawPack, deleteDrawPack, parseDrawWords } from "./draw-words.js";
+import { listCodenamesPacks, loadCodenamesPack, saveCodenamesPack, deleteCodenamesPack, parseCodenamesWords, dealCodenames } from "./codenames-words.js";
+import { isCodenamesSpy, codenamesLeft } from "../shared/codenames.js";
+import { PHOTO_MODES, PHOTO_GAMES, photoDeadline, photoTiles, shiftPhotoGame, clonePhotos } from "../shared/photos.js";
+import { PHOTOS_IMAGES, photoPacks, photoPool, photoQueue, photoPick, photoTileOrder, photoCredits } from "./photos-bank.js";
 import { startTunnel } from "./tunnel.js";
 import { UPDATE_EXIT, currentVersion, checkLatest, download as downloadUpdate, lastResult } from "./updater.js";
 import { listTabooPacks, loadTaboo, saveTaboo, deleteTaboo, buildTabooDeck, parseTaboo } from "./taboo-packs.js";
@@ -119,11 +123,15 @@ const PATHS = {
   "/taboo-packs": "public/taboo-packs.html",
   "/draw-words": "public/draw-words.html",
   "/draw-words.html": "public/draw-words.html",
+  "/codenames-words": "public/codenames-words.html",
+  "/codenames-words.html": "public/codenames-words.html",
   "/ghareeb-words": "public/ghareeb-words.html",
   "/ghareeb-words.html": "public/ghareeb-words.html",
   "/fib-questions": "public/fib-questions.html",
   "/fib-questions.html": "public/fib-questions.html",
   "/design": "public/design.html",
+  "/photo-credits": "public/photo-credits.html",
+  "/photo-credits.html": "public/photo-credits.html",
   "/presets.html": "public/presets.html",
 };
 
@@ -240,6 +248,21 @@ function loadSavedState(board) {
     st.ghareeb = { ...fresh.ghareeb, ...(saved.ghareeb || {}) };
     st.fib = { ...fresh.fib, ...(saved.fib || {}) };
     st.draw = { ...fresh.draw, ...(saved.draw || {}) };
+    st.codenames = { ...fresh.codenames, ...(saved.codenames || {}) };
+    st.photos = clonePhotos(saved.photos);
+    // مباراة صور كانت تجري: تُستأنف موقوفة (الحكم يضغط «استئناف»)
+    {
+      const savedAt = Number(JSON.parse(fs.readFileSync(STATE_FILE, "utf8"))?.savedAt) || Date.now();
+      for (const m of PHOTO_MODES) {
+        const g = st.photos[m];
+        if (!g.pausedAt && ["rapid", "reveal", "answer"].includes(g.phase)) g.pausedAt = savedAt;
+      }
+    }
+    // وقت جاسوس «الأسماء السرّية» كان يجري: يُستأنف موقوفاً بما تبقّى منه
+    if (st.codenames.timer?.running) {
+      const savedAt = Number(JSON.parse(fs.readFileSync(STATE_FILE, "utf8"))?.savedAt) || Date.now();
+      st.codenames.timer = { running: false, total: st.codenames.timer.total, endsAt: 0, remaining: Math.max(1000, st.codenames.timer.endsAt - savedAt) };
+    }
     // دور «خربشة» كان جارياً: يُستأنف موقوفاً بما تبقّى من وقته
     if (st.draw.timer?.running) {
       const savedAt = Number(JSON.parse(fs.readFileSync(STATE_FILE, "utf8"))?.savedAt) || Date.now();
@@ -371,7 +394,7 @@ function isHostComputer(req) {
 }
 
 /** صفحات الإدارة أونلاين: كلمة سر (يطلبها المتصفح بنفسه). القوائم بلا محتوى تبقى للحكم. */
-const OPEN_ADMIN_LISTS = new Set(["/api/presets", "/api/taboo/packs", "/api/ghareeb/packs", "/api/fib/packs", "/api/draw/packs"]);
+const OPEN_ADMIN_LISTS = new Set(["/api/presets", "/api/taboo/packs", "/api/ghareeb/packs", "/api/fib/packs", "/api/draw/packs", "/api/codenames/packs"]);
 function adminAllowed(req, res, pathname) {
   if (!ONLINE) return true;
   if (req.method === "GET" && OPEN_ADMIN_LISTS.has(pathname)) return true;
@@ -527,6 +550,34 @@ function drawFor(st, client) {
   return { ...d, choices: [], card: d.card ? { level: d.card.level } : null };
 }
 
+/**
+ * سرّية «الأسماء السرّية»: نوع البطاقة المخفية (المفتاح) للحكم وللجاسوسين وحدهم.
+ * غيرهم يرى نوع ما كُشف فقط. بعد نهاية اللعبة يُكشف المفتاح للجميع.
+ */
+function codenamesFor(st, client) {
+  const c = st.codenames;
+  if (!c?.cards?.length || c.phase === "over" || client?.meta?.role === "referee") return c;
+  if (client?.meta?.role === "player" && isCodenamesSpy(st, client.meta.playerId)) return c;
+  // عدد الكلمات الباقية لكل فريق معلن (يُرى على البطاقات المطبوعة أيضاً)، والمواقع سرّية
+  return { ...c, left: codenamesLeft(c), cards: c.cards.map((k) => (k.open ? k : { word: k.word, kind: null, open: false, by: null })) };
+}
+
+/**
+ * سرّية ألعاب الصور: الجواب وأسماؤه البديلة للحكم وحده حتى تُكشف الصورة (مرحلة النتيجة).
+ * وفي «قطعة قطعة» لا تُرسل الصورة نفسها قبل الكشف إلا للحكم والتلفاز (الجوال لا يعرضها).
+ * طابورا الأجوبة لا يُرسلان لغير الحكم.
+ */
+function photosFor(st, client) {
+  const p = st.photos;
+  if (!p || client?.meta?.role === "referee") return p;
+  const hide = (g) => {
+    const open = g.phase === "result" || g.phase === "end";
+    const photo = g.photo && !open ? { ...g.photo, answer: "", aliases: [] } : g.photo;
+    return { ...g, queue: [], second: [], left: g.queue?.length || 0, photo };
+  };
+  return Object.fromEntries(PHOTO_MODES.map((m) => [m, p[m] ? hide(p[m]) : p[m]]));
+}
+
 /** نسخة الحالة المرسلة لجهاز معيّن (بحسب دوره). */
 function stateFor(room, client) {
   const st0 = room.state;
@@ -534,8 +585,10 @@ function stateFor(room, client) {
   const ghareeb = ghareebFor(st0, client);
   const fib = fibFor(st0, client);
   const draw = drawFor(st0, client);
-  if (taboo !== st0.taboo || ghareeb !== st0.ghareeb || fib !== st0.fib || draw !== st0.draw) {
-    return stateForHuroof({ ...st0, taboo, ghareeb, fib, draw }, client);
+  const codenames = codenamesFor(st0, client);
+  const photos = photosFor(st0, client);
+  if (taboo !== st0.taboo || ghareeb !== st0.ghareeb || fib !== st0.fib || draw !== st0.draw || codenames !== st0.codenames || photos !== st0.photos) {
+    return stateForHuroof({ ...st0, taboo, ghareeb, fib, draw, codenames, photos }, client);
   }
   return stateForHuroof(st0, client);
 }
@@ -602,6 +655,8 @@ function scheduleTimer(room) {
   scheduleTabooTimer(room);
   scheduleFibTimer(room);
   scheduleDrawTimer(room);
+  scheduleCodenamesTimer(room);
+  schedulePhotosTimer(room);
   if (room.timerHandle) {
     clearTimeout(room.timerHandle);
     room.timerHandle = null;
@@ -624,7 +679,104 @@ const UNDOABLE = new Set([
   "reset", "shuffle", "declareWinner", "setLetter", "playerRemove", "playerSetTeam",
   "tabooRight", "tabooSkip", "tabooPass", "tabooFoul", "tabooNew", "tabooAdjust", "nightReset",
   "drawRight", "drawWrong", "drawFoul", "drawNew", "drawAdjust", "drawAccept",
+  "codenamesNew", "codenamesConfirm", "codenamesPass", "codenamesClue",
+  "photosRight", "photosWrong", "photosSkip", "photosReveal", "photosReset",
 ]);
+
+/** مؤقّت ألعاب الصور: نهاية مهلة الإجابة، ودور «سمّيها»، وفرصة الضغط الأخيرة. */
+function schedulePhotosTimer(room) {
+  clearTimeout(room.photosHandle);
+  room.photosHandle = null;
+  const mode = PHOTO_GAMES[room.state.game];
+  const g = mode && room.state.photos?.[mode];
+  const at = g ? photoDeadline(g) : 0;
+  if (!at) return;
+  room.photosHandle = setTimeout(() => {
+    room.photosHandle = null;
+    handleAction(room, { type: "photosTick", payload: { mode } });
+  }, Math.max(0, at - Date.now()) + 40);
+}
+
+/** يجهّز ألعاب الصور: الوقت، والطابور، والصورة التالية وترتيب قطعها. */
+function preparePhotos(room, type, payload) {
+  const mode = PHOTO_MODES.includes(payload.mode) ? payload.mode : PHOTO_GAMES[room.state.game];
+  const clean = { ...payload, mode, now: Date.now() };
+  for (const k of ["queue", "second", "photo", "tiles", "poolSize"]) delete clean[k];
+  const g = mode && room.state.photos?.[mode];
+  if (!g) return clean;
+  room.photosSeen ||= new Set(); // أجوبة عُرضت في السهرة (لا تتكرر حتى تنفد)
+  room.photosShots ||= new Map(); // لقطات عُرضت لكل جواب
+  const pick = (id, cfg) => {
+    const photo = photoPick(id, cfg.audience, room.photosShots);
+    if (!photo) return {};
+    room.photosSeen.add(id);
+    const tiles = mode === "pieces" ? photoTiles(photo.focus, cfg.grid, photoTileOrder(cfg.grid)) : undefined;
+    return { photo, tiles };
+  };
+  switch (type) {
+    case "photosConfig": {
+      const audience = payload.audience || g.config.audience;
+      const packs = Array.isArray(payload.packs) ? payload.packs : g.config.packs;
+      return { ...clean, poolSize: photoPool(mode, audience, packs).length };
+    }
+    case "photosStart": {
+      const cfg = g.config;
+      const q = photoQueue(mode, cfg.audience, cfg.packs, { rounds: cfg.rounds, seen: room.photosSeen });
+      if (!q?.queue.length) return clean;
+      return { ...clean, ...q, ...pick(q.queue[0], cfg) };
+    }
+    case "photosRight":
+    case "photosSkip":
+    case "photosNext": {
+      // في لعبتي الجرس «صح» تكشف الصورة فقط، والتالية تأتي مع «التالي»
+      if (type !== "photosNext" && g.phase !== "rapid") return clean;
+      const next = g.phase === "handoff" ? g.second[0] : g.queue[0];
+      return next ? { ...clean, ...pick(next, g.config) } : clean;
+    }
+    default:
+      return clean;
+  }
+}
+
+/** مؤقّت جاسوس «الأسماء السرّية»: انتهى وقته ولم يُعطِ تلميحاً ← الدور للخصم. */
+function scheduleCodenamesTimer(room) {
+  clearTimeout(room.codenamesHandle);
+  room.codenamesHandle = null;
+  const t = room.state.codenames?.timer;
+  if (!t?.running || !t.endsAt) return;
+  room.codenamesHandle = setTimeout(() => {
+    room.codenamesHandle = null;
+    if (!room.state.codenames?.timer?.running) return;
+    handleAction(room, { type: "codenamesTimerEnd" });
+  }, Math.max(0, t.endsAt - Date.now()) + 60);
+}
+
+/** يجهّز العشوائية لإجراءات «الأسماء السرّية» (الخريطة والفريق البادئ وقرعة الجاسوس). */
+function prepareCodenames(room, type, payload) {
+  const st = room.state;
+  const clean = { ...payload };
+  for (const k of ["cards", "startTeam", "spy"]) delete clean[k];
+  switch (type) {
+    case "codenamesNew":
+      // ذاكرة السهرة: لا تتكرر كلمة حتى تنفد كلمات المجموعات المفعّلة
+      room.codenamesSeen ||= new Set();
+      return { ...clean, ...(dealCodenames(st.codenames.packs, { linked: st.codenames.linked !== false, seen: room.codenamesSeen }) || {}) };
+    case "codenamesSpy": {
+      const team = payload.team === "b" ? "b" : "a";
+      if (payload.random) {
+        const online = new Set(onlinePlayerIds(room));
+        const pool = Object.values(st.players || {}).filter((pl) => !pl.pseudo && pl.team === team && online.has(pl.id));
+        const cur = st.codenames.spies?.[team]?.id;
+        const choices = pool.length > 1 ? pool.filter((pl) => pl.id !== cur) : pool;
+        const pick = choices.length ? choices[crypto.randomInt(choices.length)] : null;
+        return { ...clean, team, spy: pick ? { id: pick.id } : undefined };
+      }
+      return { ...clean, team, spy: payload.spy?.id ? { id: String(payload.spy.id) } : null };
+    }
+    default:
+      return clean;
+  }
+}
 
 /** مؤقّت «خربشة»: اختيار الكلمة، ثم الرسم، ثم فرصة الخصم. */
 function scheduleDrawTimer(room) {
@@ -857,6 +1009,17 @@ function handleAction(room, action) {
       const remaining = Math.max(1000, then.timer.endsAt - (room.undoAt.get(prev) || Date.now()));
       prev = { ...prev, draw: { ...then, phase: "paused", pausedFrom: then.phase, timer: { running: false, total: then.timer.total, endsAt: 0, remaining } } };
     }
+    // ووقت جاسوس «الأسماء السرّية» يعود بما كان تبقّى له
+    const spy = prev.codenames?.timer;
+    if (spy?.running) {
+      const remaining = Math.max(1000, spy.endsAt - (room.undoAt.get(prev) || Date.now()));
+      prev = { ...prev, codenames: { ...prev.codenames, timer: { ...spy, endsAt: Date.now() + remaining } } };
+    }
+    // وألعاب الصور تعود بأوقاتها (الكشف ومهلة الإجابة والأقفال) مزاحة بما مضى منذ القرار
+    if (prev.photos) {
+      const delta = Math.max(0, Date.now() - (room.undoAt.get(prev) || Date.now()));
+      prev = { ...prev, photos: Object.fromEntries(PHOTO_MODES.map((m) => [m, prev.photos[m] && !prev.photos[m].pausedAt ? shiftPhotoGame(prev.photos[m], delta) : prev.photos[m]])) };
+    }
     room.state = { ...prev, players: { ...prev.players, ...room.state.players }, rev: room.state.rev + 1 };
     room.state.log = [{ at: Date.now(), text: "تراجع عن آخر قرار", tone: "warn", icon: "undo" }, ...(prev.log || [])].slice(0, 40);
     syncDraw(room);
@@ -879,6 +1042,16 @@ function handleAction(room, action) {
   // «خربشة»: الكلمات والرسّام والمجيب
   if (typeof type === "string" && type.startsWith("draw")) {
     action = { ...action, payload: prepareDraw(room, type, payload) };
+  }
+
+  // «الأسماء السرّية»: الخريطة وقرعة الجاسوس
+  if (typeof type === "string" && type.startsWith("codenames")) {
+    action = { ...action, payload: prepareCodenames(room, type, payload) };
+  }
+
+  // ألعاب الصور: الطابور والصورة التالية والوقت
+  if (typeof type === "string" && type.startsWith("photos")) {
+    action = { ...action, payload: preparePhotos(room, type, payload) };
   }
 
   // «في بينا غريب»: الكلمات والغريب والدور التالي
@@ -982,7 +1155,32 @@ function serveFile(res, absPath) {
   });
 }
 
-/** مواضيع «الكلمة الممنوعة»: قائمة، قراءة، حفظ، حذف. */
+/** مجموعات «الأسماء السرّية»: قائمة، قراءة، حفظ، حذف. */
+async function handleCodenamesApi(req, res, pathname, url) {
+  try {
+    if (pathname === "/api/codenames/packs" && req.method === "GET") {
+      return json(res, 200, { ok: true, packs: listCodenamesPacks() });
+    }
+    if (pathname === "/api/codenames/get" && req.method === "GET") {
+      return json(res, 200, { ok: true, ...loadCodenamesPack(url.searchParams.get("id") || "") });
+    }
+    if (req.method !== "POST") return json(res, 405, { ok: false, error: "POST فقط" });
+    const body = JSON.parse((await readBody(req)) || "{}");
+    if (pathname === "/api/codenames/save") {
+      const data = typeof body.text === "string" ? parseCodenamesWords(body.text) : { icon: body.icon, entries: body.entries || body.words || [] };
+      return json(res, 200, { ok: true, ...saveCodenamesPack(body.id, { icon: body.icon ?? data.icon, entries: data.entries }) });
+    }
+    if (pathname === "/api/codenames/delete") {
+      deleteCodenamesPack(body.id);
+      return json(res, 200, { ok: true });
+    }
+    return json(res, 404, { ok: false, error: "غير موجود" });
+  } catch (err) {
+    return json(res, 400, { ok: false, error: err.message });
+  }
+}
+
+/** مواضيع «خربشة»: قائمة، قراءة، حفظ، حذف. */
 async function handleDrawApi(req, res, pathname, url) {
   try {
     if (pathname === "/api/draw/packs" && req.method === "GET") {
@@ -1361,7 +1559,23 @@ const server = http.createServer((req, res) => {
     return json(res, 200, countsFromBank(room?.bank || buildBankFromPresets([])));
   }
 
-  if (/^\/api\/(presets|taboo|ghareeb|fib|draw)(\/|$)/.test(pathname) && !adminAllowed(req, res, pathname)) return;
+  if (/^\/api\/(presets|taboo|ghareeb|fib|draw|codenames)(\/|$)/.test(pathname) && !adminAllowed(req, res, pathname)) return;
+
+  // ألعاب الصور: الأقسام المتاحة لكل لعبة ومجموعة، وحقوق الصور (قراءة فقط)
+  if (pathname === "/api/photos/packs") {
+    const q = new URL(req.url, "http://x").searchParams;
+    const mode = PHOTO_MODES.includes(q.get("mode")) ? q.get("mode") : "blur";
+    const audience = q.get("audience") === "enthusiast" ? "enthusiast" : "general";
+    return json(res, 200, { mode, audience, packs: photoPacks(mode, audience) });
+  }
+  if (pathname === "/api/photos/credits") {
+    return json(res, 200, photoCredits());
+  }
+
+  if (pathname.startsWith("/api/codenames")) {
+    handleCodenamesApi(req, res, pathname, new URL(req.url, "http://x"));
+    return;
+  }
 
   if (pathname.startsWith("/api/presets")) {
     handlePresetsApi(req, res, pathname, new URL(req.url, "http://x"));
@@ -1451,6 +1665,12 @@ const server = http.createServer((req, res) => {
   const publicAbs = safeJoin(path.join(ROOT, "public"), rel);
   if (publicAbs && fs.existsSync(publicAbs) && fs.statSync(publicAbs).isFile()) {
     return serveFile(res, publicAbs);
+  }
+
+  // صور ألعاب الصور: presets/الصور/images/
+  if (segments[0] === "photos" && segments.length === 2) {
+    const abs = safeJoin(PHOTOS_IMAGES, decodeURIComponent(segments[1]));
+    if (abs && fs.existsSync(abs) && fs.statSync(abs).isFile()) return serveFile(res, abs);
   }
 
   if (segments[0] === "shared" || rel === "data/board.json") {
@@ -1639,6 +1859,40 @@ wss.onconnection = (conn, req) => {
         handleAction(room, {
           type: msg.t,
           payload: { playerId: conn.meta.playerId, index: Number(msg.index) || 0, text: String(msg.text || "").slice(0, 100) },
+        });
+        break;
+      }
+
+      // ألعاب الصور: جرس لاعب (المحرّك يحسم أول ضغطة وقفل الفريق)
+      case "photosRing": {
+        if (!room || conn.meta.role !== "player") return;
+        const mode = PHOTO_GAMES[room.state.game];
+        if (!mode || !room.state.players?.[conn.meta.playerId]) return;
+        if (Date.now() - (conn.photosAt || 0) < 250) return;
+        conn.photosAt = Date.now();
+        handleAction(room, { type: "photosRing", payload: { mode, playerId: conn.meta.playerId } });
+        break;
+      }
+
+      // «الأسماء السرّية»: تلميح الجاسوس، وترشيح البطاقة وتأكيدها و«نكتفي» من لاعبي الفريق
+      // (المحرّك يتحقّق من الفريق والدور ومن هو الجاسوس)
+      case "codenamesClue":
+      case "codenamesVote":
+      case "codenamesConfirm":
+      case "codenamesPass": {
+        if (!room || conn.meta.role !== "player" || room.state.game !== "codenames") return;
+        if (!room.state.players?.[conn.meta.playerId]) return;
+        if (Date.now() - (conn.codenamesAt || 0) < 150) return;
+        conn.codenamesAt = Date.now();
+        handleAction(room, {
+          type: msg.t,
+          payload: {
+            playerId: conn.meta.playerId,
+            i: Number(msg.i),
+            n: Number(msg.n),
+            word: String(msg.word || "").slice(0, 40),
+            count: Number(msg.count),
+          },
         });
         break;
       }

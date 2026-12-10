@@ -37,6 +37,10 @@ export const DRAW_COLORS = [
   { name: "وردي", value: "#f27bb0" },
 ];
 
+/** ألوان الأفاتار (public/js/avatar.js): البشرة والشعر ثابتة في كل الثيمات كي يبقى الشخص نفسه على كل جهاز. */
+export const AVATAR_SKINS = ["#ffe1c9", "#f7c9a0", "#e7a777", "#c98552", "#9a5e38", "#6a3e26"];
+export const AVATAR_HAIRS = ["#2f2536", "#4b2f24", "#7b4a2b", "#b0773f", "#efc766", "#d4642c", "#bdb7c9"];
+
 /** الألوان الأساسية لكل ثيم. المفاتيح نفسها في COLOR_THEMES (shared/colors.js). */
 export const DS_THEMES = {
   hussein: {
@@ -158,6 +162,17 @@ export function themeVars(themeOrName = DEFAULT_THEME) {
   // ورقة الرسم وألوانه
   v["--draw-paper"] = DRAW_PAPER;
   DRAW_COLORS.forEach((c, i) => (v[`--draw-${i + 1}`] = c.value));
+  // الأفاتار: البشرة (لمعة خفيفة وظل ناعم) والشعر (لمعة وظل أعمق للحواجب)
+  AVATAR_SKINS.forEach((c, i) => {
+    v[`--skin-${i + 1}`] = c;
+    v[`--skin-${i + 1}-hi`] = shift(c, 0.06, 0.7);
+    v[`--skin-${i + 1}-side`] = shift(c, -0.09, 1.1);
+  });
+  AVATAR_HAIRS.forEach((c, i) => {
+    v[`--hair-${i + 1}`] = c;
+    v[`--hair-${i + 1}-hi`] = shift(c, 0.13, 0.8);
+    v[`--hair-${i + 1}-side`] = shift(c, -0.16, 1.05);
+  });
   Object.assign(v, teamVars(t.teams));
   return v;
 }
