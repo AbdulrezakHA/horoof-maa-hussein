@@ -189,7 +189,8 @@ def main():
                     entry["aliases"].append(x.strip())
         name = f"{next_num}.webp"
         next_num += 1
-        variant = {"file": name, "audience": audience, "focus": focus, "title": r["ملف"], "author": r["المصوّر"], "license": r["الرخصة"]}
+        # sha1 الأصل: صفحة بنك الصور تمحوه من .hashes.json عند حذف الصورة، فيمكن إضافتها من جديد
+        variant = {"file": name, "audience": audience, "focus": focus, "title": r["ملف"], "author": r["المصوّر"], "license": r["الرخصة"], "sha1": digest}
         if r.get("المصدر"):
             variant["source"] = r["المصدر"]
         if r.get("رابط الرخصة"):

@@ -19,6 +19,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { photoAnswers, photoPacks, photoPool, photoQueue, photoPick, photoSelection, PHOTO_PACK_MIN, PHOTOS_IMAGES } from "../server/photos-bank.js";
 import { photoTiles } from "../shared/photos.js";
+import { createPhotosAdmin } from "../server/photos-admin.js";
+import os from "node:os";
 
 const PORT = process.argv[2] || 3111;
 const BASE = `http://127.0.0.1:${PORT}`;
@@ -1726,6 +1728,40 @@ async function main() {
 
     const credits = await (await fetch(BASE + "/api/photos/credits")).json();
     check("صفحة حقوق الصور", credits.length >= 1000 && (await fetch(BASE + "/photo-credits")).ok);
+
+    // صفحة بنك الصور: تعمل على نسخة مؤقتة من الكتالوج، فلا تمسّ البنك الحقيقي
+    const bank = await (await fetch(BASE + "/api/photos/bank")).json();
+    check("بنك الصور: الصفحة والقائمة", (await fetch(BASE + "/photos-bank")).ok && bank.ok && bank.answers.length === photoAnswers().length);
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "photos-bank-"));
+    try {
+      fs.mkdirSync(path.join(tmp, "images"));
+      const sample = photoAnswers().slice(0, 3).map((a) => ({ ...a, variants: a.variants.slice(0, 1) }));
+      fs.writeFileSync(path.join(tmp, "catalog.json"), JSON.stringify(sample, null, 1));
+      for (const a of sample) fs.copyFileSync(path.join(PHOTOS_IMAGES, a.variants[0].file), path.join(tmp, "images", a.variants[0].file));
+      const admin = createPhotosAdmin(tmp);
+      const throws = (fn) => { try { fn(); return false; } catch { return true; } };
+      check("بنك الصور: جواب مكرر مرفوض", throws(() => admin.save({ answer: sample[0].answer, category: "س" })));
+      const made = admin.save({ answer: "جواب اختبار البنك", category: sample[0].category, aliases: "اسم آخر، جواب اختبار البنك" });
+      check("بنك الصور: جواب جديد بلا صور", made.variants.length === 0 && made.aliases.length === 1 && made.family === sample[0].family);
+      const webp = fs.readFileSync(path.join(PHOTOS_IMAGES, sample[0].variants[0].file));
+      check("بنك الصور: غير WebP مرفوض", throws(() => admin.addShot(made.id, { image: Buffer.from("not an image").toString("base64") })));
+      check("بنك الصور: صورة WebP صحيحة تُقبل", throws(() => admin.addShot(made.id, { image: webp.toString("base64"), sha1: "a".repeat(40) })) === false);
+      const shot = admin.list().answers.find((a) => a.id === made.id).variants[0];
+      check("بنك الصور: إضافة صورة بأهم قطعة ومجموعة", shot && shot.focus === 5 && shot.audience === "general" && fs.existsSync(path.join(tmp, "images", shot.file)));
+      check("بنك الصور: نفس الأصل مرة ثانية مرفوض", throws(() => admin.addShot(made.id, { image: webp.toString("base64"), sha1: "a".repeat(40) })));
+      const upd = admin.updateShot(made.id, shot.file, { audience: "enthusiast", focus: 15 });
+      check("بنك الصور: تعديل الصورة", upd.variants[0].audience === "enthusiast" && upd.variants[0].focus === 15);
+      check("بنك الصور: قيم خاطئة مرفوضة", throws(() => admin.updateShot(made.id, shot.file, { focus: 16 })) && throws(() => admin.updateShot(made.id, shot.file, { audience: "x" })));
+      admin.removeShot(made.id, shot.file);
+      const left = admin.list().answers.find((a) => a.id === made.id);
+      const hashes = JSON.parse(fs.readFileSync(path.join(tmp, ".hashes.json"), "utf8"));
+      check("بنك الصور: حذف آخر صورة يُبقي الجواب وينقلها للسلة", left && left.variants.length === 0 && !fs.existsSync(path.join(tmp, "images", shot.file)) && fs.readdirSync(path.join(tmp, ".trash")).length === 1 && hashes.length === 0);
+      admin.remove(sample[1].id);
+      check("بنك الصور: حذف جواب كامل", admin.list().answers.length === 3 && !admin.list().answers.some((a) => a.id === sample[1].id) && fs.readdirSync(path.join(tmp, ".trash")).length === 2);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+    check("بنك الصور: الجواب بلا صور لا يدخل أي حزمة", photoPacks("blur").every((p) => p.ids.every((id) => photoAnswers().find((a) => a.id === id)?.variants.length)));
 
     send("setGame", { game: "huroof" });
     await sleep(200);

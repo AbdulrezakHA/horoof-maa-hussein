@@ -164,7 +164,9 @@ function renderSettings(st, mode) {
   const credits = withIcon("a", "ds-btn", "scroll", "حقوق الصور");
   credits.href = "/photo-credits";
   credits.target = "_blank";
-  tail.append(cluster("", credits, btn("العودة للإعداد", "ds-btn--danger", () => {
+  const bankLink = withIcon("a", "ds-btn", "eye", "بنك الصور");
+  bankLink.href = `/photos-bank?from=referee${location.search.replace("?", "&")}`;
+  tail.append(cluster("", bankLink, credits, btn("العودة للإعداد", "ds-btn--danger", () => {
     if (confirm("إيقاف المباراة الحالية والعودة لشاشة الإعداد؟")) send("photosReset", mode);
   }, { icon: "undo", disabled: g.phase === "setup" })));
 

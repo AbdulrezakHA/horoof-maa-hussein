@@ -33,7 +33,8 @@ import { createDrawDealer, listDrawPacks, loadDrawPack, saveDrawPack, deleteDraw
 import { listCodenamesPacks, loadCodenamesPack, saveCodenamesPack, deleteCodenamesPack, parseCodenamesWords, dealCodenames } from "./codenames-words.js";
 import { isCodenamesSpy, codenamesLeft } from "../shared/codenames.js";
 import { PHOTO_MODES, PHOTO_GAMES, photoDeadline, photoTiles, shiftPhotoGame, clonePhotos } from "../shared/photos.js";
-import { PHOTOS_IMAGES, photoPacks, photoPool, photoQueue, photoPick, photoSelection, photoTileOrder, photoCredits } from "./photos-bank.js";
+import { createPhotosAdmin } from "./photos-admin.js";
+import { PHOTOS_DIR, PHOTOS_IMAGES, photoPacks, photoPool, photoQueue, photoPick, photoSelection, photoTileOrder, photoCredits } from "./photos-bank.js";
 import { startTunnel } from "./tunnel.js";
 import { UPDATE_EXIT, currentVersion, checkLatest, download as downloadUpdate, lastResult } from "./updater.js";
 import { listTabooPacks, loadTaboo, saveTaboo, deleteTaboo, buildTabooDeck, parseTaboo } from "./taboo-packs.js";
@@ -131,6 +132,7 @@ const PATHS = {
   "/fib-questions.html": "public/fib-questions.html",
   "/design": "public/design.html",
   "/photo-credits": "public/photo-credits.html",
+  "/photos-bank": "public/photos-bank.html",
   "/photo-credits.html": "public/photo-credits.html",
   "/presets.html": "public/presets.html",
 };
@@ -1181,6 +1183,31 @@ async function handleCodenamesApi(req, res, pathname, url) {
   }
 }
 
+/** بنك ألعاب الصور (/photos-bank): الأجوبة ولقطاتها. */
+const photosAdmin = createPhotosAdmin(PHOTOS_DIR);
+async function handlePhotosAdminApi(req, res, pathname) {
+  try {
+    if (pathname === "/api/photos/bank" && req.method === "GET") {
+      return json(res, 200, { ok: true, ...photosAdmin.list() });
+    }
+    if (req.method !== "POST") return json(res, 405, { ok: false, error: "POST فقط" });
+    const body = await bodyJson(req);
+    const id = String(body.id || "");
+    const file = String(body.file || "");
+    if (pathname === "/api/photos/bank/save") return json(res, 200, { ok: true, answer: photosAdmin.save(body) });
+    if (pathname === "/api/photos/bank/delete") {
+      photosAdmin.remove(id);
+      return json(res, 200, { ok: true });
+    }
+    if (pathname === "/api/photos/bank/shot/add") return json(res, 200, { ok: true, answer: photosAdmin.addShot(id, body) });
+    if (pathname === "/api/photos/bank/shot/update") return json(res, 200, { ok: true, answer: photosAdmin.updateShot(id, file, body) });
+    if (pathname === "/api/photos/bank/shot/delete") return json(res, 200, { ok: true, answer: photosAdmin.removeShot(id, file) });
+    return json(res, 404, { ok: false, error: "غير موجود" });
+  } catch (err) {
+    return json(res, 400, { ok: false, error: err.message });
+  }
+}
+
 /** مواضيع «خربشة»: قائمة، قراءة، حفظ، حذف. */
 async function handleDrawApi(req, res, pathname, url) {
   try {
@@ -1560,7 +1587,12 @@ const server = http.createServer((req, res) => {
     return json(res, 200, countsFromBank(room?.bank || buildBankFromPresets([])));
   }
 
-  if (/^\/api\/(presets|taboo|ghareeb|fib|draw|codenames)(\/|$)/.test(pathname) && !adminAllowed(req, res, pathname)) return;
+  if (/^\/api\/(presets|taboo|ghareeb|fib|draw|codenames|photos\/bank)(\/|$)/.test(pathname) && !adminAllowed(req, res, pathname)) return;
+
+  if (pathname === "/api/photos/bank" || pathname.startsWith("/api/photos/bank/")) {
+    handlePhotosAdminApi(req, res, pathname);
+    return;
+  }
 
   // ألعاب الصور: الأقسام المتاحة لكل لعبة ومجموعة، وحقوق الصور (قراءة فقط)
   if (pathname === "/api/photos/packs") {

@@ -2077,6 +2077,54 @@ button.ds-hex:focus-visible {
 }
 .ds-gallery-image > img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .ds-gallery-tile .ds-hint { margin: 0; }
+.ds-gallery-image { position: relative; }
+/* عدد الصور الإضافية في زاوية الصورة: «+3» */
+.ds-gallery-count {
+  position: absolute;
+  inset-block-start: var(--sp-1);
+  inset-inline-start: var(--sp-1);
+  padding: 0.1em 0.6em;
+  background: var(--ink);
+  color: var(--paper);
+  border-radius: var(--r-pill);
+  font-weight: 800;
+  font-size: var(--fs-sm);
+  direction: ltr;
+}
+/* عنصر بلا صورة (لا تستعمله اللعبة) */
+.ds-gallery-tile--empty .ds-gallery-image {
+  background: var(--paper-2);
+  border: var(--line-thin) dashed var(--paper-side);
+  color: var(--ink-soft);
+}
+.ds-gallery-tile--empty .ds-gallery-image .ds-icon { width: 2em; height: 2em; }
+/* شبكة ٤×٤ فوق الصورة لاختيار «أهم قطعة» — تُعدّ من أعلى اليسار مهما كان اتجاه الصفحة */
+.ds-focus-grid {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template: repeat(4, 1fr) / repeat(4, 1fr);
+  direction: ltr;
+}
+.ds-focus-grid > button {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: 1px solid color-mix(in srgb, var(--paper) 55%, transparent);
+  cursor: pointer;
+}
+.ds-focus-grid > button:hover { background: color-mix(in srgb, var(--paper) 25%, transparent); }
+.ds-focus-grid > button:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: calc(-1 * var(--focus-w)); }
+.ds-focus-grid > button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--sun) 40%, transparent);
+  border: var(--line) solid var(--sun);
+}
+/* منزلق (التكبير في أداة القص) */
+.ds-range {
+  width: 100%;
+  accent-color: var(--sun-side);
+  cursor: pointer;
+}
 .ds-dialog {
   box-sizing: border-box;
   width: min(44rem, calc(100% - 2 * var(--sp-3)));
