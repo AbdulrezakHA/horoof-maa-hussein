@@ -1696,6 +1696,38 @@ async function main() {
     await sleep(200);
     check("تعادل بلا نقطة سهرة", st().photos.pieces.phase === "end" && st().photos.pieces.winner === null && st().night.b === night0.b + 1);
 
+    // تخطّي الصورة والإعدادات أثناء لعبتي الجرس
+    send("photosConfig", { mode: "pieces", rounds: 3, poolSize: 999 });
+    await sleep(150);
+    send("photosStart", { mode: "pieces" });
+    await sleep(250);
+    g = st().photos.pieces;
+    const firstId = g.photo.id;
+    send("photosSkip", { mode: "pieces", n: g.n });
+    await sleep(250);
+    g = st().photos.pieces;
+    check("الحكم يتخطّى الصورة أثناء الكشف إلى التالية", g.phase === "reveal" && g.played === 2 && g.photo.id !== firstId && g.last?.kind === "skip" && g.score.a + g.score.b === 0);
+    ring("phA1xyz");
+    await sleep(200);
+    send("photosSkip", { mode: "pieces", n: st().photos.pieces.n });
+    await sleep(250);
+    g = st().photos.pieces;
+    check("وتخطّيها أثناء الإجابة", g.phase === "reveal" && g.played === 3 && !g.buzz);
+    send("photosConfig", { mode: "pieces", rounds: 5, piece: 4, prompts: false, poolSize: 999 });
+    await sleep(250);
+    g = st().photos.pieces;
+    check("الإعدادات تتغيّر أثناء اللعب (العدد والوقت والسؤال)", g.config.rounds === 5 && g.total === 5 && g.queue.length === 2 && g.config.piece === 4 && g.config.prompts === false && g.phase === "reveal");
+    check("الطابور الجديد بلا تكرار ما عُرض", !g.queue.includes(firstId) && !g.queue.includes(g.photo.id));
+    send("photosConfig", { mode: "pieces", rounds: 3, poolSize: 999 });
+    await sleep(250);
+    send("photosSkip", { mode: "pieces", n: st().photos.pieces.n });
+    await sleep(250);
+    check("تخطّي آخر صورة ينهي المباراة", st().photos.pieces.phase === "end" && st().photos.pieces.played === 3);
+    send("photosConfig", { mode: "pieces", prompts: true });
+    await sleep(100);
+    send("photosConfig", { mode: "rapid", prompts: true, rapid: 30 });
+    await sleep(100);
+
     // «سمّيها»
     send("setGame", { game: "photoName" });
     send("photosConfig", { mode: "rapid", rapid: 15 });
@@ -1722,6 +1754,26 @@ async function main() {
     check("الخروج والعودة لا يفقدان الدور", st().photos.rapid.phase === "rapid" && st().photos.rapid.pausedAt > 0);
     send("photosResume", { mode: "rapid" });
     await sleep(200);
+    send("photosConfig", { mode: "rapid", rapid: 90, packs: ["x"] });
+    await sleep(150);
+    check("سمّيها: المدة والأقسام مقفلة أثناء اللعب", st().photos.rapid.config.rapid === 15 && st().photos.rapid.config.packs.length === 0);
+    // «إنهاء اللعبة» ثم فتحها: تبدأ من أولها بإعداداتها
+    send("setGame", { game: null, end: true });
+    await sleep(200);
+    check("إنهاء اللعبة يصفّرها", st().game === null && st().photos.rapid.phase === "setup" && st().photos.rapid.config.rapid === 15 && st().photos.rapid.score.a === 0);
+    send("undo");
+    await sleep(200);
+    check("التراجع عن الإنهاء يعيد المباراة", st().game === "photoName" && st().photos.rapid.phase === "rapid" && st().photos.rapid.score.a === 1);
+    send("setGame", { game: null, end: true });
+    await sleep(150);
+    send("setGame", { game: "photoName" });
+    await sleep(200);
+    check("فتحها بعد الإنهاء = لعبة جديدة", st().photos.rapid.phase === "setup" && st().photos.rapid.played === 0);
+    send("setGame", { game: "photoBlur" });
+    await sleep(200);
+    check("مباراة صور منتهية تُفتح على الإعداد", st().photos.blur.phase === "setup" && st().photos.blur.config.rounds === 2);
+    send("setGame", { game: "photoName" });
+    await sleep(150);
     send("photosReset", { mode: "rapid" });
     await sleep(150);
     check("العودة للإعداد", st().photos.rapid.phase === "setup" && st().photos.rapid.config.rapid === 15);

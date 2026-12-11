@@ -91,7 +91,9 @@ function renderSettings(st, mode) {
   const key = JSON.stringify([mode, cfg, g.phase, packs.key, packs.list.length]);
   if (key === setKey && box.childElementCount) return;
   setKey = key;
-  const locked = PHOTO_ACTIVE.includes(g.phase);
+  // «سمّيها» وحدها تُقفل أثناء اللعب (يدا الفريقين متساويتان)، ولعبتا الجرس تُعدَّلان من الصورة التالية
+  const playing = PHOTO_ACTIVE.includes(g.phase);
+  const locked = playing && mode === "rapid";
   const set = (extra) => send("photosConfig", mode, extra);
 
   // packs فارغة = كل حزم المجموعة العادية (الافتراضي)؛ والمعرّفات القديمة بلا مجموعة تُنسب لـ cfg.audience
@@ -137,13 +139,17 @@ function renderSettings(st, mode) {
   const play = $("section", "ds-section");
   play.append(head("sliders", "المباراة"));
   if (mode === "rapid") {
-    play.append(row("مدة دور الفريق (ث)", cfg.rapid, PHOTO_LIMITS.rapid, (v) => set({ rapid: v })));
+    const r = row("مدة دور الفريق (ث)", cfg.rapid, PHOTO_LIMITS.rapid, (v) => set({ rapid: v }));
+    if (locked) r.querySelectorAll("button").forEach((b) => (b.disabled = true));
+    play.append(r);
   } else {
     const max = Math.max(1, pool || 1);
     const rounds = cfg.rounds && cfg.rounds <= max ? cfg.rounds : 0;
+    // أثناء اللعب لا يقلّ العدد عمّا عُرض
+    const min = playing ? Math.min(max, Math.max(1, g.played)) : 1;
     play.append(
-      cluster("ds-cluster--between", $("span", "ds-label", "عدد الصور"), stepper(rounds || max, [1, max, 1], (v) => set({ rounds: v >= max ? 0 : v, poolSize: max }), "عدد الصور")),
-      $("p", "ds-hint", rounds ? `${rounds} صورة` : `كل المتاح (${max})`),
+      cluster("ds-cluster--between", $("span", "ds-label", "عدد الصور"), stepper(rounds || max, [min, max, 1], (v) => set({ rounds: v >= max ? 0 : v, poolSize: max }), "عدد الصور")),
+      $("p", "ds-hint", (rounds ? `${rounds} صورة` : `كل المتاح (${max})`) + (playing ? ` · عُرض ${g.played}` : "")),
     );
     if (mode === "blur") play.append(row("زوال التغبيش (ث)", cfg.blur, PHOTO_LIMITS.blur, (v) => set({ blur: v })));
     if (mode === "pieces") {
@@ -158,7 +164,17 @@ function renderSettings(st, mode) {
       row("فرصة الضغط بعد اكتمال الصورة (ث)", cfg.final, PHOTO_LIMITS.final, (v) => set({ final: v })),
     );
   }
-  play.append($("p", "ds-hint", mode === "rapid" ? "المدة نفسها للفريقين، وتُحدَّد عند بدء المباراة." : "تعديل الأوقات أثناء اللعب يسري من الصورة التالية."));
+  play.append($("p", "ds-hint", mode === "rapid" ? "المدة والأقسام نفسها للفريقين، وتُحدَّد عند بدء المباراة." : "التعديل أثناء اللعب (الأقسام والعدد والأوقات) يسري من الصورة التالية."));
+
+  const q = $("label", "ds-list-item");
+  const qs = $("input", "ds-switch");
+  qs.type = "checkbox";
+  qs.checked = cfg.prompts !== false;
+  qs.addEventListener("change", () => set({ prompts: qs.checked }));
+  q.append(qs, withIcon("span", "ds-text", "question", " إظهار السؤال على التلفاز"));
+  const qList = $("div", "ds-list");
+  qList.appendChild(q);
+  play.append(qList, $("p", "ds-hint", "سؤال قصير عام مثل «من هذا؟». أطفئه ليخمّن اللاعبون من الصورة وحدها."));
 
   const tail = $("section", "ds-section");
   const credits = withIcon("a", "ds-btn", "scroll", "حقوق الصور");
@@ -237,7 +253,8 @@ function clock() {
 function answerBox(g) {
   const box = $("div", "ds-stack ds-stack--tight");
   if (!g.photo) return box;
-  box.append($("p", "ds-text", g.photo.prompt), $("span", "ds-answer", `الجواب: ${g.photo.answer}`));
+  if (g.photo.prompt) box.appendChild($("p", "ds-text", g.photo.prompt));
+  box.appendChild($("span", "ds-answer", `الجواب: ${g.photo.answer}`));
   if (g.photo.aliases?.length) box.appendChild($("p", "ds-hint", `يُقبل أيضاً: ${g.photo.aliases.join("، ")}`));
   return box;
 }
@@ -314,10 +331,17 @@ function build(card, st, mode) {
       cluster("",
         btn("صح", "ds-btn--success ds-btn--lg", () => send("photosRight", mode, { n }), { icon: "check", disabled: !!g.pausedAt }),
         btn("خطأ", "ds-btn--danger ds-btn--lg", () => send("photosWrong", mode, { n }), { icon: "close", disabled: !!g.pausedAt }),
+        btn("تخطَّ الصورة", "", () => send("photosSkip", mode, { n }), { icon: "skip", disabled: !!g.pausedAt }),
       ),
     );
   } else if (g.phase === "reveal") {
-    add($("p", "ds-hint", "تنتظر الجرس. إن عجز الجميع:"), btn("اكشف بلا نقطة", "", () => send("photosReveal", mode, { n }), { icon: "eye" }));
+    add(
+      $("p", "ds-hint", "تنتظر الجرس. إن عجز الجميع: اكشفها بلا نقطة، أو تخطَّها إلى التالية."),
+      cluster("",
+        btn("اكشف بلا نقطة", "", () => send("photosReveal", mode, { n }), { icon: "eye" }),
+        btn("تخطَّ الصورة", "", () => send("photosSkip", mode, { n }), { icon: "skip", disabled: !!g.pausedAt }),
+      ),
+    );
   } else if (g.phase === "result") {
     const last = (g.queue?.length || 0) === 0;
     add(btn(last ? "اعرض النتيجة" : "الصورة التالية", "ds-btn--primary ds-btn--lg ds-btn--block", () => send("photosNext", mode, { n }), { icon: last ? "trophy" : "play" }));

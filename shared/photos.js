@@ -60,7 +60,7 @@ export const PHOTO_RULES = {
 const other = (t) => (t === "a" ? "b" : "a");
 
 function defaults(mode) {
-  const base = { audience: "general", packs: [] }; // packs فارغة = كل الأقسام
+  const base = { audience: "general", packs: [], prompts: true }; // packs فارغة = كل الأقسام، prompts = السؤال على التلفاز
   if (mode === "rapid") return { ...base, rapid: 60 };
   const common = { ...base, rounds: 10, answer: 5, penalty: 6, final: 5 };
   return mode === "pieces" ? { ...common, piece: 2, grid: 4 } : { ...common, blur: 20 };
@@ -206,6 +206,12 @@ function finishMatch(g) {
   g.winner = g.score.a === g.score.b ? null : g.score.a > g.score.b ? "a" : "b";
 }
 
+function matchResult(g, name, title) {
+  return g.winner
+    ? { text: `${name(g.winner)} فاز بـ «${title}» ${g.score[g.winner]}–${g.score[other(g.winner)]}`, tone: "win", icon: "trophy" }
+    : { text: `«${title}»: تعادل ${g.score.a}–${g.score.b}`, tone: "info", icon: "trophy" };
+}
+
 /** نهاية دور فريق في «سمّيها». */
 function rapidDone(g) {
   g.photo = null;
@@ -252,7 +258,9 @@ export function applyPhotos(st, type, p = {}) {
   switch (type) {
     case "photosConfig": {
       const playing = g.phase !== "setup" && g.phase !== "end";
-      if (!playing) {
+      // «سمّيها» أثناء اللعب: اليدان والمدة ثابتة كي يتساوى الفريقان
+      const fixed = playing && mode === "rapid";
+      if (!fixed) {
         if (p.audience && PHOTO_AUDIENCES[p.audience]) g.config.audience = p.audience;
         if (Array.isArray(p.packs)) g.config.packs = p.packs.filter((x) => typeof x === "string" && x.trim()).map((x) => x.trim());
         if (mode !== "rapid" && Number.isFinite(Number(p.rounds))) {
@@ -261,11 +269,17 @@ export function applyPhotos(st, type, p = {}) {
         }
         if (mode === "pieces" && p.grid != null) g.config.grid = clampSetting("grid", p.grid);
         if (mode === "rapid" && p.rapid != null) g.config.rapid = clampSetting("rapid", p.rapid);
+        // أثناء لعبتي الجرس: تغيّر الأقسام أو العدد يعيد بناء الصور الباقية (من الخادم)
+        if (playing && Array.isArray(p.queue)) {
+          g.queue = p.queue.map(String).filter((id) => id !== g.photo?.id);
+          g.total = g.played + g.queue.length;
+        }
       }
       // الأوقات تُعدَّل أثناء اللعب أيضاً، وتسري على الصورة التالية
       for (const key of ["answer", "penalty", "final", "piece", "blur"]) {
         if (p[key] != null && key in g.config) g.config[key] = clampSetting(key, p[key]);
       }
+      if (typeof p.prompts === "boolean") g.config.prompts = p.prompts;
       return null;
     }
 
@@ -319,7 +333,19 @@ export function applyPhotos(st, type, p = {}) {
           ? { text: `«${answer}» صح · نقطة لـ ${name(g.last.team)}`, tone: g.last.team, icon: "check" }
           : { text: `تخطّي «${answer}»`, tone: "info", icon: "skip" };
       }
-      if (g.phase !== "answer" || !g.buzz || type === "photosSkip") return null;
+      // الحكم يتخطّى الصورة في لعبتي الجرس: بلا نقطة، والتالية مباشرة
+      if (type === "photosSkip") {
+        if (g.phase !== "reveal" && g.phase !== "answer") return null;
+        const answer = g.photo?.answer || "";
+        g.last = { kind: "skip", team: null, name: "", n: g.n };
+        if (g.queue.length && validPhoto(g, p.photo)) showPhoto(g, p);
+        else {
+          finishMatch(g);
+          return { text: `تخطّي «${answer}» · ${matchResult(g, name, title).text}`, tone: "info", icon: "skip" };
+        }
+        return { text: `تخطّي «${answer}»`, tone: "info", icon: "skip" };
+      }
+      if (g.phase !== "answer" || !g.buzz) return null;
       if (type === "photosRight") {
         const b = g.buzz;
         g.score[b.team] += 1;
@@ -366,9 +392,7 @@ export function applyPhotos(st, type, p = {}) {
         return null;
       }
       finishMatch(g);
-      return g.winner
-        ? { text: `${name(g.winner)} فاز بـ «${title}» ${g.score[g.winner]}–${g.score[other(g.winner)]}`, tone: "win", icon: "trophy" }
-        : { text: `«${title}»: تعادل ${g.score.a}–${g.score.b}`, tone: "info", icon: "trophy" };
+      return matchResult(g, name, title);
     }
 
     // الخادم: انتهت مهلة الإجابة، أو دور «سمّيها»، أو فرصة الضغط الأخيرة
@@ -382,11 +406,7 @@ export function applyPhotos(st, type, p = {}) {
       if (g.phase === "rapid" && now >= g.until) {
         const team = g.turn;
         rapidDone(g);
-        if (g.phase === "end") {
-          return g.winner
-            ? { text: `${name(g.winner)} فاز بـ «${title}» ${g.score[g.winner]}–${g.score[other(g.winner)]}`, tone: "win", icon: "trophy" }
-            : { text: `«${title}»: تعادل ${g.score.a}–${g.score.b}`, tone: "info", icon: "trophy" };
-        }
+        if (g.phase === "end") return matchResult(g, name, title);
         return { text: `انتهى دور ${name(team)} · ${g.score[team]} نقطة`, tone: team, icon: "timer" };
       }
       if (g.phase === "reveal") {

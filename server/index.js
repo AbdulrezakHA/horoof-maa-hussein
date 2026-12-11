@@ -708,11 +708,14 @@ function preparePhotos(room, type, payload) {
   if (!g) return clean;
   room.photosSeen ||= new Set(); // أجوبة عُرضت في السهرة (لا تتكرر حتى تنفد)
   room.photosShots ||= new Map(); // لقطات عُرضت لكل جواب
+  room.photosMatch ||= {}; // أجوبة عُرضت في المباراة الجارية لكل لعبة
+  if (type === "photosStart" || !room.photosMatch[mode]) room.photosMatch[mode] = new Set();
   const pick = (id, cfg) => {
     const audiences = photoSelection(mode, cfg.packs, cfg.audience).get(id) || cfg.audience;
     const photo = photoPick(id, audiences, room.photosShots);
     if (!photo) return {};
     room.photosSeen.add(id);
+    room.photosMatch[mode].add(id);
     const tiles = mode === "pieces" ? photoTiles(photo.focus, cfg.grid, photoTileOrder(cfg.grid)) : undefined;
     return { photo, tiles };
   };
@@ -720,7 +723,29 @@ function preparePhotos(room, type, payload) {
     case "photosConfig": {
       const audience = payload.audience || g.config.audience;
       const packs = Array.isArray(payload.packs) ? payload.packs : g.config.packs;
-      return { ...clean, poolSize: photoPool(mode, packs, audience).length };
+      const out = { ...clean, poolSize: photoPool(mode, packs, audience).length };
+      // لعبتا الجرس أثناء اللعب: الأقسام أو العدد تغيّرا ← طابور جديد للصور الباقية بلا تكرار ما عُرض
+      const playing = mode !== "rapid" && !["setup", "end"].includes(g.phase);
+      if (playing && (Array.isArray(payload.packs) || payload.audience || payload.rounds != null)) {
+        const rounds = payload.rounds != null ? Math.max(0, Math.round(Number(payload.rounds)) || 0) : g.config.rounds;
+        const want = rounds > 0 ? Math.max(0, rounds - g.played) : 0;
+        const shown = room.photosMatch?.[mode] || new Set();
+        if (g.photo) shown.add(g.photo.id);
+        const left = photoPool(mode, packs, audience).filter((a) => !shown.has(a.id)).map((a) => a.id);
+        const kept = g.queue.filter((id) => left.includes(id));
+        const mix = (arr) => {
+          for (let i = arr.length - 1; i > 0; i--) {
+            const j = crypto.randomInt(i + 1);
+            [arr[i], arr[j]] = [arr[j], arr[i]];
+          }
+          return arr;
+        };
+        // ما لم يُعرض في السهرة أولاً
+        const extra = left.filter((id) => !kept.includes(id));
+        const all = [...kept, ...mix(extra.filter((id) => !room.photosSeen.has(id))), ...mix(extra.filter((id) => room.photosSeen.has(id)))];
+        out.queue = rounds > 0 ? all.slice(0, want) : all;
+      }
+      return out;
     }
     case "photosStart": {
       const cfg = g.config;
@@ -732,7 +757,9 @@ function preparePhotos(room, type, payload) {
     case "photosSkip":
     case "photosNext": {
       // في لعبتي الجرس «صح» تكشف الصورة فقط، والتالية تأتي مع «التالي»
-      if (type !== "photosNext" && g.phase !== "rapid") return clean;
+      // و«تخطٍّ» من الحكم تنقل للتالية مباشرة
+      if (type === "photosRight" && g.phase !== "rapid") return clean;
+      if (type === "photosSkip" && !["rapid", "reveal", "answer"].includes(g.phase)) return clean;
       const next = g.phase === "handoff" ? g.second[0] : g.queue[0];
       return next ? { ...clean, ...pick(next, g.config) } : clean;
     }
@@ -1031,7 +1058,7 @@ function handleAction(room, action) {
     saveStateSoon(room);
     return;
   }
-  if (UNDOABLE.has(type)) {
+  if (UNDOABLE.has(type) || (type === "setGame" && payload.end)) {
     room.undo.push(room.state);
     room.undoAt.set(room.state, Date.now());
     if (room.undo.length > 30) room.undo.shift();
@@ -1096,7 +1123,7 @@ function handleAction(room, action) {
     room.state = applyAction(room.state, room.board, action);
   }
 
-  syncBank(room, type === "presets" || type === "reset" || type === "loadBoard");
+  syncBank(room, type === "presets" || type === "reset" || type === "loadBoard" || (type === "setGame" && payload.end));
   syncDraw(room);
   scheduleTimer(room);
   broadcast(room);

@@ -495,6 +495,25 @@ export function progressFor(state, board, team) {
 /*  المُقلِّد (reducer)                                                  */
 /* ------------------------------------------------------------------ */
 
+/** يصفّر اللعبة الحالية لتبدأ من أولها عند فتحها مجدداً (الإعدادات ونقاط السهرة تبقى). */
+function endGame(state, board) {
+  const game = state.game;
+  if (game === "huroof") return applyAction(state, board, { type: "reset" });
+  const st = clone(state);
+  if (game === "taboo") {
+    const t = st.taboo;
+    st.taboo = { ...createTaboo(), target: t.target, turnSeconds: t.turnSeconds, skipsPerGame: t.skipsPerGame, packs: t.packs };
+  } else if (game === "draw") {
+    const d = st.draw;
+    // رقم الدور لا يرجع للوراء: به تعرف الأجهزة أن الورقة جديدة
+    st.draw = { ...createDraw(), target: d.target, drawSeconds: d.drawSeconds, mode: d.mode, hintsOn: d.hintsOn, packs: d.packs, turn: d.turn };
+  } else if (game === "ghareeb") applyGhareeb(st, "ghareebReset");
+  else if (game === "fib") applyFib(st, "fibReset");
+  else if (game === "codenames") applyCodenames(st, "codenamesReset");
+  else if (PHOTO_GAMES[game]) applyPhotos(st, "photosReset", { mode: PHOTO_GAMES[game] });
+  return st;
+}
+
 /**
  * يطبّق إجراءً على الحالة ويعيد حالة جديدة.
  * الإجراءات التي تحتاج عشوائية (اختيار السؤال) يجهّزها الخادم ويمرّرها هنا.
@@ -506,6 +525,8 @@ export function applyAction(state, board, action) {
 
   // ---------------- السهرة: اختيار اللعبة ونقاطها ----------------
   if (type === "setGame") {
+    // «إنهاء اللعبة»: تُصفَّر اللعبة المنتهية (إعداداتها تبقى) فتبدأ من جديد عند فتحها
+    if (p.end && GAMES[state.game]) return applyAction(endGame(state, board), board, { type, payload: { ...p, end: false } });
     st.game = GAMES[p.game] ? p.game : null;
     // أول دخول للكلمة الممنوعة (أو بعد انتهاء لعبة سابقة): تُجهَّز لعبة جديدة بشاشة القوانين
     if (st.game === "taboo" && (st.taboo.phase === "setup") && p.startTeam) {
@@ -527,6 +548,8 @@ export function applyAction(state, board, action) {
     else applyCodenames(st, "codenamesResume");
     // ومثلها ألعاب الصور: تتوقف في الخلفية وتُستأنف عند العودة إليها
     for (const [key, mode] of Object.entries(PHOTO_GAMES)) {
+      // مباراة صور انتهت سابقاً: تُفتح على شاشة الإعداد من جديد
+      if (st.game === key && state.game !== key && st.photos[mode]?.phase === "end") applyPhotos(st, "photosReset", { mode });
       applyPhotos(st, st.game === key ? "photosResume" : "photosPause", { mode, now: p.now, quiet: true });
     }
     pushLog(st, st.game ? `اللعبة الآن: ${GAMES[st.game]}` : "العودة إلى قائمة الألعاب", "info", "gamepad");

@@ -1339,7 +1339,7 @@ el("endGameBtn")?.addEventListener("click", () => el("endGameModal").classList.a
 el("endGameNo")?.addEventListener("click", () => el("endGameModal").classList.remove("is-open"));
 el("endGameYes")?.addEventListener("click", () => {
   el("endGameModal").classList.remove("is-open");
-  act("setGame", { game: null });
+  act("setGame", { game: null, end: true });
   goHome();
   toast("عادت قائمة الألعاب على التلفاز", "gamepad");
 });

@@ -37,7 +37,7 @@ export function renderPhotosScreen(st) {
   if (!mode) return stop();
   const g = st.photos[mode];
   sounds(st, g);
-  const key = JSON.stringify([mode, g.phase, g.n, g.score, g.turn, g.pausedAt, g.last, st.teams.a.name, st.teams.b.name, st.teams.a.color, st.teams.b.color]);
+  const key = JSON.stringify([mode, g.phase, g.n, g.config?.prompts, g.total, g.score, g.turn, g.pausedAt, g.last, st.teams.a.name, st.teams.b.name, st.teams.a.color, st.teams.b.color]);
   if (key !== lastKey) {
     lastKey = key;
     live = draw(st, g, mode);
@@ -153,7 +153,7 @@ function draw(st, g, mode) {
   const head = $("div", "ds-stack");
   head.append(withIcon("h3", "ds-title ds-title--sm", ICONS[mode], PHOTO_TITLES[mode]), withIcon("span", "ds-pill ds-pill--dark", "shapes", progress(g)));
   side.append(head, scores(st, g));
-  if (g.photo?.prompt) side.appendChild($("h2", "ds-title", g.photo.prompt));
+  if (g.photo?.prompt && g.config?.prompts !== false) side.appendChild($("h2", "ds-title", g.photo.prompt));
 
   let bar = null;
   let note = null;
