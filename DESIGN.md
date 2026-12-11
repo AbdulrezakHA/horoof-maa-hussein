@@ -156,7 +156,7 @@
 | زر | `ds-btn` + `--primary` / `--success` / `--danger` / `--info` / `--grape` / `--team` / `--ghost` / `aria-pressed="true"` (مختار) · `--sm` / `--lg` / `--block` / `--icon` · `is-loading` + `ds-spinner` |
 | الجرس الكبير | `ds-buzzer` (داخل `ds-team-a` / `ds-team-b`) |
 | بطاقة | `ds-card` (+ `--stage` / `--team` / `--sm`) · `ds-card-title` |
-| بطاقة لعبة | `ds-game-tile` (+ `--coral` / `--sky` / `--mint` / `--grape` / `--sm` / `--fit`) · `-art` · `-name` · `-tag` · `ds-game-row` (صف بأعمدة متساوية وبطاقات بارتفاع واحد، `--cols` لعددها: قائمة الألعاب على التلفاز) |
+| بطاقة لعبة | `ds-game-tile` (+ `--coral` / `--sky` / `--mint` / `--grape` / `--sm` / `--fit`) · `-art` · `-name` · `-tag` · `ds-game-row` (صف بأعمدة متساوية وبطاقات بارتفاع واحد، `--cols` لعددها: قائمة الألعاب على التلفاز؛ `ds-game-row--dense` لبطاقات أقصر حين تصير صفّين) |
 | الفريق والنتيجة | `ds-team` (+ `--stack` / `is-turn` / `is-waiting`) · `ds-score` (+ `bump()`) · `ds-dots` / `ds-dot` |
 | شارات ورقائق | `ds-pill` (+ `--team` / `--dark` / `--sun` / `--sky` / `--coral` / `--mint` / `--lg`) · `ds-chip` (+ `--right` / `--skip` / `--pass` / `--foul` / `--forbidden`) |
 | لاعب | `ds-player` · `ds-avatar` |

@@ -860,6 +860,20 @@ body.ds-page {
   line-height: 1.25;
   text-wrap: balance;
 }
+/* صفّان من البطاقات أو أكثر: بطاقات أقصر كي تتّسع القائمة كلها في المسرح */
+.ds-game-row--dense {
+  gap: var(--sp-4);
+}
+.ds-game-row--dense > .ds-game-tile {
+  gap: var(--sp-2);
+  padding-block: var(--sp-4) calc(var(--sp-4) + 0.4em);
+}
+.ds-game-row--dense .ds-game-tile-art {
+  font-size: var(--fs-xl);
+}
+.ds-game-row--dense .ds-game-tile-name {
+  font-size: var(--fs-lg);
+}
 @keyframes dsFloat {
   50% {
     transform: translateY(-6px) rotate(0.6deg);
