@@ -37,15 +37,44 @@ export function photoAnswers() {
 const shotsFor = (a, audience) => a.variants.filter((v) => v.audience === audience);
 const fits = (a, mode) => !a.modes || a.modes.includes(mode);
 
+export const PHOTO_AUDIENCE_IDS = ["general", "enthusiast"];
+/** معرّف الحزمة: المجموعة والقسم معاً، مثل «general|شخصيات حقيقية». */
+const packKey = (audience, id) => `${audience}|${id}`;
+
 /**
- * الأقسام المعروضة للحكم لهذه اللعبة وهذه المجموعة (عادية/متمرسة).
+ * كل حزم اللعبة بالمجموعتين في قائمة واحدة، ولكل حزمة مجموعتها (audience) وأرقام أجوبتها (ids).
  * الحدّ الأدنى يُحسب داخل المجموعة نفسها: قسم فيه ٩٥ جواباً للمتمرسين و٥ للعادية لا يظهر للعادية.
  * الأقسام الصغيرة لا تضيع: تجتمع في عائلتها، ثم في «منوّعات»، حتى يكتمل كل منها.
  */
-export function photoPacks(mode, audience) {
-  return [...packMap(mode, audience).values()]
-    .reduce((list, p) => (list.some((x) => x.id === p.id) ? list.map((x) => (x.id === p.id ? { ...x, count: x.count + 1 } : x)) : [...list, { ...p, count: 1 }]), [])
-    .sort((x, y) => (x.mixed ? 1 : y.mixed ? -1 : y.count - x.count));
+export function photoPacks(mode) {
+  return PHOTO_AUDIENCE_IDS.flatMap((audience) => {
+    const groups = new Map();
+    for (const [id, p] of packMap(mode, audience)) {
+      const g = groups.get(p.id) || { ...p, id: packKey(audience, p.id), audience, ids: [] };
+      g.ids.push(id);
+      groups.set(p.id, g);
+    }
+    return [...groups.values()]
+      .map((g) => ({ ...g, count: g.ids.length }))
+      .sort((x, y) => (x.mixed ? 1 : y.mixed ? -1 : y.count - x.count));
+  });
+}
+
+/**
+ * الحزم المختارة ← لكل جواب: من أي مجموعة تؤخذ لقطاته.
+ * packs فارغة = كل حزم `audience` (السلوك القديم)، والمعرّفات القديمة بلا مجموعة تُنسب لـ`audience`.
+ */
+export function photoSelection(mode, packs = [], audience = "general") {
+  const want = packs.length ? new Set(packs.map((x) => (x.includes("|") ? x : packKey(audience, x)))) : null;
+  const out = new Map();
+  for (const aud of PHOTO_AUDIENCE_IDS) {
+    if (!want && aud !== audience) continue;
+    for (const [id, p] of packMap(mode, aud)) {
+      if (want && !want.has(packKey(aud, p.id))) continue;
+      out.set(id, [...(out.get(id) || []), aud]);
+    }
+  }
+  return out;
 }
 const MIXED = "__mixed";
 
@@ -72,11 +101,10 @@ function packMap(mode, audience) {
   return out;
 }
 
-/** الأجوبة المتاحة للمباراة (packs فارغة = كل الأقسام الظاهرة). */
-export function photoPool(mode, audience, packs = []) {
-  const map = packMap(mode, audience);
-  const want = new Set(packs);
-  return photoAnswers().filter((a) => map.has(a.id) && (!want.size || want.has(map.get(a.id).id)));
+/** الأجوبة المتاحة للمباراة من الحزم المختارة (بالمجموعتين، بلا تكرار). */
+export function photoPool(mode, packs = [], audience = "general") {
+  const sel = photoSelection(mode, packs, audience);
+  return photoAnswers().filter((a) => sel.has(a.id));
 }
 
 const shuffle = (arr) => {
@@ -92,8 +120,8 @@ const shuffle = (arr) => {
  * يرتّب طابور المباراة: ما لم يُعرض في السهرة أولاً (seen = أرقام الأجوبة المعروضة).
  * «سمّيها»: يدان متساويتان متوازنتان في الصعوبة والقسم.
  */
-export function photoQueue(mode, audience, packs, { rounds = 0, seen = new Set() } = {}) {
-  const pool = photoPool(mode, audience, packs);
+export function photoQueue(mode, packs, { rounds = 0, seen = new Set(), audience = "general" } = {}) {
+  const pool = photoPool(mode, packs, audience);
   if (pool.length < minFor(mode)) return null;
   const fresh = shuffle(pool.filter((a) => !seen.has(a.id)));
   const old = shuffle(pool.filter((a) => seen.has(a.id)));
@@ -112,13 +140,14 @@ export function photoQueue(mode, audience, packs, { rounds = 0, seen = new Set()
 }
 
 /**
- * يختار لقطة للجواب: لقطة لم تُعرض في السهرة إن وُجدت (history: id ← ملفات معروضة).
- * يعيد الصورة كما تُخزَّن في الحالة (الجواب يُخفى عن غير الحكم في الخادم).
+ * يختار لقطة للجواب من المجموعات المسموحة (audiences): لقطة لم تُعرض في السهرة إن وُجدت
+ * (history: id ← ملفات معروضة). يعيد الصورة كما تُخزَّن في الحالة (الجواب يُخفى عن غير الحكم في الخادم).
  */
-export function photoPick(id, audience, history = new Map()) {
+export function photoPick(id, audiences, history = new Map()) {
   const a = photoAnswers().find((x) => x.id === id);
   if (!a) return null;
-  const shots = shotsFor(a, audience);
+  const allowed = [].concat(audiences || "general");
+  const shots = a.variants.filter((v) => allowed.includes(v.audience));
   if (!shots.length) return null;
   const used = history.get(id) || [];
   const unseen = shots.filter((v) => !used.includes(v.file));

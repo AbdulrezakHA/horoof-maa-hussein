@@ -29,12 +29,12 @@ const send = (type, mode, extra = {}) => ctx.act(type, { mode, ...extra });
 
 /* ---------------- الإعدادات ---------------- */
 
-async function loadPacks(mode, audience) {
-  const key = `${mode}/${audience}`;
+async function loadPacks(mode) {
+  const key = mode;
   if (packs.key === key || packs.loading === key) return;
   packs.loading = key;
   try {
-    const r = await (await fetch(`/api/photos/packs?mode=${mode}&audience=${audience}`)).json();
+    const r = await (await fetch(`/api/photos/packs?mode=${mode}`)).json();
     packs = { key, list: r.packs || [], loading: "" };
   } catch {
     packs = { key, list: [], loading: "" };
@@ -87,43 +87,51 @@ function renderSettings(st, mode) {
   if (!box) return;
   const g = st.photos[mode];
   const cfg = g.config;
-  loadPacks(mode, cfg.audience);
-  const key = JSON.stringify([mode, cfg, g.phase, packs.key, packs.list]);
+  loadPacks(mode);
+  const key = JSON.stringify([mode, cfg, g.phase, packs.key, packs.list.length]);
   if (key === setKey && box.childElementCount) return;
   setKey = key;
   const locked = PHOTO_ACTIVE.includes(g.phase);
   const set = (extra) => send("photosConfig", mode, extra);
 
+  // packs فارغة = كل حزم المجموعة العادية (الافتراضي)؛ والمعرّفات القديمة بلا مجموعة تُنسب لـ cfg.audience
+  const norm = (id) => (id.includes("|") ? id : `${cfg.audience}|${id}`);
+  const chosen = cfg.packs.map(norm).filter((id) => packs.list.some((p) => p.id === id));
+  const active = new Set(chosen.length ? chosen : packs.list.filter((p) => p.audience === (cfg.audience || "general")).map((p) => p.id));
+
   const bank = $("section", "ds-section");
   bank.append(
-    head("users", "مجموعة الأسئلة"),
-    seg(Object.entries(PHOTO_AUDIENCES).map(([id, label]) => [id, label, id === "general" ? "users" : "star"]), cfg.audience, (v) => set({ audience: v, packs: [] }), locked),
-    $("p", "ds-hint", cfg.audience === "general" ? "صور مألوفة يعرفها الجميع دون معرفة متخصصة." : "صور تحتاج خبرة بالموضوع: إصدار جهاز بعينه، أو لقطة نادرة لشخصية."),
     head("shapes", "الأقسام"),
+    $("p", "ds-hint", "عادية: صور مألوفة يعرفها الجميع. متمرسة: صور تحتاج خبرة بالموضوع. اخلط بينها كما يناسب جمهورك."),
   );
   const list = $("div", "ds-list");
-  const active = cfg.packs.filter((id) => packs.list.some((p) => p.id === id));
-  const all = !active.length;
   for (const p of packs.list) {
     const r = $("label", "ds-list-item");
     const cb = $("input", "ds-switch");
     cb.type = "checkbox";
     cb.disabled = locked;
-    cb.checked = all || active.includes(p.id);
+    cb.checked = active.has(p.id);
     cb.addEventListener("change", () => {
-      const next = new Set(all ? packs.list.map((x) => x.id) : active);
+      const next = new Set(active);
       if (cb.checked) next.add(p.id);
       else next.delete(p.id);
       if (!next.size) {
         cb.checked = true;
         return ctx.toast("لا بد من قسم واحد على الأقل", "warning");
       }
-      set({ packs: next.size >= packs.list.length ? [] : [...next] });
+      set({ packs: [...next] });
     });
-    r.append(cb, withIcon("span", "ds-text", p.mixed ? "dice" : "shapes", ` ${p.name}`), $("span", "ds-hint", `${p.count} صورة`));
+    const enth = p.audience === "enthusiast";
+    r.append(
+      cb,
+      withIcon("span", "ds-text", p.mixed ? "dice" : "shapes", ` ${p.name}`),
+      withIcon("span", `ds-pill ${enth ? "ds-pill--sun" : "ds-pill--sky"}`, enth ? "star" : "users", PHOTO_AUDIENCES[p.audience]),
+      $("span", "ds-hint", `${p.count} صورة`),
+    );
     list.appendChild(r);
   }
-  const pool = (all ? packs.list : packs.list.filter((p) => active.includes(p.id))).reduce((n, p) => n + p.count, 0);
+  // الجواب الموجود في المجموعتين يُعدّ مرة واحدة
+  const pool = new Set(packs.list.filter((p) => active.has(p.id)).flatMap((p) => p.ids || [])).size;
   bank.append(list, $("p", "ds-hint", packs.list.length ? `المتاح: ${pool} صورة${mode === "rapid" ? ` · ${Math.floor(pool / 2)} لكل فريق` : ""}` : "جارٍ تحميل الأقسام…"));
 
   const play = $("section", "ds-section");

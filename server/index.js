@@ -33,7 +33,7 @@ import { createDrawDealer, listDrawPacks, loadDrawPack, saveDrawPack, deleteDraw
 import { listCodenamesPacks, loadCodenamesPack, saveCodenamesPack, deleteCodenamesPack, parseCodenamesWords, dealCodenames } from "./codenames-words.js";
 import { isCodenamesSpy, codenamesLeft } from "../shared/codenames.js";
 import { PHOTO_MODES, PHOTO_GAMES, photoDeadline, photoTiles, shiftPhotoGame, clonePhotos } from "../shared/photos.js";
-import { PHOTOS_IMAGES, photoPacks, photoPool, photoQueue, photoPick, photoTileOrder, photoCredits } from "./photos-bank.js";
+import { PHOTOS_IMAGES, photoPacks, photoPool, photoQueue, photoPick, photoSelection, photoTileOrder, photoCredits } from "./photos-bank.js";
 import { startTunnel } from "./tunnel.js";
 import { UPDATE_EXIT, currentVersion, checkLatest, download as downloadUpdate, lastResult } from "./updater.js";
 import { listTabooPacks, loadTaboo, saveTaboo, deleteTaboo, buildTabooDeck, parseTaboo } from "./taboo-packs.js";
@@ -707,7 +707,8 @@ function preparePhotos(room, type, payload) {
   room.photosSeen ||= new Set(); // أجوبة عُرضت في السهرة (لا تتكرر حتى تنفد)
   room.photosShots ||= new Map(); // لقطات عُرضت لكل جواب
   const pick = (id, cfg) => {
-    const photo = photoPick(id, cfg.audience, room.photosShots);
+    const audiences = photoSelection(mode, cfg.packs, cfg.audience).get(id) || cfg.audience;
+    const photo = photoPick(id, audiences, room.photosShots);
     if (!photo) return {};
     room.photosSeen.add(id);
     const tiles = mode === "pieces" ? photoTiles(photo.focus, cfg.grid, photoTileOrder(cfg.grid)) : undefined;
@@ -717,11 +718,11 @@ function preparePhotos(room, type, payload) {
     case "photosConfig": {
       const audience = payload.audience || g.config.audience;
       const packs = Array.isArray(payload.packs) ? payload.packs : g.config.packs;
-      return { ...clean, poolSize: photoPool(mode, audience, packs).length };
+      return { ...clean, poolSize: photoPool(mode, packs, audience).length };
     }
     case "photosStart": {
       const cfg = g.config;
-      const q = photoQueue(mode, cfg.audience, cfg.packs, { rounds: cfg.rounds, seen: room.photosSeen });
+      const q = photoQueue(mode, cfg.packs, { rounds: cfg.rounds, seen: room.photosSeen, audience: cfg.audience });
       if (!q?.queue.length) return clean;
       return { ...clean, ...q, ...pick(q.queue[0], cfg) };
     }
@@ -1565,8 +1566,7 @@ const server = http.createServer((req, res) => {
   if (pathname === "/api/photos/packs") {
     const q = new URL(req.url, "http://x").searchParams;
     const mode = PHOTO_MODES.includes(q.get("mode")) ? q.get("mode") : "blur";
-    const audience = q.get("audience") === "enthusiast" ? "enthusiast" : "general";
-    return json(res, 200, { mode, audience, packs: photoPacks(mode, audience) });
+    return json(res, 200, { mode, packs: photoPacks(mode) });
   }
   if (pathname === "/api/photos/credits") {
     return json(res, 200, photoCredits());

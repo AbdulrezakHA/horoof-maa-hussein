@@ -17,7 +17,7 @@ import { loadCodenamesWords, parseCodenamesWords, serializeCodenames, dealCodena
 import { fileURLToPath } from "node:url";
 import fs from "node:fs";
 import path from "node:path";
-import { photoAnswers, photoPacks, photoPool, photoQueue, PHOTOS_IMAGES } from "../server/photos-bank.js";
+import { photoAnswers, photoPacks, photoPool, photoQueue, photoPick, photoSelection, PHOTOS_IMAGES } from "../server/photos-bank.js";
 import { photoTiles } from "../shared/photos.js";
 
 const PORT = process.argv[2] || 3111;
@@ -1587,19 +1587,28 @@ async function main() {
     const st = () => last(ref2).state;
     {
       // وحدات: البنك والأقسام
-      const general = photoPacks("blur", "general");
+      const all = photoPacks("blur");
+      const general = all.filter((p) => p.audience === "general");
+      const enth = all.filter((p) => p.audience === "enthusiast");
       check("بنك الصور: أكثر من ٨٠٠ جواب", photoAnswers().length >= 800, photoAnswers().length);
-      check("كل قسم ظاهر فيه ١٠٠ صورة على الأقل (داخل المجموعة نفسها)", general.every((p) => p.mixed || p.count >= 100), JSON.stringify(general));
-      check("لا جواب يضيع بين الأقسام", general.reduce((n, p) => n + p.count, 0) === photoPool("blur", "general", []).length);
-      const enth = photoPacks("blur", "enthusiast");
-      const art = photoPool("blur", "general", []).filter((a) => a.category === "لوحات مشهورة").length;
-      check("قسم صغير لا يظهر وحده لكن صوره تبقى (في عائلته أو المنوّعات)", !general.some((p) => p.id === "لوحات مشهورة") && art > 0 && enth.every((p) => p.mixed || p.count >= 100));
+      check("الحزم بالمجموعتين في قائمة واحدة", general.length > 0 && enth.length > 0 && all.every((p) => p.id.startsWith(`${p.audience}|`)));
+      check("كل قسم ظاهر فيه ١٠٠ صورة على الأقل (داخل المجموعة نفسها)", all.every((p) => p.mixed || p.count >= 100), JSON.stringify(all.map((p) => [p.id, p.count])));
+      check("لا جواب يضيع بين الأقسام", general.reduce((n, p) => n + p.count, 0) === photoPool("blur", []).length);
+      const art = photoPool("blur", []).filter((a) => a.category === "لوحات مشهورة").length;
+      check("قسم صغير لا يظهر وحده لكن صوره تبقى (في عائلته أو المنوّعات)", !general.some((p) => p.name === "لوحات مشهورة") && art > 0);
+      const mixed = photoPool("blur", [general[0].id, enth[0].id]);
+      const both = new Set([...general[0].ids, ...enth[0].ids]);
+      check("خلط حزمة عادية ومتمرسة: كل أجوبتهما بلا تكرار", mixed.length === both.size && mixed.every((a) => both.has(a.id)));
+      const sel = photoSelection("blur", [enth[0].id]);
+      const someId = enth[0].ids[0];
+      check("حزمة متمرسة تعطي لقطات متمرسة فقط", photoAnswers().find((a) => a.id === someId).variants.filter((v) => v.audience === "enthusiast").some((v) => photoPick(someId, sel.get(someId), new Map())?.src === `/photos/${v.file}`));
+      check("الاختيار القديم (بلا مجموعة) ما زال يعمل", photoPool("blur", [general[0].id.split("|")[1]]).length === general[0].count);
       const files = photoAnswers().flatMap((a) => a.variants.map((v) => v.file));
       check("كل الصور موجودة مضغوطة", files.every((f) => fs.existsSync(path.join(PHOTOS_IMAGES, f))));
       const seen = new Set();
-      const q1 = photoQueue("rapid", "general", [], { seen });
+      const q1 = photoQueue("rapid", [], { seen });
       check("سمّيها: يدان متساويتان بلا تكرار", q1.queue.length === q1.second.length && new Set([...q1.queue, ...q1.second]).size === q1.queue.length * 2);
-      const q2 = photoQueue("blur", "general", [], { rounds: 5, seen: new Set(q1.queue) });
+      const q2 = photoQueue("blur", [], { rounds: 5, seen: new Set(q1.queue) });
       check("الطابور يقدّم ما لم يُعرض في السهرة", q2.queue.length === 5 && q2.queue.every((id) => !q1.queue.includes(id)));
       const t = photoTiles(0, 4, [15, 0, 3]);
       check("قطعة قطعة: القطعة الأهم أولاً", t[0] === 0 && t.length === 3 && new Set(t).size === 3);
