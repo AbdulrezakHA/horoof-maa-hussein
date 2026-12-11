@@ -1563,10 +1563,12 @@ async function main() {
     ph[guesser].send(JSON.stringify({ t: "codenamesConfirm", i: neutral, n: st().codenames.reveals }));
     await sleep(250);
     check("المحايدة تنهي الدور وتُعلَّم خطأ", st().codenames.turnTeam !== T && st().codenames.phase === "clue" && st().codenames.last?.ok === false);
+    const hist = last(screen).state.codenames.history;
+    check("سجل الأدوار: التلميح وعدده والكلمات بألوانها للجميع", hist.length === 1 && hist[0].team === T && hist[0].word === "سماء" && hist[0].count === 2 && hist[0].picks.length === 2 && hist[0].picks[0].kind === T && hist[0].picks[1].kind === "neutral", JSON.stringify(hist));
 
     send("undo");
     await sleep(250);
-    check("تراجع يعيد البطاقة المحايدة", !st().codenames.cards[neutral].open && st().codenames.turnTeam === T);
+    check("تراجع يعيد البطاقة المحايدة", !st().codenames.cards[neutral].open && st().codenames.turnTeam === T && st().codenames.history[0].picks.length === 1);
 
     const black = st().codenames.cards.findIndex((k) => k.kind === "black");
     send("codenamesConfirm", { i: black });

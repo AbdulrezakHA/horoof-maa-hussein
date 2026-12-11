@@ -46,6 +46,7 @@ export function createCodenames() {
     reveals: 0, // عدد مرات الكشف (يمنع تأكيدين متزامنين)
     last: null, // آخر كشف: { i, ok, kind, team, by, n }
     turn: 0,
+    history: [], // أدوار الخريطة: { team, word, count, picks: [{ word, kind }], end: pass|timeout|null }
     timer: { ...IDLE },
     winner: null,
     winReason: null, // words | black
@@ -62,6 +63,7 @@ export function cloneCodenames(c) {
     clue: x.clue ? { ...x.clue } : null,
     votes: { ...(x.votes || {}) },
     last: x.last ? { ...x.last } : null,
+    history: (x.history || []).map((h) => ({ ...h, picks: (h.picks || []).map((k) => ({ ...k })) })),
     timer: { ...(x.timer || IDLE) },
   };
 }
@@ -144,6 +146,17 @@ function finish(c, winner, reason) {
   c.timer = { ...IDLE };
 }
 
+/** سطر الدور الحالي في سجلّ الأدوار (يُنشأ عند أول حاجة إليه). */
+function turnLog(c, team) {
+  c.history ||= [];
+  let h = c.history[c.history.length - 1];
+  if (!h || h.turn !== c.turn) {
+    h = { turn: c.turn, team, word: "", count: 0, picks: [], end: null };
+    c.history.push(h);
+  }
+  return h;
+}
+
 /** يكشف البطاقة i لفريق الدور، ويعيد سجلّ الكشف. */
 function reveal(c, i, by, name) {
   const card = c.cards[i];
@@ -155,6 +168,7 @@ function reveal(c, i, by, name) {
   c.votes = {};
   const ok = card.kind === team;
   c.last = { i, ok, kind: card.kind, team, by: by || "", n: c.reveals };
+  turnLog(c, team).picks.push({ word: card.word, kind: card.kind });
 
   if (card.kind === "black") {
     finish(c, other(team), "black");
@@ -239,6 +253,7 @@ export function applyCodenames(st, type, p = {}) {
       }
       word = word.slice(0, 32);
       c.clue = { word, count, by: c.spies[c.turnTeam]?.name || "" };
+      Object.assign(turnLog(c, c.turnTeam), { word, count });
       c.phase = "guess";
       c.guesses = 0;
       c.votes = {};
@@ -274,6 +289,7 @@ export function applyCodenames(st, type, p = {}) {
       if (c.phase !== "guess" && !(c.phase === "clue" && !player)) return null;
       if (player && (player.team !== c.turnTeam || c.spies[c.turnTeam]?.id === p.playerId || c.guesses < 1)) return null;
       const from = c.turnTeam;
+      turnLog(c, from).end = "pass";
       beginClue(c, other(from));
       return { text: `${name(from)} أنهى دوره — الدور لـ ${name(c.turnTeam)}`, tone: "info", icon: "swap" };
     }
@@ -281,6 +297,7 @@ export function applyCodenames(st, type, p = {}) {
     case "codenamesTimerEnd": {
       if (c.phase !== "clue" || !c.timer.running) return null;
       const from = c.turnTeam;
+      turnLog(c, from).end = "timeout";
       beginClue(c, other(from));
       return { text: `انتهى وقت جاسوس ${name(from)} — الدور لـ ${name(c.turnTeam)}`, tone: "warn", icon: "timer" };
     }

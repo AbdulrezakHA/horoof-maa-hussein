@@ -3891,6 +3891,11 @@ button.ds-spycard:disabled {
 .ds-spycard.is-open {
   animation: dsFlip var(--dur-3) var(--ease-pop) both;
 }
+/* كلمة كُشفت: خط عليها كي يتضح أنها اختيرت */
+.ds-spycard.is-open .ds-spycard-word {
+  text-decoration: line-through;
+  text-decoration-thickness: 0.1em;
+}
 /* نتيجة الكشف لحظة التأكيد: صح (حلقة خضراء ونطّة) أو خطأ (حلقة حمراء واهتزاز) */
 .ds-spycard.is-right {
   box-shadow:

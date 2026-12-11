@@ -105,6 +105,47 @@ export function createSpyGrid(grid, { mode = "view", onPick = null } = {}) {
   return { update };
 }
 
+/**
+ * سجلّ أدوار الخريطة الحالية (الأحدث أولاً): لكل دور الفريق والتلميح وعدده، والكلمات المكشوفة بألوانها.
+ * يعيد عنصر <details> قابلاً للطيّ، أو null إن لم يكتمل دور بعد.
+ */
+export function createHistory(c, name, { open = false } = {}) {
+  const rows = (c.history || []).filter((h) => h.word || h.count || h.picks.length || h.end);
+  if (!rows.length) return null;
+  const box = el("details", "ds-card ds-collapse ds-stack");
+  box.open = open;
+  const sum = el("summary", "ds-card-title");
+  sum.append(icon("scroll"), document.createTextNode(` سجل الأدوار (${rows.length})`));
+  const list = el("div", "ds-list");
+  for (const h of [...rows].reverse()) {
+    const item = el("div", "ds-list-item");
+    const body = el("div", "ds-stack ds-stack--tight");
+    const head = el("div", "ds-cluster");
+    head.appendChild(el("span", `ds-pill ds-pill--team ds-team-${h.team}`, name(h.team)));
+    if (h.count) {
+      const clue = el("span", `ds-clue ds-clue--sm ds-clue--team ds-team-${h.team}`);
+      if (h.word) clue.append(el("span", "ds-clue-word", h.word));
+      clue.append(el("span", "ds-clue-count", String(h.count)));
+      head.appendChild(clue);
+    } else head.appendChild(el("span", "ds-hint", h.end === "timeout" ? "انتهى الوقت بلا تلميح" : "بلا تلميح"));
+    body.appendChild(head);
+    const picks = el("div", "ds-cluster");
+    for (const k of h.picks) {
+      const cls = k.kind === "a" || k.kind === "b" ? `ds-pill ds-pill--team ds-team-${k.kind}` : k.kind === "black" ? "ds-pill ds-pill--dark" : "ds-pill";
+      const pill = el("span", cls);
+      pill.append(icon(k.kind === h.team ? "check" : k.kind === "black" ? "ban" : "close"), document.createTextNode(k.word));
+      picks.appendChild(pill);
+    }
+    if (!h.picks.length) picks.appendChild(el("span", "ds-hint", c.phase === "guess" && h.turn === c.turn ? "يخمّنون الآن…" : "لم يكشفوا شيئاً"));
+    if (h.count || h.picks.length) body.appendChild(picks);
+    if (h.end === "pass" && h.picks.length) body.appendChild(el("span", "ds-hint", "اكتفوا بهذا القدر"));
+    item.appendChild(body);
+    list.appendChild(item);
+  }
+  box.append(sum, list);
+  return box;
+}
+
 /** نص إشعار آخر كشف: [نبرة، رمز، عنوان، سطر ثانٍ]. */
 export function resultInfo(c, name) {
   const l = c.last;

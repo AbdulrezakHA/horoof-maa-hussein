@@ -8,7 +8,7 @@
    ================================================================== */
 import { CODENAMES_RULES, codenamesLeft, codenamesMaxGuesses, codenamesClueError, isCodenamesSpy } from "/shared/codenames.js";
 import { icon, confetti } from "/js/ds.js";
-import { createSpyGrid, createNotice, votersByCard } from "/js/codenames-ui.js";
+import { createSpyGrid, createNotice, votersByCard, createHistory } from "/js/codenames-ui.js";
 
 let ctx = null; // { me, myTeam, sendRaw, sfx, remainingMs, getState }
 let root = null;
@@ -123,7 +123,7 @@ export function renderCodenamesPhone(st) {
   sounds(st, fresh);
   const spy = isCodenamesSpy(st, ctx.me);
   if (c.cards.length) ensureGrid(st);
-  const key = JSON.stringify([c.phase, c.turnTeam, c.turn, c.clue, c.guesses, c.winner, c.clueMode, c.spies, c.votes[ctx.me], ctx.myTeam(), spy, st.teams, codenamesLeft(c), c.timer.running, !!c.timer.total]);
+  const key = JSON.stringify([c.phase, c.turnTeam, c.turn, c.clue, c.guesses, c.reveals, c.history?.length, c.winner, c.clueMode, c.spies, c.votes[ctx.me], ctx.myTeam(), spy, st.teams, codenamesLeft(c), c.timer.running, !!c.timer.total]);
   const typing = document.activeElement?.id === "cnPhoneClue" && c.phase === "clue";
   if (key !== lastKey && !typing) {
     lastKey = key;
@@ -206,7 +206,21 @@ function clueForm(st) {
   return box;
 }
 
+let histOpen = false;
 function draw(st) {
+  root.replaceChildren();
+  drawBody(st);
+  // سجل الأدوار أسفل كل الحالات بعد بدء الخريطة
+  const c = st.codenames;
+  if (c.phase === "setup" || !c.cards.length || !ctx.myTeam()) return;
+  const h = createHistory(c, tName(st), { open: histOpen });
+  if (h) {
+    h.addEventListener("toggle", () => (histOpen = h.open));
+    root.appendChild(h);
+  }
+}
+
+function drawBody(st) {
   const c = st.codenames;
   const name = tName(st);
   const team = ctx.myTeam();
@@ -214,7 +228,6 @@ function draw(st) {
   const myTurn = team === c.turnTeam;
   clockNum = null;
   const add = (...kids) => root.append(...kids.filter(Boolean));
-  root.replaceChildren();
 
   if (c.phase === "setup" || !c.cards.length) {
     const list = $("div", "ds-stack ds-stack--tight");
