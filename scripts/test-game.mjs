@@ -17,7 +17,7 @@ import { loadCodenamesWords, parseCodenamesWords, serializeCodenames, dealCodena
 import { fileURLToPath } from "node:url";
 import fs from "node:fs";
 import path from "node:path";
-import { photoAnswers, photoPacks, photoPool, photoQueue, photoPick, photoSelection, PHOTOS_IMAGES } from "../server/photos-bank.js";
+import { photoAnswers, photoPacks, photoPool, photoQueue, photoPick, photoSelection, PHOTO_PACK_MIN, PHOTOS_IMAGES } from "../server/photos-bank.js";
 import { photoTiles } from "../shared/photos.js";
 
 const PORT = process.argv[2] || 3111;
@@ -1592,10 +1592,11 @@ async function main() {
       const enth = all.filter((p) => p.audience === "enthusiast");
       check("بنك الصور: أكثر من ٨٠٠ جواب", photoAnswers().length >= 800, photoAnswers().length);
       check("الحزم بالمجموعتين في قائمة واحدة", general.length > 0 && enth.length > 0 && all.every((p) => p.id.startsWith(`${p.audience}|`)));
-      check("كل قسم ظاهر فيه ١٠٠ صورة على الأقل (داخل المجموعة نفسها)", all.every((p) => p.mixed || p.count >= 100), JSON.stringify(all.map((p) => [p.id, p.count])));
+      check("كل قسم ظاهر فيه الحد الأدنى من الصور (داخل المجموعة نفسها)", all.every((p) => p.mixed || p.count >= PHOTO_PACK_MIN), JSON.stringify(all.map((p) => [p.id, p.count])));
       check("لا جواب يضيع بين الأقسام", general.reduce((n, p) => n + p.count, 0) === photoPool("blur", []).length);
       const art = photoPool("blur", []).filter((a) => a.category === "لوحات مشهورة").length;
-      check("قسم صغير لا يظهر وحده لكن صوره تبقى (في عائلته أو المنوّعات)", !general.some((p) => p.name === "لوحات مشهورة") && art > 0);
+      check("الأقسام الصغيرة تظهر مستقلة (لوحات مشهورة)", general.some((p) => p.name === "لوحات مشهورة" && p.count === art) && art > 0);
+      check("حزمة محفوظة لم تعد موجودة تُتجاهل (يرجع للافتراضي)", photoPool("blur", ["general|family:شخصيات حقيقية"]).length === photoPool("blur", []).length);
       const mixed = photoPool("blur", [general[0].id, enth[0].id]);
       const both = new Set([...general[0].ids, ...enth[0].ids]);
       check("خلط حزمة عادية ومتمرسة: كل أجوبتهما بلا تكرار", mixed.length === both.size && mixed.every((a) => both.has(a.id)));

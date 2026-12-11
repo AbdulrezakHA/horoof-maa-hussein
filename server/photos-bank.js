@@ -12,8 +12,8 @@ export const PHOTOS_DIR = path.join(__dirname, "..", "presets", "الصور");
 export const PHOTOS_IMAGES = path.join(PHOTOS_DIR, "images");
 const CATALOG = path.join(PHOTOS_DIR, "catalog.json");
 
-/** أقل عدد أجوبة مختلفة ليظهر القسم وحده في مجموعة الجمهور المختارة. */
-export const PHOTO_PACK_MIN = 100;
+/** أقل عدد أجوبة مختلفة ليظهر القسم وحده في مجموعة الجمهور المختارة (1 = كل قسم وحده). */
+export const PHOTO_PACK_MIN = 1;
 /** أقل عدد لبدء مباراة: صورتان في «سمّيها» (يد لكل فريق)، وصورة في لعبتي الجرس. */
 const minFor = (mode) => (mode === "rapid" ? 2 : 1);
 
@@ -65,7 +65,10 @@ export function photoPacks(mode) {
  * packs فارغة = كل حزم `audience` (السلوك القديم)، والمعرّفات القديمة بلا مجموعة تُنسب لـ`audience`.
  */
 export function photoSelection(mode, packs = [], audience = "general") {
-  const want = packs.length ? new Set(packs.map((x) => (x.includes("|") ? x : packKey(audience, x)))) : null;
+  // حزم محفوظة لم تعد موجودة (تغيّر تقسيم الأقسام) تُتجاهل، وإن لم يبقَ منها شيء = الافتراضي
+  const known = new Set(photoPacks(mode).map((p) => p.id));
+  const kept = packs.map((x) => (x.includes("|") ? x : packKey(audience, x))).filter((x) => known.has(x));
+  const want = kept.length ? new Set(kept) : null;
   const out = new Map();
   for (const aud of PHOTO_AUDIENCE_IDS) {
     if (!want && aud !== audience) continue;
