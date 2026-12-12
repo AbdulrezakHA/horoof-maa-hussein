@@ -31,6 +31,5 @@ data/cloudflared.pid
 # صور حُذفت من صفحة بنك الصور (تبقى على الجهاز للاسترجاع)
 /presets/الصور/.trash/
 
-# بنك الصور الشخصي على هذا الجهاز؛ لا يُضمّن في حزمة اللعبة.
+# بنك الصور الشخصي على هذا الجهاز (أجوبته دُمجت في catalog.json، وصوره personal-*.jpg تُنشر معه).
 /presets/الصور/personal.json
-/presets/الصور/images/personal-*.jpg
