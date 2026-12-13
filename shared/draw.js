@@ -436,6 +436,14 @@ export function applyDraw(st, type, p = {}) {
       const team = p.team === "b" ? "b" : "a";
       const delta = Number(p.delta) > 0 ? 1 : -1;
       d.score[team] = Math.max(0, d.score[team] + delta);
+      // بعد الفوز: إن تغيّرت النتيجة فلم يعد الفائز متقدّماً أو بالغاً الهدف، تُلغى ويعود للعب
+      if (d.phase === "over" && d.winner) {
+        const w = d.winner;
+        if (d.score[w] < d.target || d.score[w] <= d.score[w === "a" ? "b" : "a"]) {
+          d.winner = null;
+          d.phase = "turnEnd";
+        }
+      }
       if (d.phase === "turnEnd") checkWin(d);
       return { text: `تعديل يدوي: ${name(team)} ${delta > 0 ? "+1" : "⁦-1⁩"}`, tone: "warn", icon: "pen" };
     }

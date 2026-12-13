@@ -556,6 +556,16 @@ export function applyAction(state, board, action) {
     st.rev = state.rev + 1;
     return st;
   }
+  // تصحيح يدوي لنقاط السهرة (لكل الألعاب، ومنها «الأسماء السرّية» و«كذبة ولا حقيقة»)
+  if (type === "nightAdjust") {
+    const team = p.team === "b" ? "b" : "a";
+    const d = Number(p.delta) > 0 ? 1 : -1;
+    if (d < 0 && !st.night[team]) return state;
+    st.night[team] = (st.night[team] || 0) + d;
+    pushLog(st, `تعديل يدوي لنقاط السهرة: ${st.teams[team].name} ${d > 0 ? "+1" : "⁦-1⁩"}`, "warn", "trophy");
+    st.rev = state.rev + 1;
+    return st;
+  }
   if (type === "nightReset") {
     st.night = { a: 0, b: 0 };
     pushLog(st, "صُفّرت نقاط السهرة", "warn", "trophy");
@@ -567,6 +577,8 @@ export function applyAction(state, board, action) {
     const log = applyTaboo(st, type, p);
     const w = st.taboo.winner;
     if (w && w !== before) st.night[w] = (st.night[w] || 0) + 1;
+    // تعديل يدوي ألغى الفوز أو قلبه: تُسحب نقطة السهرة
+    if (before && w !== before && type === "tabooAdjust") st.night[before] = Math.max(0, (st.night[before] || 0) - 1);
     if (log) pushLog(st, log.text, log.tone, log.icon || null);
     st.rev = state.rev + 1;
     return st;
@@ -576,6 +588,7 @@ export function applyAction(state, board, action) {
     const log = applyDraw(st, type, p);
     const w = st.draw.winner;
     if (w && w !== before) st.night[w] = (st.night[w] || 0) + 1;
+    if (before && w !== before && type === "drawAdjust") st.night[before] = Math.max(0, (st.night[before] || 0) - 1);
     if (log) pushLog(st, log.text, log.tone, log.icon || null);
     st.rev = state.rev + 1;
     return st;
@@ -592,10 +605,16 @@ export function applyAction(state, board, action) {
   if (typeof type === "string" && type.startsWith("photos")) {
     const mode = p.mode;
     const before = st.photos?.[mode]?.phase;
+    const wasWinner = st.photos?.[mode]?.winner || null;
     const log = applyPhotos(st, type, p);
     const g = st.photos?.[mode];
     // الفوز بمباراة صور = نقطة للسهرة (التعادل بلا نقطة)
     if (g && g.phase === "end" && before !== "end" && g.winner) st.night[g.winner] = (st.night[g.winner] || 0) + 1;
+    // تعديل يدوي بعد النهاية غيّر الفائز: تنتقل نقطة السهرة معه
+    if (g && g.phase === "end" && before === "end" && g.winner !== wasWinner) {
+      if (wasWinner) st.night[wasWinner] = Math.max(0, (st.night[wasWinner] || 0) - 1);
+      if (g.winner) st.night[g.winner] = (st.night[g.winner] || 0) + 1;
+    }
     if (log) pushLog(st, log.text, log.tone, log.icon || null);
     st.rev = state.rev + 1;
     return st;
@@ -614,7 +633,12 @@ export function applyAction(state, board, action) {
   }
   if (typeof type === "string" && type.startsWith("ghareeb")) {
     const before = st.ghareeb?.rounds.length || 0;
+    const pts = { ...(st.ghareeb?.points || {}) };
     const log = applyGhareeb(st, type, p);
+    // التعديل اليدوي يمسّ نقاط السهرة مباشرة (كل جولة فيها = نقطة سهرة)
+    if (type === "ghareebAdjust" && log) {
+      for (const k of ["a", "b"]) st.night[k] = Math.max(0, (st.night[k] || 0) + (st.ghareeb.points[k] - (pts[k] || 0)));
+    }
     // نقاط السهرة في الوضع الفريقي: نقطة لكل جولة محسومة، والتعادل نقطة لكل فريق.
     // الوضع الفردي للمتعة فقط ولا يمنح نقاط سهرة.
     if (st.ghareeb.mode === "teams") {

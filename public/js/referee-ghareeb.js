@@ -395,7 +395,19 @@ function renderGuess(state, g) {
 
 function scorePills(state, g) {
   const score = el("div", "ds-cluster ds-cluster--tight");
-  for (const team of ["a", "b"]) score.appendChild(teamPill(state, team, { iconName: "crown", text: String(g.points?.[team] ?? 0) }));
+  for (const team of ["a", "b"]) {
+    score.appendChild(teamPill(state, team, { iconName: "crown", text: String(g.points?.[team] ?? 0) }));
+    // تعديل يدوي (+١ / −١) — ينعكس على نقاط السهرة مباشرة
+    const small = (name, label, delta) => {
+      const b = withIcon("button", "ds-btn ds-btn--icon ds-btn--sm", name);
+      b.type = "button";
+      b.setAttribute("aria-label", `${label} — ${teamName(state, team)}`);
+      b.disabled = delta < 0 && !g.points?.[team];
+      b.addEventListener("click", () => ctx.act("ghareebAdjust", { team, delta }));
+      return b;
+    };
+    score.append(small("minus", "تقليل نقطة", -1), small("plus", "زيادة نقطة", 1));
+  }
   return score;
 }
 

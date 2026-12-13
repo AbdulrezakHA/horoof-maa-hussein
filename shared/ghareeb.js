@@ -510,6 +510,17 @@ export function applyGhareeb(st, type, p = {}) {
       return log("انتهت اللعبة — كُشفت كل التفاصيل", "info", "eye");
     }
 
+    // تعديل يدوي من الحكم (+١ / −١) في الوضع الفريقي، وبعد النهاية يُعاد حساب الفائز
+    case "ghareebAdjust": {
+      if (g.mode !== "teams" || g.phase === "setup" || g.phase === "rules") return null;
+      const team = p.team === "b" ? "b" : "a";
+      const d = Number(p.delta) > 0 ? 1 : -1;
+      if (d < 0 && !g.points[team]) return null;
+      g.points[team] += d;
+      if (g.phase === "over") g.winner = g.points.a > g.points.b ? "a" : g.points.b > g.points.a ? "b" : g.points.a === 0 ? null : "draw";
+      return log(`تعديل يدوي: ${st.teams?.[team]?.name || (team === "a" ? "الفريق الأول" : "الفريق الثاني")} ${d > 0 ? "+1" : "⁦-1⁩"}`, "warn", "pen");
+    }
+
     case "ghareebReset": {
       Object.assign(g, createGhareeb(), { mode: g.mode, fields: g.fields });
       return log("صُفّرت لعبة «في بينا غريب»", "warn", "eye");

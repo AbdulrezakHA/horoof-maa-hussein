@@ -305,6 +305,11 @@ export function applyTaboo(st, type, p = {}) {
       const team = p.team === "b" ? "b" : "a";
       const d = Number(p.delta) > 0 ? 1 : -1;
       t.score[team] = Math.max(0, t.score[team] + d);
+      // بعد الفوز: إن نزل الفائز تحت الهدف تُلغى النتيجة ويعود للعب
+      if (t.phase === "over" && t.score[t.winner] < t.target) {
+        t.winner = null;
+        t.phase = "turnEnd";
+      }
       if (t.phase !== "over") checkWin(t);
       return { text: `تعديل يدوي: ${teamName(team)} ${d > 0 ? "+1" : "⁦-1⁩"}`, tone: "warn", icon: "pen" };
     }

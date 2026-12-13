@@ -195,23 +195,30 @@ export function pickCodenamesCards(pool, startTeam, { linked = true, rnd = crypt
     }
     const blackAt = groups.length ? rnd(groups.length) : -1;
     groups.forEach((g, gi) => {
-      // واحدة لكل فريق على الأقل، والسوداء في موضوع واحد، والباقي من الأنواع المتبقية
-      const mine = [draw("a"), draw("b")];
+      // عدل بين الفريقين: من كل موضوع العدد نفسه لكلٍّ منهما (١ أو ٢)، والسوداء في موضوع واحد،
+      // والفرد الباقي محايد — فلا يأخذ فريق كلمات متشابهة أكثر من الآخر
+      const mine = [];
       if (gi === blackAt) mine.push(draw("black"));
-      while (mine.length < g.length) {
-        const k = kinds.filter((x) => x !== "black");
-        mine.push(draw(k[rnd(k.length)]));
-      }
+      const each = Math.max(1, Math.floor((g.length - mine.length) / 2));
+      for (let i = 0; i < each; i++) mine.push(draw("a"), draw("b"));
+      while (mine.length < g.length) mine.push(draw("neutral") || draw("a") || draw("b"));
       shuffled(mine, rnd).forEach((kind, i) => chosen.push({ word: g[i].word, kind }));
     });
   }
 
-  for (const e of shuffled(pool, rnd)) {
-    if (!kinds.length) break;
-    if (!free(e)) continue;
-    take(e);
-    chosen.push({ word: e.word, kind: kinds.shift() });
-  }
+  // الباقي عشوائي، ويُفضَّل ما لا يشارك موضوعات المجموعات (كي لا يزيد التشابه عند فريق دون آخر)
+  const linkedThemes = new Set(chosen.flatMap((c) => pool.find((e) => e.word === c.word)?.themes || []));
+  const rest = shuffled(pool, rnd);
+  const fill = (ok) => {
+    for (const e of rest) {
+      if (!kinds.length) break;
+      if (!free(e) || !ok(e)) continue;
+      take(e);
+      chosen.push({ word: e.word, kind: kinds.shift() });
+    }
+  };
+  fill((e) => !e.themes.some((t) => linkedThemes.has(t)));
+  fill(() => true);
   if (chosen.length < CODENAMES_SIZE) return null;
   return shuffled(chosen, rnd);
 }
@@ -231,7 +238,23 @@ export function dealCodenames(packs = [], { linked = true, seen = null, load = l
     fresh = pool;
   }
   const startTeam = crypto.randomInt(2) === 0 ? "a" : "b";
-  const cards = pickCodenamesCards(fresh, startTeam, { linked }) || pickCodenamesCards(fresh, startTeam, { linked: false });
+  // عدّة خرائط مرشّحة، ونأخذ أعدلها: أقرب عدد «أزواج متشابهة» بين كلمات الفريقين
+  const themes = new Map(fresh.map((e) => [e.word, e.themes || []]));
+  const similar = (cards, kind) => {
+    const w = cards.filter((c) => c.kind === kind).map((c) => themes.get(c.word) || []);
+    let n = 0;
+    for (let x = 0; x < w.length; x++) for (let y = x + 1; y < w.length; y++) if (w[x].some((t) => w[y].includes(t))) n++;
+    return n;
+  };
+  let cards = null;
+  let best = Infinity;
+  for (let i = 0; i < 12 && best > 0; i++) {
+    const c = pickCodenamesCards(fresh, startTeam, { linked });
+    if (!c) break;
+    const gap = Math.abs(similar(c, "a") - similar(c, "b"));
+    if (gap < best) [cards, best] = [c, gap];
+  }
+  cards ||= pickCodenamesCards(fresh, startTeam, { linked: false });
   if (!cards) return null;
   for (const k of cards) seen?.add(drawAnswerKey(k.word));
   return { startTeam, cards };

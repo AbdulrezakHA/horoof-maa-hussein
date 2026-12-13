@@ -1491,6 +1491,18 @@ async function main() {
       check("١٠ خرائط بلا كلمة مكررة", new Set(words).size === 250);
       check("لا كلمتان من عائلة واحدة في خريطة", famOk);
       check("المترابطة: موضوع مشترك بين الفريقين في كل خريطة", linkedOk);
+      const pairsOf = (d, kind) => {
+        const w = d.cards.filter((k) => k.kind === kind).map((k) => info.get(k.word).themes);
+        let n = 0;
+        for (let x = 0; x < w.length; x++) for (let y = x + 1; y < w.length; y++) if (w[x].some((t) => w[y].includes(t))) n++;
+        return n;
+      };
+      let gapMax = 0;
+      for (let i = 0; i < 30; i++) {
+        const d = dealCodenames([]);
+        gapMax = Math.max(gapMax, Math.abs(pairsOf(d, "a") - pairsOf(d, "b")));
+      }
+      check("العدل: الكلمات المتشابهة متقاربة بين الفريقين", gapMax <= 1, gapMax);
       const small = Array.from({ length: 30 }, (_, i) => ({ word: `ك${i}`, themes: [], family: "" }));
       const s2 = new Set();
       dealCodenames([], { seen: s2, load: () => small });
@@ -1613,6 +1625,16 @@ async function main() {
       const seen = new Set();
       const q1 = photoQueue("rapid", [], { seen });
       check("سمّيها: يدان متساويتان بلا تكرار", q1.queue.length === q1.second.length && new Set([...q1.queue, ...q1.second]).size === q1.queue.length * 2);
+      const lv = new Map(photoAnswers().map((a) => [a.id, a.difficulty]));
+      const same = q1.queue.filter((id, i) => lv.get(id) === lv.get(q1.second[i])).length;
+      check("سمّيها: الصورة N عند الفريقين بالصعوبة نفسها (تقريباً)", same >= q1.queue.length - 1, `${same}/${q1.queue.length}`);
+      const s3 = new Set();
+      const h1 = photoQueue("rapid", [], { seen: s3 });
+      for (const id of [...h1.queue.slice(0, 20), ...h1.second.slice(0, 20)]) s3.add(id);
+      const h2 = photoQueue("rapid", [], { seen: s3 });
+      const shown1 = new Set([...h1.queue.slice(0, 20), ...h1.second.slice(0, 20)]);
+      check("سمّيها: المباراة التالية تبدأ بصور لم تُعرض", [...h2.queue.slice(0, 20), ...h2.second.slice(0, 20)].every((id) => !shown1.has(id)));
+      check("سمّيها: ترتيب مختلف بين مباراتين", h1.queue.slice(0, 10).join() !== photoQueue("rapid", [], { seen: new Set() }).queue.slice(0, 10).join());
       const q2 = photoQueue("blur", [], { rounds: 5, seen: new Set(q1.queue) });
       check("الطابور يقدّم ما لم يُعرض في السهرة", q2.queue.length === 5 && q2.queue.every((id) => !q1.queue.includes(id)));
       const t = photoTiles(0, 4, [15, 0, 3]);
@@ -1655,7 +1677,8 @@ async function main() {
     check("الفريق المقفول لا يضغط", st().photos.blur.phase === "reveal");
     send("undo");
     await sleep(200);
-    check("تراجع يعيد الإجابة للاعب", st().photos.blur.phase === "answer" && st().photos.blur.buzz?.id === "phA1xyz");
+    check("تراجع يعيد الإجابة للاعب موقوفة (يقرّر الحكم بلا عجلة)", st().photos.blur.phase === "answer" && st().photos.blur.buzz?.id === "phA1xyz" && st().photos.blur.pausedAt > 0);
+    send("photosResume", { mode: "blur" });
     await sleep(3300);
     g = st().photos.blur;
     check("انتهاء مهلة الإجابة يقفل الفريق (الخادم)", g.phase === "reveal" && g.last?.kind === "timeout" && g.locks.a > 0);
@@ -1682,6 +1705,23 @@ async function main() {
     await sleep(250);
     g = st().photos.blur;
     check("آخر صورة: الفائز ونقطة سهرة", g.phase === "end" && g.winner === "b" && st().night.b === night0.b + 1);
+    send("photosAdjust", { mode: "blur", team: "a", delta: 1 });
+    send("photosAdjust", { mode: "blur", team: "a", delta: 1 });
+    await sleep(250);
+    g = st().photos.blur;
+    check("تعديل الحكم بعد النهاية يقلب الفائز ونقطة السهرة", g.score.a === 2 && g.winner === "a" && st().night.a === night0.a + 1 && st().night.b === night0.b);
+    send("photosAdjust", { mode: "blur", team: "a", delta: -1 });
+    send("photosAdjust", { mode: "blur", team: "a", delta: -1 });
+    send("photosAdjust", { mode: "blur", team: "a", delta: -1 }); // لا تنزل تحت الصفر
+    await sleep(250);
+    g = st().photos.blur;
+    check("وإعادته ترجع النتيجة كما كانت", g.score.a === 0 && g.winner === "b" && st().night.a === night0.a && st().night.b === night0.b + 1);
+    send("nightAdjust", { team: "a", delta: 1 });
+    await sleep(150);
+    check("تصحيح يدوي لنقاط السهرة", st().night.a === night0.a + 1);
+    send("undo");
+    await sleep(150);
+    check("والتراجع عنه", st().night.a === night0.a);
 
     // «قطعة قطعة»
     send("setGame", { game: "photoPieces" });
@@ -1747,6 +1787,19 @@ async function main() {
     await sleep(200);
     g = st().photos.rapid;
     check("صح وتخطٍّ", g.score.a === 1 && g.played === 3);
+    ph.phB1xyz.send(JSON.stringify({ t: "photosSkip", n: g.n }));
+    await sleep(250);
+    check("سمّيها: لاعب الفريق الآخر لا يتخطّى", st().photos.rapid.played === 3);
+    ph.phA1xyz.send(JSON.stringify({ t: "photosSkip", n: g.n }));
+    ph.phA1xyz.send(JSON.stringify({ t: "photosSkip", n: g.n })); // ضغطة مكررة
+    await sleep(300);
+    g = st().photos.rapid;
+    check("سمّيها: لاعب فريق الدور يتخطّى الصورة (مرة واحدة)", g.played === 4 && g.score.a === 1 && g.last?.kind === "skip");
+    send("photosAdjust", { mode: "rapid", team: "a", delta: 1 });
+    await sleep(150);
+    check("تعديل الحكم أثناء الدور", st().photos.rapid.score.a === 2);
+    send("photosAdjust", { mode: "rapid", team: "a", delta: -1 });
+    await sleep(150);
     send("photosPause", { mode: "rapid" });
     await sleep(200);
     send("setGame", { game: "none" });

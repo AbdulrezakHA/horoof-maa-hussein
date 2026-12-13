@@ -231,6 +231,18 @@ function scoreboard(st, g) {
       box.classList.toggle("is-waiting", g.turn !== k);
     }
     box.append($("div", "ds-team-name", tName(st)(k)), $("div", "ds-score", String(g.score[k])));
+    // تعديل يدوي (+١ / −١) — يعمل بعد النهاية أيضاً ويُعيد الفائز ونقطة السهرة
+    if (g.phase !== "setup") {
+      const small = (name, label, delta) => {
+        const b = withIcon("button", "ds-btn ds-btn--icon ds-btn--sm", name);
+        b.type = "button";
+        b.setAttribute("aria-label", label);
+        b.disabled = delta < 0 && !g.score[k];
+        b.addEventListener("click", () => ctx.act("photosAdjust", { mode: g.mode, team: k, delta }));
+        return b;
+      };
+      box.appendChild(cluster("ds-cluster--tight", small("minus", "تقليل نقطة", -1), small("plus", "زيادة نقطة", 1)));
+    }
     duo.appendChild(box);
   }
   return duo;

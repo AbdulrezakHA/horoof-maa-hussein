@@ -379,6 +379,17 @@ function nightBoard(container) {
     pill.className = `ds-pill ds-pill--team ds-team-${k}`;
     pill.append(icon("trophy"), document.createTextNode(`${state.teams[k].name}: ${state.night?.[k] || 0}`));
     container.appendChild(pill);
+    // تصحيح يدوي لنقاط السهرة (لأي لعبة)
+    for (const [name, label, delta] of [["minus", "تقليل نقطة", -1], ["plus", "زيادة نقطة", 1]]) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "ds-btn ds-btn--icon ds-btn--sm";
+      b.setAttribute("aria-label", `${label} — ${state.teams[k].name}`);
+      b.disabled = delta < 0 && !state.night?.[k];
+      b.appendChild(icon(name));
+      b.addEventListener("click", () => act("nightAdjust", { team: k, delta }));
+      container.appendChild(b);
+    }
   }
 }
 

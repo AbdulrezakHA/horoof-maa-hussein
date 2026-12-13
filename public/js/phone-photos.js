@@ -1,13 +1,13 @@
 /* ==================================================================
    جوال اللاعب — ألعاب الصور
    - «مين شافها أول؟» و«قطعة قطعة»: جرس الفريق، ومعه عدّ قفل الجرس بعد الخطأ
-   - «سمّيها»: بلا جرس، يرى دور من والوقت
+   - «سمّيها»: بلا جرس، يرى دور من والوقت، وفريق الدور له زر «تخطَّ»
    الصورة نفسها على التلفاز فقط.
    كل العناصر من مكتبة نظام التصميم (ds-*)، والرموز من /icons.svg.
    ================================================================== */
 import { PHOTO_GAMES, PHOTO_TITLES, PHOTO_RULES } from "/shared/photos.js";
 import { icon } from "/js/ds.js";
-import { $, withIcon, banner, center } from "/js/draw-view.js";
+import { $, withIcon, banner, center, btn } from "/js/draw-view.js";
 
 let ctx = null; // { me, myTeam, sendRaw, sfx, getState, now }
 let root = null;
@@ -92,6 +92,15 @@ function draw(st, g, mode, team) {
     clock.appendChild(num);
     add(banner(mine ? "success" : "info", mine ? "megaphone" : "eye", mine ? "دور فريقك!" : `دور ${name(g.turn)}`, mine ? "سمّوا الصورة على التلفاز بصوت عالٍ" : "شاهدوا وانتظروا دوركم"), center(clock));
     if (g.pausedAt) add(banner("info", "pause", "متوقفة مؤقتاً"));
+    // فريق الدور يتخطّى الصورة بنفسه (للسرعة)، والحكم يحسب «صح»
+    if (mine && g.phase === "rapid" && !g.pausedAt) {
+      const skip = btn("تخطَّ الصورة", "ds-btn--lg ds-btn--block", () => {
+        skip.disabled = true; // حتى تصل الصورة التالية
+        ctx.sendRaw({ t: "photosSkip", n: g.n });
+        ctx.sfx.vibrate(30);
+      }, { icon: "skip" });
+      add(skip);
+    }
     return (g1, now) => {
       const left = Math.max(0, Math.ceil((g1.until - (g1.pausedAt || now)) / 1000));
       num.textContent = String(left);

@@ -119,26 +119,61 @@ const shuffle = (arr) => {
   return a;
 };
 
+const LEVELS = { سهل: 0, متوسط: 1, صعب: 2 };
+const level = (a) => LEVELS[a.difficulty] ?? 1;
+
+/**
+ * أزواج متكافئة: كل زوج صورتان بالصعوبة نفسها (ومن القسم نفسه إن أمكن)، بترتيب عشوائي.
+ * ما تبقّى فرداً يُزاوَج مع أقرب صعوبة، والفرد الأخير يُترك في `rest`.
+ */
+function fairPairs(list) {
+  const pairs = [];
+  const take = (arr) => {
+    const a = shuffle(arr);
+    for (; a.length >= 2; ) pairs.push([a.pop(), a.pop()]);
+    return a;
+  };
+  const byKey = new Map();
+  for (const a of list) {
+    const k = `${level(a)}|${a.category}`;
+    byKey.set(k, [...(byKey.get(k) || []), a]);
+  }
+  const loose = new Map();
+  for (const items of byKey.values()) for (const a of take(items)) loose.set(level(a), [...(loose.get(level(a)) || []), a]);
+  const odd = [...loose.values()].flatMap((items) => take(items)).sort((x, y) => level(x) - level(y));
+  for (; odd.length >= 2; ) pairs.push([odd.shift(), odd.shift()]);
+  return { pairs: shuffle(pairs), rest: odd };
+}
+
 /**
  * يرتّب طابور المباراة: ما لم يُعرض في السهرة أولاً (seen = أرقام الأجوبة المعروضة).
- * «سمّيها»: يدان متساويتان متوازنتان في الصعوبة والقسم.
+ * «سمّيها»: يدان بالطول نفسه، والصورة رقم N في يد الفريق الأول بصعوبة الصورة رقم N في يد الثاني
+ * (ومن قسمها غالباً)، فأيّاً كانت سرعة الفريقين تتساوى صعوبة ما رآه كلٌّ منهما. والجديد قبل المعروض.
  */
 export function photoQueue(mode, packs, { rounds = 0, seen = new Set(), audience = "general" } = {}) {
   const pool = photoPool(mode, packs, audience);
   if (pool.length < minFor(mode)) return null;
-  const fresh = shuffle(pool.filter((a) => !seen.has(a.id)));
-  const old = shuffle(pool.filter((a) => seen.has(a.id)));
+  const fresh = pool.filter((a) => !seen.has(a.id));
+  // المعروض سابقاً بعد الجديد، والأقدم عرضاً أولاً (seen بترتيب العرض)
+  const order = new Map([...seen].map((id, i) => [id, i]));
+  const old = pool.filter((a) => seen.has(a.id)).sort((x, y) => order.get(x.id) - order.get(y.id));
   if (fresh.length < minFor(mode)) for (const a of pool) seen.delete(a.id); // نفدت: تبدأ الدورة من جديد
-  const ordered = fresh.length < minFor(mode) ? shuffle(pool) : [...fresh, ...old];
   if (mode !== "rapid") {
+    const ordered = [...shuffle(fresh), ...old];
     const n = rounds > 0 ? Math.min(rounds, ordered.length) : ordered.length;
     return { queue: ordered.slice(0, n).map((a) => a.id), second: [] };
   }
-  // يد لكل فريق: نرتّب بالصعوبة والقسم ثم نوزّع بالتناوب، فتتساوى اليدان
-  const even = ordered.slice(0, ordered.length - (ordered.length % 2));
-  even.sort((x, y) => String(x.difficulty).localeCompare(String(y.difficulty)) || String(x.category).localeCompare(String(y.category)));
-  const first = crypto.randomInt(2);
-  const hands = [first, 1 - first].map((parity) => shuffle(even.filter((_, i) => i % 2 === parity)).map((a) => a.id));
+  const a = fairPairs(fresh);
+  const b = fairPairs([...old, ...a.rest]);
+  // أزواج المعروض: الأقدم عرضاً أولاً (ما لم يُعرض في السهرة يُعامل كالأقدم)
+  const age = (pair) => Math.min(...pair.map((x) => order.get(x.id) ?? -1));
+  b.pairs.sort((x, y) => age(x) - age(y));
+  const hands = [[], []];
+  for (const pair of [...a.pairs, ...b.pairs]) {
+    const flip = crypto.randomInt(2);
+    hands[0].push(pair[flip].id);
+    hands[1].push(pair[1 - flip].id);
+  }
   return { queue: hands[0], second: hands[1] };
 }
 

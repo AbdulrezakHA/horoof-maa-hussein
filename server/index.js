@@ -214,8 +214,20 @@ function saveState(room) {
   try {
     fs.writeFileSync(STATE_FILE + ".tmp", JSON.stringify({ savedAt: Date.now(), state: room.state }));
     fs.renameSync(STATE_FILE + ".tmp", STATE_FILE);
+    if (room.photosSeen) fs.writeFileSync(PHOTOS_SEEN_FILE, JSON.stringify([...room.photosSeen]));
   } catch (err) {
     console.log("  [!]  تعذّر حفظ اللعبة:", err.message);
+  }
+}
+
+// صور عُرضت (بترتيب العرض): لا تعود حتى تنفد، ولو أُغلقت اللعبة أو حُدّثت
+const PHOTOS_SEEN_FILE = path.join(path.dirname(STATE_FILE), "photos-seen.json");
+function loadPhotosSeen() {
+  if (!SAVE_STATE) return new Set();
+  try {
+    return new Set(JSON.parse(fs.readFileSync(PHOTOS_SEEN_FILE, "utf8")).map(String));
+  } catch {
+    return new Set();
   }
 }
 
@@ -314,6 +326,7 @@ function getRoom(id = "main") {
       timerHandle: null,
       undo: [], // نسخ سابقة من الحالة للتراجع عن آخر قرار
       undoAt: new WeakMap(), // متى أُخذت كل نسخة
+      photosSeen: id === "main" ? loadPhotosSeen() : new Set(),
     });
   }
   return rooms.get(id);
@@ -679,10 +692,11 @@ function scheduleTimer(room) {
 const UNDOABLE = new Set([
   "award", "unclaim", "noPoint", "buzzCorrect", "buzzWrong", "clear",
   "reset", "shuffle", "declareWinner", "setLetter", "playerRemove", "playerSetTeam",
-  "tabooRight", "tabooSkip", "tabooPass", "tabooFoul", "tabooNew", "tabooAdjust", "nightReset",
+  "tabooRight", "tabooSkip", "tabooPass", "tabooFoul", "tabooNew", "tabooAdjust", "nightReset", "nightAdjust",
   "drawRight", "drawWrong", "drawFoul", "drawNew", "drawAdjust", "drawAccept",
   "codenamesNew", "codenamesConfirm", "codenamesPass", "codenamesClue",
-  "photosRight", "photosWrong", "photosSkip", "photosReveal", "photosReset",
+  "photosRight", "photosWrong", "photosSkip", "photosReveal", "photosReset", "photosAdjust",
+  "ghareebAdjust",
 ]);
 
 /** مؤقّت ألعاب الصور: نهاية مهلة الإجابة، ودور «سمّيها»، وفرصة الضغط الأخيرة. */
@@ -714,6 +728,7 @@ function preparePhotos(room, type, payload) {
     const audiences = photoSelection(mode, cfg.packs, cfg.audience).get(id) || cfg.audience;
     const photo = photoPick(id, audiences, room.photosShots);
     if (!photo) return {};
+    room.photosSeen.delete(id); // يعود لآخر الترتيب: أحدث ما عُرض
     room.photosSeen.add(id);
     room.photosMatch[mode].add(id);
     const tiles = mode === "pieces" ? photoTiles(photo.focus, cfg.grid, photoTileOrder(cfg.grid)) : undefined;
@@ -1039,6 +1054,12 @@ function handleAction(room, action) {
       const remaining = Math.max(1000, then.timer.endsAt - (room.undoAt.get(prev) || Date.now()));
       prev = { ...prev, draw: { ...then, phase: "paused", pausedFrom: then.phase, timer: { running: false, total: then.timer.total, endsAt: 0, remaining } } };
     }
+    // ودور «الكلمة الممنوعة» يعود موقوفاً بما كان تبقّى له (لا ينتهي فوراً بمؤقّت مضى وقته)
+    const tab = prev.taboo;
+    if (tab?.phase === "turn" && tab.timer?.running) {
+      const remaining = Math.max(1000, tab.timer.endsAt - (room.undoAt.get(prev) || Date.now()));
+      prev = { ...prev, taboo: { ...tab, phase: "paused", timer: { running: false, total: tab.timer.total, endsAt: 0, remaining } } };
+    }
     // ووقت جاسوس «الأسماء السرّية» يعود بما كان تبقّى له
     const spy = prev.codenames?.timer;
     if (spy?.running) {
@@ -1048,7 +1069,13 @@ function handleAction(room, action) {
     // وألعاب الصور تعود بأوقاتها (الكشف ومهلة الإجابة والأقفال) مزاحة بما مضى منذ القرار
     if (prev.photos) {
       const delta = Math.max(0, Date.now() - (room.undoAt.get(prev) || Date.now()));
-      prev = { ...prev, photos: Object.fromEntries(PHOTO_MODES.map((m) => [m, prev.photos[m] && !prev.photos[m].pausedAt ? shiftPhotoGame(prev.photos[m], delta) : prev.photos[m]])) };
+      // وتعود موقوفة كي يقرّر الحكم من جديد بلا عجلة (لا تنتهي مهلة الإجابة فور التراجع)
+      const back = (g) => {
+        if (!g || g.pausedAt) return g;
+        const x = shiftPhotoGame(g, delta);
+        return ["rapid", "reveal", "answer"].includes(x.phase) ? { ...x, pausedAt: Date.now(), autoPause: false } : x;
+      };
+      prev = { ...prev, photos: Object.fromEntries(PHOTO_MODES.map((m) => [m, back(prev.photos[m])])) };
     }
     room.state = { ...prev, players: { ...prev.players, ...room.state.players }, rev: room.state.rev + 1 };
     room.state.log = [{ at: Date.now(), text: "تراجع عن آخر قرار", tone: "warn", icon: "undo" }, ...(prev.log || [])].slice(0, 40);
@@ -1930,6 +1957,18 @@ wss.onconnection = (conn, req) => {
         if (Date.now() - (conn.photosAt || 0) < 250) return;
         conn.photosAt = Date.now();
         handleAction(room, { type: "photosRing", payload: { mode, playerId: conn.meta.playerId } });
+        break;
+      }
+
+      // «سمّيها»: لاعب من الفريق صاحب الدور يتخطّى الصورة (للسرعة، بلا نقطة)
+      case "photosSkip": {
+        if (!room || conn.meta.role !== "player" || PHOTO_GAMES[room.state.game] !== "rapid") return;
+        const g = room.state.photos?.rapid;
+        const pl = room.state.players?.[conn.meta.playerId];
+        if (!g || !pl || g.phase !== "rapid" || g.pausedAt || pl.team !== g.turn) return;
+        if (Number(msg.n) !== g.n || Date.now() - (conn.photosAt || 0) < 400) return;
+        conn.photosAt = Date.now();
+        handleAction(room, { type: "photosSkip", payload: { mode: "rapid", n: g.n, by: pl.name } });
         break;
       }
 

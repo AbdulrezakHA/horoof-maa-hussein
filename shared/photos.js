@@ -321,7 +321,9 @@ export function applyPhotos(st, type, p = {}) {
     case "photosRight":
     case "photosSkip":
     case "photosWrong": {
-      if (stale || g.pausedAt) return null;
+      if (stale) return null;
+      // موقوفة: الحكم يحسم الإجابة الجارية فقط (بعد تراجع مثلاً)، والباقي بعد الاستئناف
+      if (g.pausedAt && !(g.phase === "answer" && type !== "photosSkip")) return null;
       if (g.phase === "rapid") {
         if (type === "photosWrong") return null;
         const answer = g.photo?.answer || "";
@@ -331,7 +333,7 @@ export function applyPhotos(st, type, p = {}) {
         else rapidDone(g);
         return type === "photosRight"
           ? { text: `«${answer}» صح · نقطة لـ ${name(g.last.team)}`, tone: g.last.team, icon: "check" }
-          : { text: `تخطّي «${answer}»`, tone: "info", icon: "skip" };
+          : { text: `تخطّي «${answer}»${p.by ? ` (${String(p.by).slice(0, 30)})` : ""}`, tone: "info", icon: "skip" };
       }
       // الحكم يتخطّى الصورة في لعبتي الجرس: بلا نقطة، والتالية مباشرة
       if (type === "photosSkip") {
@@ -352,11 +354,14 @@ export function applyPhotos(st, type, p = {}) {
         g.last = { kind: "right", team: b.team, name: b.name, n: g.n };
         g.phase = "result";
         g.buzz = null;
+        g.pausedAt = 0;
+        g.autoPause = false;
         g.n += 1;
         return { text: `«${g.photo.answer}» صح من ${b.name} · نقطة لـ ${name(b.team)}`, tone: b.team, icon: "check" };
       }
       const b = g.buzz;
-      wrong(g, now, "wrong");
+      // موقوفة: يُحسب الخطأ من لحظة الإيقاف، فيبقى الكشف والقفل كما كانا عند الاستئناف
+      wrong(g, g.pausedAt || now, "wrong");
       return { text: `إجابة ${b.name} خطأ · جرس ${name(b.team)} مقفول`, tone: "warn", icon: "close" };
     }
 
@@ -434,6 +439,17 @@ export function applyPhotos(st, type, p = {}) {
       const delta = Math.max(0, now - g.pausedAt);
       Object.assign(g, shiftPhotoGame(g, delta), { pausedAt: 0, autoPause: false });
       return p.quiet ? null : { text: `استؤنفت «${title}»`, tone: "info", icon: "play" };
+    }
+
+    // تعديل يدوي من الحكم (+١ / −١) أثناء المباراة أو بعد نهايتها (تُعاد النتيجة)
+    case "photosAdjust": {
+      if (g.phase === "setup") return null;
+      const team = p.team === "b" ? "b" : "a";
+      const d = Number(p.delta) > 0 ? 1 : -1;
+      if (d < 0 && !g.score[team]) return null;
+      g.score[team] += d;
+      if (g.phase === "end") g.winner = g.score.a === g.score.b ? null : g.score.a > g.score.b ? "a" : "b";
+      return { text: `تعديل يدوي في «${title}»: ${name(team)} ${d > 0 ? "+1" : "⁦-1⁩"}`, tone: "warn", icon: "pen" };
     }
 
     // العودة للإعداد (الإعدادات تبقى)
