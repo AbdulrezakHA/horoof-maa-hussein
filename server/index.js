@@ -42,6 +42,8 @@ import { listGhareebFields, loadGhareeb, saveGhareeb, deleteGhareeb, buildGharee
 import { createGhareeb, ghareebPickTurn } from "../shared/ghareeb.js";
 import { listFibPacks, loadFib, saveFib, deleteFib, buildFibDeck, parseFib } from "./fib-questions.js";
 import { fibDoubleOdds } from "../shared/fib.js";
+import { listTruthPacks, loadTruth, saveTruth, deleteTruth, parseTruth, truthHands, buildTruthDeck } from "./truth-statements.js";
+import { truthDeadline, shiftTruth, cloneTruth } from "../shared/truth.js";
 import {
   createState,
   applyAction,
@@ -130,6 +132,8 @@ const PATHS = {
   "/ghareeb-words.html": "public/ghareeb-words.html",
   "/fib-questions": "public/fib-questions.html",
   "/fib-questions.html": "public/fib-questions.html",
+  "/truth-statements": "public/truth-statements.html",
+  "/truth-statements.html": "public/truth-statements.html",
   "/design": "public/design.html",
   "/photo-credits": "public/photo-credits.html",
   "/photos-bank": "public/photos-bank.html",
@@ -215,6 +219,7 @@ function saveState(room) {
     fs.writeFileSync(STATE_FILE + ".tmp", JSON.stringify({ savedAt: Date.now(), state: room.state }));
     fs.renameSync(STATE_FILE + ".tmp", STATE_FILE);
     if (room.photosSeen) fs.writeFileSync(PHOTOS_SEEN_FILE, JSON.stringify([...room.photosSeen]));
+    if (room.truthSeen) fs.writeFileSync(TRUTH_SEEN_FILE, JSON.stringify([...room.truthSeen]));
   } catch (err) {
     console.log("  [!]  تعذّر حفظ اللعبة:", err.message);
   }
@@ -226,6 +231,17 @@ function loadPhotosSeen() {
   if (!SAVE_STATE) return new Set();
   try {
     return new Set(JSON.parse(fs.readFileSync(PHOTOS_SEEN_FILE, "utf8")).map(String));
+  } catch {
+    return new Set();
+  }
+}
+
+// ومعلومات «كذبة ولا حقيقة؟» التي ظهرت: لا تعود حتى تنفد
+const TRUTH_SEEN_FILE = path.join(path.dirname(STATE_FILE), "truth-seen.json");
+function loadTruthSeen() {
+  if (!SAVE_STATE) return new Set();
+  try {
+    return new Set(JSON.parse(fs.readFileSync(TRUTH_SEEN_FILE, "utf8")).map(String));
   } catch {
     return new Set();
   }
@@ -264,6 +280,12 @@ function loadSavedState(board) {
     st.draw = { ...fresh.draw, ...(saved.draw || {}) };
     st.codenames = { ...fresh.codenames, ...(saved.codenames || {}) };
     st.photos = clonePhotos(saved.photos);
+    st.truth = cloneTruth(saved.truth);
+    // دور «كذبة ولا حقيقة؟» كان جارياً: يُستأنف موقوفاً
+    if (st.truth.phase === "turn" && !st.truth.pausedAt) {
+      st.truth.pausedAt = Number(JSON.parse(fs.readFileSync(STATE_FILE, "utf8"))?.savedAt) || Date.now();
+      st.truth.autoPause = false;
+    }
     // مباراة صور كانت تجري: تُستأنف موقوفة (الحكم يضغط «استئناف»)
     {
       const savedAt = Number(JSON.parse(fs.readFileSync(STATE_FILE, "utf8"))?.savedAt) || Date.now();
@@ -327,6 +349,7 @@ function getRoom(id = "main") {
       undo: [], // نسخ سابقة من الحالة للتراجع عن آخر قرار
       undoAt: new WeakMap(), // متى أُخذت كل نسخة
       photosSeen: id === "main" ? loadPhotosSeen() : new Set(),
+      truthSeen: id === "main" ? loadTruthSeen() : new Set(),
     });
   }
   return rooms.get(id);
@@ -409,7 +432,7 @@ function isHostComputer(req) {
 }
 
 /** صفحات الإدارة أونلاين: كلمة سر (يطلبها المتصفح بنفسه). القوائم بلا محتوى تبقى للحكم. */
-const OPEN_ADMIN_LISTS = new Set(["/api/presets", "/api/taboo/packs", "/api/ghareeb/packs", "/api/fib/packs", "/api/draw/packs", "/api/codenames/packs"]);
+const OPEN_ADMIN_LISTS = new Set(["/api/presets", "/api/taboo/packs", "/api/ghareeb/packs", "/api/fib/packs", "/api/draw/packs", "/api/codenames/packs", "/api/truth/packs"]);
 function adminAllowed(req, res, pathname) {
   if (!ONLINE) return true;
   if (req.method === "GET" && OPEN_ADMIN_LISTS.has(pathname)) return true;
@@ -593,6 +616,22 @@ function photosFor(st, client) {
   return Object.fromEntries(PHOTO_MODES.map((m) => [m, p[m] ? hide(p[m]) : p[m]]));
 }
 
+/**
+ * سرّية «كذبة ولا حقيقة؟»: جواب المعلومة الحالية وسببها للحكم وحده (يُكشفان في `last` بعد الجواب).
+ * اليدان لا تُرسلان لغير الحكم.
+ */
+function truthFor(st, client) {
+  const t = st.truth;
+  if (!t || client?.meta?.role === "referee") return t;
+  return {
+    ...t,
+    queue: [],
+    second: [],
+    left: t.queue?.length || 0,
+    item: t.item ? { id: t.item.id, text: t.item.text, level: t.item.level } : null,
+  };
+}
+
 /** نسخة الحالة المرسلة لجهاز معيّن (بحسب دوره). */
 function stateFor(room, client) {
   const st0 = room.state;
@@ -602,8 +641,9 @@ function stateFor(room, client) {
   const draw = drawFor(st0, client);
   const codenames = codenamesFor(st0, client);
   const photos = photosFor(st0, client);
-  if (taboo !== st0.taboo || ghareeb !== st0.ghareeb || fib !== st0.fib || draw !== st0.draw || codenames !== st0.codenames || photos !== st0.photos) {
-    return stateForHuroof({ ...st0, taboo, ghareeb, fib, draw, codenames, photos }, client);
+  const truth = truthFor(st0, client);
+  if (taboo !== st0.taboo || ghareeb !== st0.ghareeb || fib !== st0.fib || draw !== st0.draw || codenames !== st0.codenames || photos !== st0.photos || truth !== st0.truth) {
+    return stateForHuroof({ ...st0, taboo, ghareeb, fib, draw, codenames, photos, truth }, client);
   }
   return stateForHuroof(st0, client);
 }
@@ -672,6 +712,7 @@ function scheduleTimer(room) {
   scheduleDrawTimer(room);
   scheduleCodenamesTimer(room);
   schedulePhotosTimer(room);
+  scheduleTruthTimer(room);
   if (room.timerHandle) {
     clearTimeout(room.timerHandle);
     room.timerHandle = null;
@@ -697,7 +738,41 @@ const UNDOABLE = new Set([
   "codenamesNew", "codenamesConfirm", "codenamesPass", "codenamesClue",
   "photosRight", "photosWrong", "photosSkip", "photosReveal", "photosReset", "photosAdjust",
   "ghareebAdjust",
+  "truthAnswer", "truthAdjust", "truthReset",
 ]);
+
+/** مؤقّت «كذبة ولا حقيقة؟»: نهاية دور الفريق. */
+function scheduleTruthTimer(room) {
+  clearTimeout(room.truthHandle);
+  room.truthHandle = null;
+  const t = room.state.game === "truth" ? room.state.truth : null;
+  const at = t ? truthDeadline(t) : 0;
+  if (!at) return;
+  room.truthHandle = setTimeout(() => {
+    room.truthHandle = null;
+    handleAction(room, { type: "truthTick" });
+  }, Math.max(0, at - Date.now()) + 40);
+}
+
+/** يجهّز «كذبة ولا حقيقة؟»: الوقت، واليدان عند البداية، وتسجيل ما ظهر كي لا يتكرر. */
+function prepareTruth(room, type, payload) {
+  const clean = { ...payload, now: Date.now() };
+  delete clean.queue;
+  delete clean.second;
+  const t = room.state.truth;
+  room.truthSeen ||= new Set();
+  if (type === "truthStart" && t && (t.phase === "setup" || t.phase === "end")) {
+    const hands = truthHands({ ...t.config, seen: room.truthSeen });
+    if (!hands) return clean;
+    // كل ما وُزّع يُعدّ معروضاً (يعود لآخر الترتيب)، فلا يتكرر في المباراة التالية
+    for (const x of [...hands.queue, ...hands.second]) {
+      room.truthSeen.delete(x.id);
+      room.truthSeen.add(x.id);
+    }
+    return { ...clean, ...hands };
+  }
+  return clean;
+}
 
 /** مؤقّت ألعاب الصور: نهاية مهلة الإجابة، ودور «سمّيها»، وفرصة الضغط الأخيرة. */
 function schedulePhotosTimer(room) {
@@ -978,6 +1053,31 @@ async function handleFibApi(req, res, pathname, url) {
   }
 }
 
+/** أقسام «كذبة ولا حقيقة؟»: قائمة، قراءة، حفظ، حذف. */
+async function handleTruthApi(req, res, pathname, url) {
+  try {
+    if (pathname === "/api/truth/packs" && req.method === "GET") {
+      return json(res, 200, { ok: true, packs: listTruthPacks() });
+    }
+    if (pathname === "/api/truth/get" && req.method === "GET") {
+      return json(res, 200, { ok: true, ...loadTruth(url.searchParams.get("id") || "") });
+    }
+    if (req.method !== "POST") return json(res, 405, { ok: false, error: "POST فقط" });
+    const body = JSON.parse((await readBody(req)) || "{}");
+    if (pathname === "/api/truth/save") {
+      const data = typeof body.text === "string" ? parseTruth(body.text) : { icon: body.icon, items: body.items || [] };
+      return json(res, 200, { ok: true, ...saveTruth(body.id, { icon: body.icon ?? data.icon, items: data.items }) });
+    }
+    if (pathname === "/api/truth/delete") {
+      deleteTruth(body.id);
+      return json(res, 200, { ok: true });
+    }
+    return json(res, 404, { ok: false, error: "غير موجود" });
+  } catch (err) {
+    return json(res, 400, { ok: false, error: err.message });
+  }
+}
+
 /** البطاقة التالية: كل بطاقات المواضيع المفعّلة مخلوطة، ولا تتكرّر حتى تنتهي كلها. */
 function nextTabooCard(room) {
   const active = room.state.taboo?.packs || [];
@@ -1077,6 +1177,11 @@ function handleAction(room, action) {
       };
       prev = { ...prev, photos: Object.fromEntries(PHOTO_MODES.map((m) => [m, back(prev.photos[m])])) };
     }
+    // و«كذبة ولا حقيقة؟» تعود موقوفة بوقتها المتبقّي
+    if (prev.truth?.phase === "turn" && !prev.truth.pausedAt) {
+      const delta = Math.max(0, Date.now() - (room.undoAt.get(prev) || Date.now()));
+      prev = { ...prev, truth: { ...shiftTruth(prev.truth, delta), pausedAt: Date.now(), autoPause: false } };
+    }
     room.state = { ...prev, players: { ...prev.players, ...room.state.players }, rev: room.state.rev + 1 };
     room.state.log = [{ at: Date.now(), text: "تراجع عن آخر قرار", tone: "warn", icon: "undo" }, ...(prev.log || [])].slice(0, 40);
     syncDraw(room);
@@ -1109,6 +1214,11 @@ function handleAction(room, action) {
   // ألعاب الصور: الطابور والصورة التالية والوقت
   if (typeof type === "string" && type.startsWith("photos")) {
     action = { ...action, payload: preparePhotos(room, type, payload) };
+  }
+
+  // «كذبة ولا حقيقة؟»: اليدان والوقت
+  if (typeof type === "string" && type.startsWith("truth")) {
+    action = { ...action, payload: prepareTruth(room, type, payload) };
   }
 
   // «في بينا غريب»: الكلمات والغريب والدور التالي
@@ -1641,7 +1751,12 @@ const server = http.createServer((req, res) => {
     return json(res, 200, countsFromBank(room?.bank || buildBankFromPresets([])));
   }
 
-  if (/^\/api\/(presets|taboo|ghareeb|fib|draw|codenames|photos\/bank)(\/|$)/.test(pathname) && !adminAllowed(req, res, pathname)) return;
+  if (/^\/api\/(presets|taboo|ghareeb|fib|draw|codenames|truth|photos\/bank)(\/|$)/.test(pathname) && !adminAllowed(req, res, pathname)) return;
+
+  if (pathname.startsWith("/api/truth")) {
+    handleTruthApi(req, res, pathname, new URL(req.url, "http://x"));
+    return;
+  }
 
   if (pathname === "/api/photos/bank" || pathname.startsWith("/api/photos/bank/")) {
     handlePhotosAdminApi(req, res, pathname);
@@ -1969,6 +2084,17 @@ wss.onconnection = (conn, req) => {
         if (Number(msg.n) !== g.n || Date.now() - (conn.photosAt || 0) < 400) return;
         conn.photosAt = Date.now();
         handleAction(room, { type: "photosSkip", payload: { mode: "rapid", n: g.n, by: pl.name } });
+        break;
+      }
+
+      // «كذبة ولا حقيقة؟»: لاعب من فريق الدور يختار حقيقة أم كذبة (المحرّك يتحقّق من الفريق والرقم)
+      case "truthAnswer": {
+        if (!room || conn.meta.role !== "player" || room.state.game !== "truth") return;
+        if (!room.state.players?.[conn.meta.playerId]) return;
+        if (typeof msg.pick !== "boolean") return;
+        if (Date.now() - (conn.truthAt || 0) < 250) return;
+        conn.truthAt = Date.now();
+        handleAction(room, { type: "truthAnswer", payload: { playerId: conn.meta.playerId, pick: msg.pick, n: Number(msg.n) } });
         break;
       }
 

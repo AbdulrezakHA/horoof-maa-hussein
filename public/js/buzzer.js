@@ -22,6 +22,7 @@ import { initFibPhone, renderFibPhone } from "/js/phone-fib.js";
 import { initDrawPhone, renderDrawPhone, hideDrawPhone } from "/js/phone-draw.js";
 import { initCodenamesPhone, renderCodenamesPhone } from "/js/phone-codenames.js";
 import { initPhotosPhone, renderPhotosPhone } from "/js/phone-photos.js";
+import { initTruthPhone, renderTruthPhone } from "/js/phone-truth.js";
 import { PHOTO_GAMES } from "/shared/photos.js";
 
 window.__appStarted = true; // انظر /js/diag.js
@@ -112,6 +113,7 @@ const el = {
   draw: document.getElementById("drawPhone"),
   codenames: document.getElementById("codenamesPhone"),
   photos: document.getElementById("photosPhone"),
+  truth: document.getElementById("truthPhone"),
 };
 const ringCtl = ring(el.ring);
 
@@ -157,6 +159,15 @@ initCodenamesPhone({
 });
 
 initPhotosPhone({
+  me: ME,
+  myTeam: () => myTeam(),
+  sendRaw: (m) => link.sendRaw(m),
+  sfx,
+  getState: () => snap?.state,
+  now: () => Date.now() + link.serverOffset,
+});
+
+initTruthPhone({
   me: ME,
   myTeam: () => myTeam(),
   sendRaw: (m) => link.sendRaw(m),
@@ -580,6 +591,8 @@ function render() {
   // اللعبة الحالية: «الكلمة الممنوعة» و«في بينا غريب» لهما واجهتهما الخاصة على الجوال
   const game = state?.game || null;
   const inJoin = el.join && !el.join.hidden;
+  const truthOn = game === "truth" && !inJoin && joined();
+  show(el.truth, truthOn);
   const drawOn = game === "draw" && !inJoin && joined();
   show(el.draw, drawOn);
   el.app.classList.toggle("ds-phone--draw", drawOn);
@@ -632,6 +645,13 @@ function render() {
     show(el.stage, false);
     if (el.stats) show(el.stats, false);
     renderPhotosPhone(state);
+    return;
+  }
+
+  if (truthOn) {
+    show(el.stage, false);
+    if (el.stats) show(el.stats, false);
+    renderTruthPhone(state);
     return;
   }
 

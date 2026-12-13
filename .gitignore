@@ -15,6 +15,7 @@ data/update/
 # حالة اللعبة المحفوظة لحظياً (تُنشأ تلقائياً على كل جهاز)
 data/state.json
 data/draw-used.json
+data/truth-seen.json
 
 # ملفات مؤقتة وسجلات
 *.log

@@ -21,6 +21,8 @@ import { photoAnswers, photoPacks, photoPool, photoQueue, photoPick, photoSelect
 import { photoTiles } from "../shared/photos.js";
 import { createPhotosAdmin } from "../server/photos-admin.js";
 import os from "node:os";
+import { listTruthPacks, parseTruth, serializeTruth, truthHands, truthLevels, buildTruthDeck } from "../server/truth-statements.js";
+import { applyTruth, createTruth } from "../shared/truth.js";
 
 const PORT = process.argv[2] || 3111;
 const BASE = `http://127.0.0.1:${PORT}`;
@@ -1592,6 +1594,106 @@ async function main() {
     send("codenamesReset");
     send("setGame", { game: "huroof" });
     await sleep(200);
+    for (const ws of Object.values(ph)) ws.close();
+    await sleep(150);
+  }
+
+  // ================= «كذبة ولا حقيقة؟» =================
+  {
+    log("\x1b[36m▸ كذبة ولا حقيقة؟\x1b[0m");
+    {
+      // وحدات: البنك والأيدي والمنطق
+      const packs = listTruthPacks();
+      const deck = buildTruthDeck([]);
+      check("بنك المعلومات: ٣٠٠ معلومة فأكثر في ٨ أقسام", deck.length >= 300 && packs.length >= 8, `${deck.length}/${packs.length}`);
+      check("أغلب المعلومات سهلة", deck.filter((x) => x.level === "easy").length > deck.length / 2 - 10);
+      check("لا تنبيهات في ملفات البنك", packs.every((p) => !p.warnings), JSON.stringify(packs.filter((p) => p.warnings).map((p) => p.id)));
+      check("كل معلومة لها سبب", deck.every((x) => x.why));
+      check("لا معلومة مكرّرة بين الأقسام", new Set(deck.map((x) => x.text)).size === deck.length);
+      const round = parseTruth(serializeTruth({ icon: "ball", items: [{ text: "س", truth: false, level: "hard", why: "ل" }] }));
+      check("الحفظ والقراءة متطابقان", round.icon === "ball" && round.items[0].truth === false && round.items[0].level === "hard");
+      const lv = truthLevels(30);
+      check("الخليط ٦/٣/١ وأول خانتين سهلتان", lv.filter((x) => x === "easy").length === 18 && lv.filter((x) => x === "hard").length === 3 && lv[0] === "easy" && lv[1] === "easy", lv.join());
+      const seen = new Set();
+      const h = truthHands({ packs: [], level: "mix", seconds: 60, seen });
+      const lvOf = new Map(deck.map((x) => [x.id, x.level]));
+      check("يدان متساويتان بلا تكرار", h.queue.length === 30 && h.second.length === 30 && new Set([...h.queue, ...h.second].map((x) => x.id)).size === 60);
+      check("المعلومة N عند الفريقين بالمستوى نفسه", h.queue.every((x, i) => lvOf.get(x.id) === lvOf.get(h.second[i].id)));
+      for (const x of [...h.queue, ...h.second]) seen.add(x.id);
+      const h2 = truthHands({ packs: [], level: "easy", seconds: 60, seen });
+      check("المباراة التالية بمعلومات لم تُعرض", [...h2.queue, ...h2.second].every((x) => !h.queue.concat(h.second).some((y) => y.id === x.id)));
+      check("مستوى «سهل» يعطي سهلاً فقط", [...h2.queue, ...h2.second].every((x) => x.level === "easy"));
+
+      const st = { teams: { a: { name: "أ" }, b: { name: "ب" } }, players: { a1: { name: "أ", team: "a" }, b1: { name: "ب", team: "b" } }, truth: createTruth() };
+      const mk = (n) => Array.from({ length: n }, (_, i) => ({ id: `q${i}`, text: `معلومة ${i}`, truth: i % 2 === 0, why: "سبب", level: "easy" }));
+      applyTruth(st, "truthStart", { queue: mk(3), second: mk(3).map((x) => ({ ...x, id: x.id + "b" })), now: 1000 });
+      const t = () => st.truth;
+      check("البداية: دور الفريق الأول", t().phase === "turn" && t().turn === "a" && t().played === 1);
+      check("لاعب الفريق الآخر لا يجيب", !applyTruth(st, "truthAnswer", { playerId: "b1", pick: true, n: t().n, now: 1100 }) && t().score.a === 0);
+      check("رقم معلومة قديم يُرفض", !applyTruth(st, "truthAnswer", { playerId: "a1", pick: true, n: t().n - 1, now: 1100 }));
+      applyTruth(st, "truthAnswer", { playerId: "a1", pick: true, n: t().n, now: 1200 });
+      check("صح = +1 والسبب محفوظ", t().score.a === 1 && t().last.kind === "right" && t().last.why === "سبب");
+      applyTruth(st, "truthAnswer", { playerId: "a1", pick: true, n: t().n, now: 1300 });
+      check("خطأ = −1", t().score.a === 0 && t().last.kind === "wrong");
+      applyTruth(st, "truthAnswer", { playerId: "a1", pick: false, n: t().n, now: 1400 });
+      applyTruth(st, "truthAnswer", { playerId: "a1", pick: false, n: t().n, now: 1400 });
+      check("نفاد اليد ينهي الدور", t().phase === "handoff", t().phase);
+      applyTruth(st, "truthNext", { now: 2000 });
+      check("الفريق الثاني بمعلومات يده", t().turn === "b" && t().item.id === "q0b");
+      applyTruth(st, "truthAnswer", { playerId: "b1", pick: false, n: t().n, now: 2100 });
+      check("قد تنزل النقاط تحت الصفر", t().score.b === -1);
+      check("الجواب بعد الوقت مرفوض", !applyTruth(st, "truthAnswer", { playerId: "b1", pick: true, n: t().n, now: 2000 + 61000 }));
+      applyTruth(st, "truthTick", { now: 2000 + 61000 });
+      check("انتهاء الوقت ينهي المباراة (تعادل −1/−1)", t().phase === "end" && t().winner === null, JSON.stringify(t().score));
+      applyTruth(st, "truthAdjust", { team: "b", delta: 1 });
+      check("التعديل بعد النهاية يعيد الفائز", t().winner === "b");
+    }
+
+    const send = (type, payload = {}) => ref2.send(JSON.stringify({ t: "action", action: { type, payload } }));
+    const st = () => last(ref2).state;
+    const ids = { trA1xyz: "a", trB1xyz: "b" };
+    const ph = {};
+    for (const id of Object.keys(ids)) ph[id] = await connect("player", "main", "", { playerId: id });
+    await sleep(200);
+    for (const [id, team] of Object.entries(ids)) ph[id].send(JSON.stringify({ t: "join", name: id, team }));
+    await sleep(300);
+    const night0 = { ...st().night };
+    send("setGame", { game: "truth" });
+    send("truthConfig", { seconds: 30, level: "mix", packs: [] });
+    await sleep(200);
+    send("truthStart", { queue: [{ text: "غش", truth: true }], second: [{ text: "غش", truth: true }] });
+    await sleep(300);
+    let t = st().truth;
+    check("بدأت اللعبة بيدين من الخادم", t.phase === "turn" && t.total >= 12 && t.item && t.item.text !== "غش", `${t.total}`);
+    const scr = lastOf(screen, "state").state.truth;
+    const phs = lastOf(ph.trA1xyz, "state").state.truth;
+    check("🔒 الشاشة والجوال لا يريان الجواب ولا اليد", scr.item && scr.item.truth === undefined && !scr.item.why && !scr.queue.length && !phs.second.length && phs.item.truth === undefined);
+    check("🔒 الحكم يرى الجواب", typeof t.item.truth === "boolean");
+    const ans = (id, pick) => ph[id].send(JSON.stringify({ t: "truthAnswer", pick, n: st().truth.n }));
+    ans("trB1xyz", true);
+    await sleep(300);
+    check("جوال الفريق الآخر مرفوض", st().truth.score.a === 0 && st().truth.played === 1);
+    ans("trA1xyz", t.item.truth);
+    await sleep(300);
+    check("جواب صحيح من الجوال = +1", st().truth.score.a === 1 && st().truth.played === 2);
+    check("الشاشة ترى الحكم وسببه بعد الجواب", lastOf(screen, "state").state.truth.last?.why);
+    send("undo");
+    await sleep(300);
+    check("التراجع يعيد المعلومة والنقطة موقوفة", st().truth.score.a === 0 && st().truth.played === 1 && !!st().truth.pausedAt);
+    send("truthResume");
+    await sleep(200);
+    t = st().truth;
+    ph.trA1xyz.send(JSON.stringify({ t: "truthAnswer", pick: !t.item.truth, n: t.n }));
+    await sleep(300);
+    check("جواب خاطئ = −1", st().truth.score.a === -1);
+    const packs = await (await fetch(BASE + "/api/truth/packs")).json();
+    check("واجهة الأقسام تعمل", packs.ok && packs.packs.length >= 8);
+    const page = await fetch(BASE + "/truth-statements");
+    check("صفحة المعلومات تُخدم", page.ok);
+    send("truthReset");
+    send("setGame", { game: "huroof" });
+    await sleep(200);
+    check("الخروج بلا نقطة سهرة", st().night.a === night0.a && st().night.b === night0.b);
     for (const ws of Object.values(ph)) ws.close();
     await sleep(150);
   }

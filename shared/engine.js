@@ -10,6 +10,7 @@ import { createFib, cloneFib, applyFib, FIB_ACTIVE } from "./fib.js";
 import { createDraw, cloneDraw, applyDraw, DRAW_ACTIVE } from "./draw.js";
 import { createCodenames, cloneCodenames, applyCodenames, CODENAMES_ACTIVE } from "./codenames.js";
 import { createPhotos, clonePhotos, applyPhotos, PHOTO_GAMES, PHOTO_ACTIVE } from "./photos.js";
+import { createTruth, cloneTruth, applyTruth, TRUTH_ACTIVE } from "./truth.js";
 
 /** الألعاب المتاحة في السهرة (المفتاح ← الاسم). */
 export const GAMES = {
@@ -22,6 +23,7 @@ export const GAMES = {
   photoName: "سمّيها",
   photoBlur: "مين شافها أول؟",
   photoPieces: "قطعة قطعة",
+  truth: "كذبة ولا حقيقة؟",
 };
 
 export const TEAM_IDS = ["a", "b"];
@@ -152,6 +154,7 @@ export function createState(board) {
     draw: createDraw(),
     codenames: createCodenames(),
     photos: createPhotos(), // ألعاب الصور الثلاث: { rapid, blur, pieces }
+    truth: createTruth(),
     lastFirst: null, // أول من ضغط في السؤال السابق (لخيار «لا ضغط أول مرتين متتاليتين»)
     winner: null, // 'a' | 'b'
     log: [],
@@ -194,6 +197,7 @@ function clone(state) {
     draw: cloneDraw(state.draw),
     codenames: cloneCodenames(state.codenames),
     photos: clonePhotos(state.photos),
+    truth: cloneTruth(state.truth),
     log: [...state.log],
   };
 }
@@ -206,6 +210,7 @@ export function teamsLocked(state) {
   if (state?.game === "draw") return DRAW_ACTIVE.includes(state.draw?.phase);
   if (state?.game === "codenames") return CODENAMES_ACTIVE.includes(state.codenames?.phase);
   if (PHOTO_GAMES[state?.game]) return PHOTO_ACTIVE.includes(state.photos?.[PHOTO_GAMES[state.game]]?.phase);
+  if (state?.game === "truth") return TRUTH_ACTIVE.includes(state.truth?.phase);
   return false;
 }
 
@@ -511,6 +516,7 @@ function endGame(state, board) {
   else if (game === "fib") applyFib(st, "fibReset");
   else if (game === "codenames") applyCodenames(st, "codenamesReset");
   else if (PHOTO_GAMES[game]) applyPhotos(st, "photosReset", { mode: PHOTO_GAMES[game] });
+  else if (game === "truth") applyTruth(st, "truthReset");
   return st;
 }
 
@@ -552,6 +558,9 @@ export function applyAction(state, board, action) {
       if (st.game === key && state.game !== key && st.photos[mode]?.phase === "end") applyPhotos(st, "photosReset", { mode });
       applyPhotos(st, st.game === key ? "photosResume" : "photosPause", { mode, now: p.now, quiet: true });
     }
+    // ومثلها «كذبة ولا حقيقة؟»
+    if (st.game === "truth" && state.game !== "truth" && st.truth.phase === "end") applyTruth(st, "truthReset");
+    applyTruth(st, st.game === "truth" ? "truthResume" : "truthPause", { now: p.now, quiet: true });
     pushLog(st, st.game ? `اللعبة الآن: ${GAMES[st.game]}` : "العودة إلى قائمة الألعاب", "info", "gamepad");
     st.rev = state.rev + 1;
     return st;
@@ -614,6 +623,20 @@ export function applyAction(state, board, action) {
     if (g && g.phase === "end" && before === "end" && g.winner !== wasWinner) {
       if (wasWinner) st.night[wasWinner] = Math.max(0, (st.night[wasWinner] || 0) - 1);
       if (g.winner) st.night[g.winner] = (st.night[g.winner] || 0) + 1;
+    }
+    if (log) pushLog(st, log.text, log.tone, log.icon || null);
+    st.rev = state.rev + 1;
+    return st;
+  }
+  if (typeof type === "string" && type.startsWith("truth")) {
+    const before = st.truth?.phase;
+    const wasWinner = st.truth?.winner || null;
+    const log = applyTruth(st, type, p);
+    const t = st.truth;
+    if (t.phase === "end" && before !== "end" && t.winner) st.night[t.winner] = (st.night[t.winner] || 0) + 1;
+    if (t.phase === "end" && before === "end" && t.winner !== wasWinner) {
+      if (wasWinner) st.night[wasWinner] = Math.max(0, (st.night[wasWinner] || 0) - 1);
+      if (t.winner) st.night[t.winner] = (st.night[t.winner] || 0) + 1;
     }
     if (log) pushLog(st, log.text, log.tone, log.icon || null);
     st.rev = state.rev + 1;
@@ -1088,6 +1111,7 @@ export function applyAction(state, board, action) {
       fresh.draw = cloneDraw(st.draw);
       fresh.codenames = cloneCodenames(st.codenames);
       fresh.photos = clonePhotos(st.photos);
+      fresh.truth = cloneTruth(st.truth);
       fresh.players = Object.fromEntries(
         Object.entries(st.players || {}).map(([id, pl]) => [
           id,
@@ -1117,6 +1141,7 @@ export function applyAction(state, board, action) {
       fresh.draw = cloneDraw(st.draw);
       fresh.codenames = cloneCodenames(st.codenames);
       fresh.photos = clonePhotos(st.photos);
+      fresh.truth = cloneTruth(st.truth);
       fresh.current.buzz = freshBuzz(st.current.buzz);
       fresh.rev = st.rev + 1;
       return fresh;

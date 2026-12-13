@@ -17,6 +17,7 @@ import { initDraw, renderDraw, watchDraw } from "/js/referee-draw.js";
 import { initCodenames, renderCodenames } from "/js/referee-codenames.js";
 import { initPhotos, renderPhotos } from "/js/referee-photos.js";
 import { PHOTO_GAMES } from "/shared/photos.js";
+import { initTruth, renderTruth } from "/js/referee-truth.js";
 
 window.__appStarted = true; // انظر /js/diag.js
 
@@ -31,6 +32,7 @@ const HUB_GAMES = [
   { id: "photoName", icon: "timer", name: "سمّيها", desc: "سمِّ أكثر الصور قبل الوقت", tone: "mint" },
   { id: "photoBlur", icon: "sparkle", name: "مين شافها أول؟", desc: "اضغط قبل أن يزول التغبيش", tone: "sky" },
   { id: "photoPieces", icon: "shapes", name: "قطعة قطعة", desc: "اعرفها من القطع المكشوفة", tone: "grape" },
+  { id: "truth", icon: "question", name: "كذبة ولا حقيقة؟", desc: "صح أم خيال… قبل الوقت", tone: "coral" },
 ];
 
 const params = new URLSearchParams(location.search);
@@ -73,6 +75,7 @@ const ui = {
   fibCard: el("fibCard"),
   codenamesCard: el("codenamesCard"),
   photosCard: el("photosCard"),
+  truthCard: el("truthCard"),
   qHex: el("qHex"),
   timerReadoutText: el("timerReadoutText"),
   buzzReadoutText: el("buzzReadoutText"),
@@ -491,6 +494,12 @@ const TABS = {
     ["screen", "الشاشة", "tv", "p-screen"],
     ["log", "السجل", "scroll", "p-log"],
   ],
+  truth: [
+    ["settings", "الإعدادات", "sliders", "p-qsettings"],
+    ["teams", "الفرق", "users", "p-teams"],
+    ["screen", "الشاشة", "tv", "p-screen"],
+    ["log", "السجل", "scroll", "p-log"],
+  ],
   ghareeb: [
     ["teams", "الفرق", "users", "p-teams"],
     ["screen", "الشاشة", "tv", "p-screen"],
@@ -547,6 +556,7 @@ function applyView() {
   ui.drawCard.hidden = game !== "draw";
   ui.codenamesCard.hidden = game !== "codenames";
   ui.photosCard.hidden = !PHOTO_GAMES[game];
+  ui.truthCard.hidden = game !== "truth";
   applyTabs();
 }
 
@@ -569,6 +579,7 @@ function render() {
   watchDraw();
   renderCodenames();
   renderPhotos();
+  renderTruth();
 
   syncPresetsFromState();
 
@@ -576,7 +587,7 @@ function render() {
     ? "ارسم ولا تتكلّم"
     : viewGame() === "codenames"
     ? "تلميح بكلمة واحدة"
-    : PHOTO_GAMES[viewGame()]
+    : PHOTO_GAMES[viewGame()] || viewGame() === "truth"
     ? HUB_GAMES.find((g) => g.id === viewGame())?.desc || ""
     : viewGame() === "fib"
     ? "اكتب كذبة… واكشف الحقيقة"
@@ -1394,6 +1405,13 @@ initCodenames({
 });
 
 initPhotos({
+  act,
+  toast,
+  getState: () => state,
+  now: () => Date.now() + transport.serverOffset,
+});
+
+initTruth({
   act,
   toast,
   getState: () => state,

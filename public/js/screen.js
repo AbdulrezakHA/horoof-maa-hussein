@@ -14,6 +14,7 @@ import { initFibScreen, renderFibScreen } from "/js/screen-fib.js";
 import { initCodenamesScreen, renderCodenamesScreen } from "/js/screen-codenames.js";
 import { initPhotosScreen, renderPhotosScreen } from "/js/screen-photos.js";
 import { PHOTO_GAMES } from "/shared/photos.js";
+import { initTruthScreen, renderTruthScreen } from "/js/screen-truth.js";
 import { mountUpdate } from "/js/update.js";
 import { copyButton, openOnClick, openWindow } from "/js/links.js";
 
@@ -31,6 +32,7 @@ const el = {
   fib: $("fibScreen"),
   codenames: $("codenamesScreen"),
   photos: $("photosScreen"),
+  truth: $("truthScreen"),
   selHex: $("selectedHexGroup"),
   selHexText: $("selectedHexText"),
   qPanel: $("qPanel"),
@@ -509,6 +511,13 @@ initPhotosScreen({
   confetti: (color) => launchConfetti(color),
 });
 
+initTruthScreen({
+  sfx,
+  getState: () => state,
+  now: () => Date.now() + transport.serverOffset,
+  confetti: (color) => launchConfetti(color),
+});
+
 initFibScreen({
   sfx,
   getState: () => state,
@@ -546,6 +555,7 @@ function render() {
     el.fib.hidden = game !== "fib";
     el.codenames.hidden = game !== "codenames";
     el.photos.hidden = !PHOTO_GAMES[game];
+    el.truth.hidden = game !== "truth";
     el.hub.hidden = game !== "none";
     replay(PHOTO_GAMES[game] ? el.photos : layer, "ds-pop-in");
   }
@@ -556,6 +566,7 @@ function render() {
   if (game === "fib") renderFibScreen(state);
   if (game === "codenames") renderCodenamesScreen(state);
   renderPhotosScreen(state);
+  renderTruthScreen(state);
   if (game !== "huroof") return;
 
   // تحديث خلايا اللوحة الـ 25 (مع اكتشاف ما تغيّر لتشغيل الحركات المناسبة)
