@@ -59,7 +59,7 @@ function lastBanner(t, team) {
   const l = t.last;
   if (!l) return null;
   const right = l.kind === "right";
-  return banner(right ? "success" : "danger", right ? "check" : "close", `${right ? "صح +1" : "خطأ −1"} · ${l.truth ? "كانت حقيقة" : "كانت كذبة"}`, l.why || (l.team === team ? "" : "للفريق الآخر"));
+  return banner(right ? "success" : "danger", right ? "check" : "close", `${right ? "صح +1" : l.delta === 0 ? "خطأ" : "خطأ −1"} · ${l.truth ? "كانت حقيقة" : "كانت كذبة"}`, l.why || (l.team === team ? "" : "للفريق الآخر"));
 }
 
 function draw(st, t, team) {

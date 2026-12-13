@@ -97,7 +97,7 @@ function lastBox(st, t) {
   const right = l.kind === "right";
   const box = $("div", "ds-stack ds-stack--tight");
   const ans = $("span", `ds-answer ds-pop-in ${right ? `ds-answer--team ds-team-${l.team}` : "ds-answer--sun"}`);
-  ans.append(icon(right ? "check" : "close"), $("span", "ds-answer-label", right ? "صح +1" : "خطأ −1"), $("span", "", l.truth ? "كانت حقيقة" : "كانت كذبة"));
+  ans.append(icon(right ? "check" : "close"), $("span", "ds-answer-label", right ? "صح +1" : l.delta === 0 ? "خطأ" : "خطأ −1"), $("span", "", l.truth ? "كانت حقيقة" : "كانت كذبة"));
   box.append(ans);
   if (l.why) box.appendChild($("p", "ds-text ds-text--dim", l.why));
   return box;
@@ -146,15 +146,23 @@ function draw(st, t) {
   if (t.item?.level) top.append(withIcon("span", "ds-pill ds-pill--sky", "star", TRUTH_LEVELS[t.item.level]));
   const panel = $("div", "ds-qpanel ds-qpanel--center ds-pop-in");
   panel.appendChild($("span", "ds-qpanel-text", t.item?.text || ""));
-  main.append(scores(st, t), top, bar.node, panel, withIcon("p", "ds-text", "phone", " حقيقة أم كذبة؟ أجيبوا من الجوال"));
+  const secs = $("span", "", "—");
+  const clock = withIcon("span", "ds-pill ds-pill--lg ds-pill--dark", "timer");
+  clock.appendChild(secs);
+  const timeRow = $("div", "ds-cluster");
+  timeRow.append(clock, bar.node);
+  const fit = $("div", "ds-fit");
+  fit.append(scores(st, t), top, timeRow, panel, withIcon("p", "ds-text", "phone", " حقيقة أم كذبة؟ أجيبوا من الجوال"));
   const last = lastBox(st, t);
-  if (last) main.append(last);
-  if (t.pausedAt) main.append(withIcon("span", "ds-pill ds-pill--lg ds-pill--dark", "pause", "متوقفة مؤقتاً"));
+  if (last) fit.append(last);
+  if (t.pausedAt) fit.append(withIcon("span", "ds-pill ds-pill--lg ds-pill--dark", "pause", "متوقفة مؤقتاً"));
+  main.append(fit);
 
   return (t1, now) => {
     const left = Math.max(0, t1.until - (t1.pausedAt || now));
     bar.set(left / Math.max(1, t1.turnMs), left <= 10000);
     const sec = Math.ceil(left / 1000);
+    if (secs.textContent !== String(sec)) secs.textContent = String(sec);
     if (sec !== seen.sec && !t1.pausedAt) {
       seen.sec = sec;
       if (sec > 0 && sec <= 5) ctx.sfx.play("tickUrgent");

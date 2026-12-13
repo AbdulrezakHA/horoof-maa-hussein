@@ -21,7 +21,7 @@ export const TRUTH_RULES = [
   "لكل فريق دور بالوقت نفسه",
   "تظهر معلومة: حقيقة أم كذبة؟",
   "أي لاعب من فريق الدور يجيب من جواله",
-  "صح = +1، خطأ = −1، ولا تخطّي",
+  "صح = +1، خطأ = −1 (لا تنزل تحت الصفر)، ولا تخطّي",
   "الأكثر نقاطاً يفوز",
 ];
 
@@ -178,13 +178,15 @@ export function applyTruth(st, type, p = {}) {
       if (typeof p.pick !== "boolean") return null;
       const item = t.item;
       const ok = p.pick === item.truth;
-      t.score[t.turn] += ok ? 1 : -1;
+      // النقاط لا تنزل تحت الصفر
+      const delta = ok ? 1 : t.score[t.turn] > 0 ? -1 : 0;
+      t.score[t.turn] += delta;
       t.stats[t.turn][ok ? "right" : "wrong"] += 1;
-      t.last = { kind: ok ? "right" : "wrong", team: t.turn, name: pl?.name || "", text: item.text, truth: item.truth, why: item.why, n: t.n };
+      t.last = { kind: ok ? "right" : "wrong", team: t.turn, name: pl?.name || "", text: item.text, truth: item.truth, why: item.why, n: t.n, delta };
       if (t.queue.length) showNext(t);
       else turnDone(t);
       const verdict = item.truth ? "حقيقة" : "كذبة";
-      const log = { text: `${ok ? "صح" : "خطأ"}${pl ? ` من ${pl.name}` : ""}: «${item.text}» ${verdict} · ${ok ? "+1" : "⁦-1⁩"} لـ ${name(t.last.team)}`, tone: ok ? t.last.team : "warn", icon: ok ? "check" : "close" };
+      const log = { text: `${ok ? "صح" : "خطأ"}${pl ? ` من ${pl.name}` : ""}: «${item.text}» ${verdict} · ${ok ? "+1" : delta ? "⁦-1⁩" : "0"} لـ ${name(t.last.team)}`, tone: ok ? t.last.team : "warn", icon: ok ? "check" : "close" };
       if (t.phase === "end") return matchResult(t, name);
       return log;
     }
@@ -235,6 +237,7 @@ export function applyTruth(st, type, p = {}) {
       if (t.phase === "setup") return null;
       const team = p.team === "b" ? "b" : "a";
       const d = Number(p.delta) > 0 ? 1 : -1;
+      if (d < 0 && t.score[team] <= 0) return null;
       t.score[team] += d;
       if (t.phase === "end") t.winner = t.score.a === t.score.b ? null : t.score.a > t.score.b ? "a" : "b";
       return { text: `تعديل يدوي في «كذبة ولا حقيقة؟»: ${name(team)} ${d > 0 ? "+1" : "⁦-1⁩"}`, tone: "warn", icon: "pen" };

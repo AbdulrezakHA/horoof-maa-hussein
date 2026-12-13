@@ -191,7 +191,9 @@ function scoreboard(st, t) {
         b.addEventListener("click", () => ctx.act("truthAdjust", { team: k, delta }));
         return b;
       };
-      box.appendChild(cluster("ds-cluster--tight", small("minus", "تقليل نقطة", -1), small("plus", "زيادة نقطة", 1)));
+      const minus = small("minus", "تقليل نقطة", -1);
+      minus.disabled = t.score[k] <= 0;
+      box.appendChild(cluster("ds-cluster--tight", minus, small("plus", "زيادة نقطة", 1)));
     }
     duo.appendChild(box);
   }

@@ -1641,10 +1641,11 @@ async function main() {
       applyTruth(st, "truthNext", { now: 2000 });
       check("الفريق الثاني بمعلومات يده", t().turn === "b" && t().item.id === "q0b");
       applyTruth(st, "truthAnswer", { playerId: "b1", pick: false, n: t().n, now: 2100 });
-      check("قد تنزل النقاط تحت الصفر", t().score.b === -1);
+      check("النقاط لا تنزل تحت الصفر", t().score.b === 0 && t().last.kind === "wrong" && t().last.delta === 0);
       check("الجواب بعد الوقت مرفوض", !applyTruth(st, "truthAnswer", { playerId: "b1", pick: true, n: t().n, now: 2000 + 61000 }));
       applyTruth(st, "truthTick", { now: 2000 + 61000 });
-      check("انتهاء الوقت ينهي المباراة (تعادل −1/−1)", t().phase === "end" && t().winner === null, JSON.stringify(t().score));
+      check("انتهاء الوقت ينهي المباراة (تعادل 0/0)", t().phase === "end" && t().winner === null, JSON.stringify(t().score));
+      check("التعديل اليدوي لا ينزل تحت الصفر", !applyTruth(st, "truthAdjust", { team: "b", delta: -1 }) && t().score.b === 0);
       applyTruth(st, "truthAdjust", { team: "b", delta: 1 });
       check("التعديل بعد النهاية يعيد الفائز", t().winner === "b");
     }
@@ -1685,7 +1686,7 @@ async function main() {
     t = st().truth;
     ph.trA1xyz.send(JSON.stringify({ t: "truthAnswer", pick: !t.item.truth, n: t.n }));
     await sleep(300);
-    check("جواب خاطئ = −1", st().truth.score.a === -1);
+    check("جواب خاطئ من صفر يبقى صفراً", st().truth.score.a === 0 && st().truth.last.kind === "wrong");
     const packs = await (await fetch(BASE + "/api/truth/packs")).json();
     check("واجهة الأقسام تعمل", packs.ok && packs.packs.length >= 8);
     const page = await fetch(BASE + "/truth-statements");
