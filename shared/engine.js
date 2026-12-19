@@ -27,6 +27,8 @@ export const GAMES = {
 };
 
 export const TEAM_IDS = ["a", "b"];
+// صور رمزية مضمّنة في icons.svg؛ الاختيار الفارغ يعرض أول حرف من الاسم.
+export const PLAYER_ICONS = { star: "نجمة", bolt: "برق", gamepad: "يد تحكم", brush: "فرشاة", bell: "جرس", sparkle: "بريق" };
 
 /* ------------------------------------------------------------------ */
 /*  الهندسة: شبكة خلايا سداسية (pointy-top) بصفوف متبادلة الإزاحة       */
@@ -161,7 +163,7 @@ export function createState(board) {
   };
 }
 
-function clone(state) {
+export function clone(state) {
   return {
     ...state,
     teams: {
@@ -217,11 +219,31 @@ export function teamsLocked(state) {
 /** مؤقّت متوقف جاهز لإعادة الاستخدام. */
 const IDLE_TIMER = { running: false, total: 0, endsAt: 0, stage: null };
 
+// التبديل والحفظ يستخدمان المدة نفسها، ولو كان المؤقت عند آخر جزء من الثانية.
+export function holdRefereeClock({ timer, buzz }, now) {
+  if (timer.running) Object.assign(timer, { running: false, remaining: Math.max(0, timer.endsAt - now), endsAt: 0 });
+  if (buzz.open) Object.assign(buzz, { open: false, elapsed: Math.max(0, now - buzz.openedAt) });
+}
+
+function resumeRefereeClock({ timer, buzz }, now) {
+  if (timer.remaining != null) {
+    timer.running = true;
+    timer.endsAt = now + timer.remaining;
+    delete timer.remaining;
+  }
+  if (buzz.phase === "open" && buzz.elapsed != null) {
+    buzz.open = true;
+    buzz.openedAt = now - buzz.elapsed;
+    delete buzz.elapsed;
+  }
+}
+
 /** يصفّر جولة السؤال: الأجراس + المؤقّت + النتيجة، ويعلّم «سؤال جديد». */
 /** أجراس جديدة لسؤال جديد (تحتفظ بالإعدادات فقط). */
 function freshBuzz(b) {
   return {
     ...b,
+    elapsed: undefined,
     open: false,
     winner: null,
     at: 0,
@@ -266,7 +288,7 @@ function revealAnswerAfterVerdict(st) {
 /** يوقف المؤقّت ويغلق الأجراس (لا ضغطات بعد حسم السؤال). */
 function stopRound(st) {
   st.current.timer = { ...IDLE_TIMER };
-  st.current.buzz = { ...st.current.buzz, open: false, phase: st.current.buzz.stage ? "done" : "idle" };
+  st.current.buzz = { ...st.current.buzz, elapsed: undefined, open: false, phase: st.current.buzz.stage ? "done" : "idle" };
   // (الجولة تبقى مسجّلة في stage لمعرفة أين حُسم السؤال)
   st.current.turn = null;
 }
@@ -288,7 +310,7 @@ function runTimer(secs, stage) {
 /** الجولة ١: الأجراس مفتوحة للجميع — بلا حدّ زمني للتفكير. */
 function openStage1(st) {
   const b = st.current.buzz;
-  st.current.buzz = { ...b, open: true, stage: 1, phase: "open", allowed: "all", player: null, winner: null, openedAt: Date.now() };
+  st.current.buzz = { ...b, elapsed: undefined, open: true, stage: 1, phase: "open", allowed: "all", player: null, winner: null, openedAt: Date.now() };
   st.current.turn = null;
   st.current.timer = { ...IDLE_TIMER };
 }
@@ -353,7 +375,7 @@ function cleanName(st, id, raw) {
  * يمنح الخلية لفريق ويحسب النقطة للاعب المناسب (إن وُجد).
  * يعيد false إن لم تكن هناك خلية.
  */
-function doAward(st, board, cellId, team, creditId = null) {
+export function doAward(st, board, cellId, team, creditId = null) {
   const cell = st.cells[cellId];
   if (!cell) return false;
   const previous = cell.owner;
@@ -502,9 +524,13 @@ export function progressFor(state, board, team) {
 
 /** يصفّر اللعبة الحالية لتبدأ من أولها عند فتحها مجدداً (الإعدادات ونقاط السهرة تبقى). */
 function endGame(state, board) {
-  const game = state.game;
-  if (game === "huroof") return applyAction(state, board, { type: "reset" });
+  if (state.game === "huroof") return applyAction(state, board, { type: "reset" });
   const st = clone(state);
+  resetMatch(st, state.game);
+  return st;
+}
+
+function resetMatch(st, game) {
   if (game === "taboo") {
     const t = st.taboo;
     st.taboo = { ...createTaboo(), target: t.target, turnSeconds: t.turnSeconds, skipsPerGame: t.skipsPerGame, packs: t.packs };
@@ -517,7 +543,6 @@ function endGame(state, board) {
   else if (game === "codenames") applyCodenames(st, "codenamesReset");
   else if (PHOTO_GAMES[game]) applyPhotos(st, "photosReset", { mode: PHOTO_GAMES[game] });
   else if (game === "truth") applyTruth(st, "truthReset");
-  return st;
 }
 
 /**
@@ -531,9 +556,21 @@ export function applyAction(state, board, action) {
 
   // ---------------- السهرة: اختيار اللعبة ونقاطها ----------------
   if (type === "setGame") {
+    // بعد التأكد من انتهاء كل المباريات، بدّل النظام في حالة واحدة دون عرض نتائج الخلفية.
+    if (p.newSessionMode) {
+      const fresh = applyAction(state, board, { type: "reset" });
+      for (const game of Object.keys(GAMES)) if (game !== "huroof") resetMatch(fresh, game);
+      fresh.game = null;
+      return fresh;
+    }
     // «إنهاء اللعبة»: تُصفَّر اللعبة المنتهية (إعداداتها تبقى) فتبدأ من جديد عند فتحها
     if (p.end && GAMES[state.game]) return applyAction(endGame(state, board), board, { type, payload: { ...p, end: false } });
     st.game = GAMES[p.game] ? p.game : null;
+    // التبديل المباشر من لوحة الحكم يحفظ دور حروف، ولا يُحسب وقت اللعبة الأخرى في سرعة الجرس.
+    const now = p.now ?? Date.now();
+    if (st.game !== "huroof") holdRefereeClock(st.current, now);
+    else if (state.game !== "huroof") resumeRefereeClock(st.current, now);
+    if (state.game === "taboo" && st.game !== "taboo") applyTaboo(st, "tabooPause");
     // أول دخول للكلمة الممنوعة (أو بعد انتهاء لعبة سابقة): تُجهَّز لعبة جديدة بشاشة القوانين
     if (st.game === "taboo" && (st.taboo.phase === "setup") && p.startTeam) {
       applyTaboo(st, "tabooNew", { startTeam: p.startTeam });
@@ -779,6 +816,7 @@ export function applyAction(state, board, action) {
     case "screen": {
       const scr = { lobby: true, sound: true, qr: "both", ...(st.screen || {}) };
       if (typeof p.lobby === "boolean") scr.lobby = p.lobby;
+      if (st.game === "huroof" && p.lobby === false) resumeRefereeClock(st.current, Date.now());
       if (typeof p.sound === "boolean") scr.sound = p.sound;
       if (["both", "net", "lan"].includes(p.qr)) scr.qr = p.qr;
       st.screen = scr;
@@ -879,7 +917,7 @@ export function applyAction(state, board, action) {
       const b = st.current.buzz;
       // يغلق الأجراس فقط (في الجولة ١ قبل أي ضغطة) — لا يؤثر على دور يجري الآن
       if (b.phase !== "open") break;
-      st.current.buzz = { ...b, open: false, phase: "idle", stage: 0 };
+      st.current.buzz = { ...b, elapsed: undefined, open: false, phase: "idle", stage: 0 };
       pushLog(st, "أُغلقت الأجراس", "warn", "lock");
       break;
     }
@@ -969,6 +1007,8 @@ export function applyAction(state, board, action) {
       const isNew = pl.name !== name || pl.team !== team;
       pl.name = name;
       pl.team = team;
+      if (p.avatar === "") delete pl.avatar;
+      else if (typeof p.avatar === "string" && Object.hasOwn(PLAYER_ICONS, p.avatar)) pl.avatar = p.avatar;
       if (isNew) pushLog(st, `${name} انضمّ إلى ${st.teams[team].name}`, team, "user");
       break;
     }
@@ -1202,6 +1242,8 @@ export function pickQuestion(bank, letter, pools) {
   if (item.seconds) out.seconds = item.seconds;
   if (item.hint) out.hint = item.hint;
   if (item.category) out.category = item.category;
+  if (item.aliases) out.aliases = item.aliases;
+  if (item.near) out.near = item.near;
   return out;
 }
 

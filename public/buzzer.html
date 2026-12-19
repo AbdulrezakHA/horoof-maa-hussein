@@ -5,7 +5,7 @@
     <script src="/js/diag.js"></script>
     <meta
       name="viewport"
-      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content"
     />
     <meta name="theme-color" content="" />
     <title>حروف مع حسين — جوال اللاعب</title>
@@ -16,6 +16,9 @@
     <link rel="stylesheet" href="/css/ds.css" />
   </head>
   <body class="ds ds-page" data-view="off">
+    <div class="ds-phone" id="returning" role="status" hidden>
+      <p class="ds-banner ds-banner--info">انقطع الاتصال. نحاول العودة إلى اللعبة…</p>
+    </div>
     <div class="ds-phone ds-team-a" id="app">
       <header class="ds-cluster ds-cluster--between">
         <button class="ds-btn ds-btn--team ds-btn--sm" id="teamChip" type="button">
@@ -33,6 +36,20 @@
         </div>
       </header>
 
+      <button class="ds-btn ds-btn--sm ds-btn--block" id="hostOpen" hidden type="button"><span data-i="sliders"></span>إدارة السهرة</button>
+      <p class="ds-hint ds-hint--error" id="hostNotice" hidden role="status"></p>
+      <section class="ds-card ds-stack ds-stack--tight" id="matchRequest" hidden aria-live="polite"></section>
+      <section id="reviewPanel" hidden aria-live="polite"></section>
+      <div class="ds-modal ds-sheet ds-sheet--scroll" role="dialog" aria-modal="true" aria-label="إدارة السهرة" id="hostSheet">
+        <div class="ds-card ds-stack">
+          <div class="ds-cluster ds-cluster--between">
+            <h1 class="ds-card-title">إدارة السهرة</h1>
+            <button type="button" id="hostClose" class="ds-btn ds-btn--sm">عودة للعب</button>
+          </div>
+          <section class="ds-stack" id="hostTools"></section>
+        </div>
+      </div>
+
       <!-- شاشة الانضمام: اسم اللاعب + اختيار الفريق (صفحة /play فقط) -->
       <section class="ds-stack" id="joinView" hidden>
         <div class="ds-banner ds-banner--danger" id="joinKicked" hidden>
@@ -47,6 +64,10 @@
           <div class="ds-field">
             <label class="ds-label" for="joinName">اسمك</label>
             <input class="ds-input" id="joinName" maxlength="24" placeholder="اكتب اسمك هنا" enterkeyhint="done" />
+          </div>
+          <div class="ds-field">
+            <span class="ds-label" id="avatarLabel">صورتك الرمزية</span>
+            <div class="ds-cluster ds-cluster--tight" id="joinIcons" role="group" aria-labelledby="avatarLabel"></div>
           </div>
           <div class="ds-field">
             <span class="ds-label">اختر فريقك</span>
@@ -70,6 +91,7 @@
       <section class="ds-stack" id="codenamesPhone" hidden></section>
       <section class="ds-stack" id="truthPhone" hidden></section>
       <section class="ds-stack" id="photosPhone" hidden></section>
+      <section class="ds-stack" id="hostLetters" hidden></section>
 
       <main class="ds-stack" id="bzStage">
         <!-- خلية الحرف المختار فوق السؤال (تظهر أثناء اختيار الحرف، حتى قبل كشف السؤال) -->

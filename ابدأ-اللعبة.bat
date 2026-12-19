@@ -59,7 +59,7 @@ echo.
 echo   IMPORTANT:
 echo     - Do NOT close this window while playing.
 echo     - The game screen opens in Chrome automatically (press F11 for full screen).
-echo     - Everything is controlled from the referee phone - no mouse needed.
+echo     - Choose a playing host or a separate referee on the organizer's phone.
 echo     - On your phone, scan the QR code shown on the screen.
 echo.
 echo   If Windows asks whether to allow Node.js through the firewall,

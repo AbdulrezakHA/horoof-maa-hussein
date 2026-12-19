@@ -20,13 +20,24 @@
       <form class="ds-card ds-stack" id="pairingForm">
         <div class="ds-center">
           <span class="ds-badge-icon ds-badge-icon--lg"><span data-i="lock"></span></span>
-          <h1 class="ds-card-title" id="pairingTitle">تحقق من لوحة الحكم</h1>
+          <h1 class="ds-card-title" id="pairingTitle">اقتران منظّم السهرة</h1>
           <p class="ds-text">أدخل رمز الأمان الظاهر على شاشة اللعبة.</p>
         </div>
         <input class="ds-input ds-code" id="pairCodeInput" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="000000" aria-label="رمز الأمان" />
         <p class="ds-hint ds-hint--error" id="pairingNote">بانتظار الرمز…</p>
         <button class="ds-btn ds-btn--primary ds-btn--lg ds-btn--block" type="submit"><span data-i="lock"></span>اتصال آمن</button>
       </form>
+    </div>
+
+    <div class="ds-modal" id="modeGate" role="dialog" aria-modal="true" aria-labelledby="modeTitle">
+      <section class="ds-card ds-stack">
+        <h1 class="ds-card-title" id="modeTitle">كيف تريدون اللعب؟</h1>
+        <button type="button" class="ds-btn ds-btn--primary ds-btn--lg ds-btn--block" id="chooseHost"><span data-i="users"></span>نظام المضيف</button>
+        <p class="ds-hint" id="hostHint"></p>
+        <button type="button" class="ds-btn ds-btn--lg ds-btn--block" id="chooseReferee"><span data-i="judge"></span>نظام الحكم</button>
+        <p class="ds-hint" id="refHint">أدِر الألعاب العشر من لوحة حكم مستقلة.</p>
+        <button type="button" class="ds-btn ds-btn--block" id="cancelMode">عودة</button>
+      </section>
     </div>
 
     <!-- الشريط العلوي: رجوع (داخل لعبة فقط) · عنوان · اتصال · صوت · تراجع -->
@@ -83,6 +94,7 @@
             </div>
             <div class="ds-section-head"><h3 class="ds-section-title"><span data-i="gamepad"></span>اختر اللعبة</h3></div>
             <div class="ds-grid ds-grid--2" id="hubGames"></div>
+            <button class="ds-btn ds-btn--block" id="changeMode" type="button"><span data-i="swap"></span>تغيير نظام السهرة</button>
           </section>
           <div class="ds-cluster ds-cluster--center" id="roomInfo" hidden><span class="ds-pill ds-pill--lg ds-pill--sun"><span>رمز الغرفة</span><b id="roomCode"></b></span></div>
           <section class="ds-section"><div class="ds-section-head"><h3 class="ds-section-title"><span data-i="trophy"></span>نقاط السهرة</h3></div><div class="ds-cluster" id="nightBoardHub"></div><button class="ds-btn ds-btn--sm" id="nightResetBtn" type="button"><span data-i="undo"></span>تصفير نقاط السهرة</button></section>

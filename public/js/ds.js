@@ -198,7 +198,9 @@ export function fitInside(el) {
     const cs = getComputedStyle(box);
     const room = box.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
     const need = el.offsetHeight;
-    el.style.scale = room > 0 && need > room ? String(Math.floor((room / need) * 1000) / 1000) : "";
+    const scale = room > 0 && need > room ? Math.floor((room / need) * 1000) / 1000 : 1;
+    if (CSS.supports("scale", "1")) el.style.scale = scale < 1 ? String(scale) : "";
+    else el.style.transform = scale < 1 ? `scale(${scale})` : "";
   };
   if (!el.dsFit && "ResizeObserver" in window) {
     el.dsFit = new ResizeObserver(apply);

@@ -235,13 +235,21 @@ export function zoomable(paper, target, { onPinch = () => true } = {}) {
     space = on;
     paper.classList.toggle("is-pan", on);
   };
+  // قد تُفصل الورقة عن الصفحة قبل وصول pointerup. احتفظ بالتكبير نفسه، لا بالأصابع القديمة.
+  function endGesture() {
+    fingers.clear();
+    pinching = false;
+    panId = last = null;
+    paper.classList.remove("is-panning");
+    setSpace(false);
+  }
   addEventListener("keydown", (e) => {
-    if (e.code !== "Space" || typing(e)) return;
+    if (e.code !== "Space" || typing(e) || !paper.isConnected) return;
     e.preventDefault();
     setSpace(true);
   });
   addEventListener("keyup", (e) => {
-    if (e.code !== "Space" || typing(e)) return;
+    if (e.code !== "Space" || !space) return;
     e.preventDefault();
     setSpace(false);
   });
@@ -250,6 +258,7 @@ export function zoomable(paper, target, { onPinch = () => true } = {}) {
   apply();
   return {
     reset,
+    endGesture,
     get zoom() {
       return view.z;
     },

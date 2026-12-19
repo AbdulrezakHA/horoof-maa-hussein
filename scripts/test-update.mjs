@@ -7,7 +7,9 @@ import os from "node:os";
 import path from "node:path";
 import http from "node:http";
 import zlib from "node:zlib";
-import { spawn, execFileSync } from "node:child_process";
+import { spawn } from "node:child_process";
+import { releaseFiles } from "./release-files.mjs";
+import { photoCatalog } from "./release-photos.mjs";
 import { fileURLToPath } from "node:url";
 import { APP_ID, BUNDLE_NAME, isShippable, isNewer, sha256, apply } from "../server/updater.js";
 
@@ -20,6 +22,7 @@ const check = (name, ok, extra = "") => {
   console.log(`  ${ok ? "✓" : "✗"} ${name}${extra ? ` — ${extra}` : ""}`);
 };
 
+const distribution = releaseFiles(ROOT);
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "horoof-update-test-"));
 const at = (rel) => path.join(dir, rel);
 const put = (rel, data) => {
@@ -29,8 +32,9 @@ const put = (rel, data) => {
 const get = (rel) => (fs.existsSync(at(rel)) ? fs.readFileSync(at(rel), "utf8") : null);
 
 /* ---------------- «النسخة المثبّتة» ---------------- */
-const tracked = execFileSync("git", ["ls-files", "-z"], { cwd: ROOT, encoding: "utf8" }).split("\0").filter(Boolean);
-const base = new Map(tracked.filter(isShippable).map((rel) => [rel, fs.readFileSync(path.join(ROOT, rel))]));
+const base = new Map(distribution.files.map(rel => [rel, distribution.read(rel)]));
+check("وحدات المضيف ومحرّرات الإجابات في حزمة التشغيل", ["server/hosting.js", "shared/answers.js", "public/js/phone-host.js", "public/js/answer-suggestions.js", "public/js/answer-test.js"].every(file => base.has(file)));
+check("استبعاد الصور الشخصية من الملفات والكتالوج", !distribution.files.some(file => /\/personal-/i.test(file)) && !JSON.parse(base.get(photoCatalog)).some(row => row.variants.some(v => /^personal-/i.test(v.file))));
 const version = (v) => Buffer.from(JSON.stringify({ ...JSON.parse(base.get("package.json")), version: v }, null, 2));
 base.set("package.json", version("1.0.0"));
 base.set("public/old-file.txt", Buffer.from("old"));

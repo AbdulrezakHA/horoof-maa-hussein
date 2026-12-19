@@ -22,7 +22,7 @@ export async function mountUpdate(slot) {
 
   // نافذة واحدة فوق الصفحة، كي لا تزيح البطاقة محتوى شاشة التلفاز
   const modal = document.createElement("div");
-  modal.className = "ds-modal";
+  modal.className = "ds-modal ds-update";
   modal.setAttribute("role", "dialog");
   modal.setAttribute("aria-modal", "true");
   document.body.append(modal);
@@ -31,7 +31,7 @@ export async function mountUpdate(slot) {
   function dialog(title, body, actions = []) {
     modal.innerHTML = `<div class="ds-card ds-stack ds-center">
       <div class="ds-card-title"><span data-i="gift"></span> <span data-title></span></div>
-      <p class="ds-text ds-text--soft" data-body></p>
+      <p class="ds-text ds-text--soft ds-update-body" data-body></p>
       <div class="ds-cluster ds-cluster--center">${actions.map((x) => button(x.id, x.cls, x.icon, x.text)).join("")}</div>
     </div>`;
     // نصوص من خارج اللعبة (ملاحظات الإصدار) تُكتب نصاً لا HTML

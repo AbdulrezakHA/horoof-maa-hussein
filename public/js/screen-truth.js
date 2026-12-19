@@ -3,9 +3,10 @@
    المعلومة كبيرة في الوسط، وفوقها النقاط والوقت، وتحتها حكم المعلومة السابقة وسببها.
    جواب المعلومة الحالية لا يصل التلفاز (الخادم يخفيه).
    ================================================================== */
-import { TRUTH_RULES, TRUTH_LEVELS } from "/shared/truth.js";
-import { icon } from "/js/ds.js";
+import { truthRules, TRUTH_LEVELS } from "/shared/truth.js";
+import { fitInside, icon } from "/js/ds.js";
 import { $, withIcon } from "/js/draw-view.js";
+import { pauseText, readinessIssue } from "./role-ready.js";
 
 let ctx = null; // { sfx, getState, now, confetti(color) }
 let root = null;
@@ -27,12 +28,13 @@ export function renderTruthScreen(st) {
   if (st.game !== "truth") return stop();
   const t = st.truth;
   sounds(t);
-  const key = JSON.stringify([t.phase, t.n, t.score, t.turn, t.pausedAt, t.last?.n, st.teams.a.name, st.teams.b.name, st.teams.a.color, st.teams.b.color]);
+  const key = JSON.stringify([t.phase, t.n, t.score, t.turn, t.pausedAt, t.last?.n, st.teams.a.name, st.teams.b.name, st.teams.a.color, st.teams.b.color, waitingFor(st), st.session?.pausePending, t.config.input, t.config.seconds]);
   if (key !== lastKey) {
     lastKey = key;
+    root.querySelector(".ds-fit")?.dsFit?.disconnect();
     live = draw(st, t);
   }
-  if (!frame) loop();
+  if (!frame && live) loop();
 }
 
 function stop() {
@@ -45,7 +47,7 @@ function loop() {
   frame = requestAnimationFrame(() => {
     frame = 0;
     const st = ctx.getState();
-    if (st?.game !== "truth") return;
+    if (st?.game !== "truth" || !live) return;
     live?.(st.truth, ctx.now());
     loop();
   });
@@ -56,8 +58,9 @@ function scores(st, t) {
   for (const k of ["a", "b"]) {
     const box = $("div", `ds-team ds-team--stack ds-team-${k}`);
     if (t.phase === "turn" || t.phase === "handoff") {
-      box.classList.toggle("is-turn", t.turn === k);
-      box.classList.toggle("is-waiting", t.turn !== k);
+      const turn = t.phase === "handoff" ? "b" : t.turn;
+      box.classList.toggle("is-turn", turn === k);
+      box.classList.toggle("is-waiting", turn !== k);
     }
     box.append($("span", "ds-team-name", tName(st)(k)), $("span", "ds-score", String(t.score[k])));
     duo.appendChild(box);
@@ -77,9 +80,9 @@ function timebar() {
   };
 }
 
-function rules() {
+function rules(t, hosted) {
   const box = $("div", "ds-rules");
-  TRUTH_RULES.forEach((text, i) => {
+  truthRules(t, hosted).forEach((text, i) => {
     const d = $("div", `ds-rule ds-pop-in${i === 3 ? " ds-rule--foul" : ""}`);
     d.style.setProperty("--i", i);
     const badge = $("span", "ds-rule-icon");
@@ -103,6 +106,16 @@ function lastBox(st, t) {
   return box;
 }
 
+function waitingFor(st) {
+  const r = st.session?.readiness;
+  if (!r) return "";
+  const issue = readinessIssue(st);
+  if (issue) return issue;
+  const names = r.waiting.map(id => st.players[id]?.name).join("، ");
+  const who = r.recorder ? ` · يسجّل الاختيار: ${st.players[r.recorder].name}` : "";
+  return `اضغطوا «مستعد» على الجوال · ${names}${who}`;
+}
+
 function draw(st, t) {
   const name = tName(st);
   const title = withIcon("h1", "ds-title", "question", "كذبة ولا حقيقة؟");
@@ -111,7 +124,11 @@ function draw(st, t) {
   root.replaceChildren(main);
 
   if (t.phase === "setup") {
-    main.append(title, rules(), $("p", "ds-text ds-text--dim", "بانتظار الحكم لبدء المباراة…"));
+    main.append(title, rules(t, st.session?.mode === "host"), $("p", "ds-text ds-text--dim", `${t.config.seconds} ثانية لكل فريق · ${waitingFor(st) || "بانتظار الحكم لبدء المباراة…"}`));
+    return null;
+  }
+  if (t.pausedAt) {
+    main.append(title, scores(st, t), withIcon("p", "ds-text", "pause", pauseText(st)), $("p", "ds-text", waitingFor(st) || "بانتظار الحكم للاستئناف"));
     return null;
   }
 
@@ -121,6 +138,7 @@ function draw(st, t) {
       $("h2", "ds-winner ds-pop-in", t.winner ? `فاز ${name(t.winner)}!` : "تعادل!"),
       scores(st, t),
       t.winner ? withIcon("span", `ds-pill ds-pill--lg ds-pill--team ds-team-${t.winner}`, "star", "+1 نقطة للسهرة") : $("p", "ds-text ds-text--dim", "لا نقطة للسهرة في التعادل"),
+      lastBox(st, t) || "",
     );
     return null;
   }
@@ -131,7 +149,7 @@ function draw(st, t) {
       scores(st, t),
       lastBox(st, t) || "",
       withIcon("span", "ds-pill ds-pill--lg ds-pill--team ds-team-b", "play", `استعدّ يا ${name("b")}`),
-      $("p", "ds-text ds-text--dim", `معلومات مختلفة بالمستوى نفسه · ${t.turnMs / 1000} ثانية`),
+      $("p", "ds-text ds-text--dim", waitingFor(st) || `معلومات مختلفة بالمستوى نفسه · ${t.turnMs / 1000} ثانية`),
     );
     return null;
   }
@@ -149,14 +167,16 @@ function draw(st, t) {
   const secs = $("span", "", "—");
   const clock = withIcon("span", "ds-pill ds-pill--lg ds-pill--dark", "timer");
   clock.appendChild(secs);
-  const timeRow = $("div", "ds-cluster");
+  const timeRow = $("div", "ds-cluster ds-cluster--timer");
   timeRow.append(clock, bar.node);
   const fit = $("div", "ds-fit");
-  fit.append(scores(st, t), top, timeRow, panel, withIcon("p", "ds-text", "phone", " حقيقة أم كذبة؟ أجيبوا من الجوال"));
+  const spoken = t.config.input === "spoken";
+  const prompt = spoken ? `أجيبوا شفهياً · ${st.players[t.recorder]?.name || "الحكم"} يسجّل الاختيار` : "حقيقة أم كذبة؟ أجيبوا من الجوال";
+  fit.append(scores(st, t), top, timeRow, panel, withIcon("p", "ds-text", spoken ? "megaphone" : "phone", st.session?.pausePending ? "تتوقف المباراة بعد هذه المعلومة" : prompt));
   const last = lastBox(st, t);
   if (last) fit.append(last);
-  if (t.pausedAt) fit.append(withIcon("span", "ds-pill ds-pill--lg ds-pill--dark", "pause", "متوقفة مؤقتاً"));
   main.append(fit);
+  fitInside(fit);
 
   return (t1, now) => {
     const left = Math.max(0, t1.until - (t1.pausedAt || now));
@@ -178,6 +198,8 @@ function sounds(t) {
     if (t.phase === "turn" && (seen.phase === "setup" || seen.phase === "end" || seen.phase === "handoff")) ctx.sfx.play("open");
     if (t.phase === "end" && seen.phase !== "end") {
       setTimeout(() => {
+        const current = ctx.getState();
+        if (current?.game !== "truth" || current.truth.phase !== "end" || current.truth.n !== t.n || current.truth.winner !== t.winner) return;
         ctx.sfx.play("gameWin");
         if (t.winner) ctx.confetti?.(getComputedStyle(document.documentElement).getPropertyValue(`--team-${t.winner}`).trim());
       }, 500);

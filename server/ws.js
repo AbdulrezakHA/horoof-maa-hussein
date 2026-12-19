@@ -20,6 +20,7 @@ export class WsConnection {
     this.socket = socket;
     this.req = req;
     this.open = true;
+    this.unanswered = 0;
     this.buffer = Buffer.alloc(0);
     this.fragments = [];
     this.fragmentOpcode = null;
@@ -91,6 +92,7 @@ export class WsConnection {
         this._sendFrame(OP_PONG, payload);
         return;
       case OP_PONG:
+        this.unanswered = 0;
         return;
       case OP_CLOSE: {
         const code = payload.length >= 2 ? payload.readUInt16BE(0) : 1005;
@@ -170,6 +172,9 @@ export class WsConnection {
   }
 
   ping() {
+    // إذا انطفأ الواي فاي بلا إطار إغلاق، لا يبقى اللاعب متصلاً إلى أن تنتهي مهلة TCP.
+    if (this.unanswered >= 2) return this._cleanup();
+    this.unanswered++;
     this._sendFrame(OP_PING, Buffer.alloc(0));
   }
 
@@ -183,7 +188,7 @@ export class WsConnection {
     try {
       this.socket.end();
     } catch {}
-    setTimeout(() => this._cleanup(), 50);
+    setTimeout(() => this.socket.destroy(), 1000).unref();
     if (this.onclose) {
       const cb = this.onclose;
       this.onclose = null;
@@ -233,12 +238,12 @@ export class WsServer {
       if (this.onconnection) this.onconnection(conn);
     });
 
-    // نبضة دورية للحفاظ على الاتصال حياً عبر الشبكات المحلية
+    // يردّ المتصفح بنفسه حتى إن تباطأت مؤقتات الصفحة. نمهل الجوال نبضتين قبل الفصل.
     this.heartbeat = setInterval(() => {
       for (const c of this.clients) {
         if (c.open) c.ping();
       }
-    }, 30000);
+    }, 1500);
     this.heartbeat.unref?.();
   }
 

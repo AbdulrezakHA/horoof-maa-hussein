@@ -14,6 +14,7 @@ import crypto from "node:crypto";
 import { ROOT_DIR, safeId } from "./presets.js";
 import { validIcon } from "./taboo-packs.js";
 import { drawAnswerKey } from "../shared/draw.js";
+import { variants, hasLongForm, DRAW_ANSWER_LENGTH } from "../shared/answers.js";
 
 export const DRAW_DIR = path.join(ROOT_DIR, "presets", "خربشة");
 
@@ -40,8 +41,9 @@ export function parseDrawWords(text) {
     if (!key || ![1, 2, 3].includes(level)) return warnings.push(`السطر ${i + 1}: كلمة بلا درجة صحيحة (1 أو 2 أو 3)`);
     if (seen.has(key)) return warnings.push(`السطر ${i + 1}: «${first}» مكررة`);
     seen.add(key);
-    const alts = [...new Set(rest.join(",").split(/[,،]/).map(clean).filter(Boolean))];
-    cards.push({ word: first, level, alts });
+    const near = variants(rest.filter(x => x.startsWith("~")).map(x => x.slice(1)).join(","));
+    const alts = variants(rest.filter(x => !x.startsWith("~")).join(","));
+    cards.push({ word: first, level, alts, ...(near.length ? { near } : {}) });
   });
   return { icon, cards, warnings };
 }
@@ -54,8 +56,12 @@ export function serializeDraw({ icon, cards }) {
     const word = clean(c.word);
     const level = Number(c.level);
     if (!word || ![1, 2, 3].includes(level)) continue;
+    if (hasLongForm({ ...c, word }, DRAW_ANSWER_LENGTH)) {
+      throw new Error(`السطر ${out.length + 1}: الحد الأقصى لكل صيغة ${DRAW_ANSWER_LENGTH} حرفاً`);
+    }
     const alts = (c.alts || []).map(clean).filter(Boolean).join("، ");
-    out.push([word, level, alts].filter(Boolean).join("\t"));
+    const near = variants(c.near).map(clean).join("، ");
+    out.push([word, level, alts, near ? `~${near}` : ""].join("\t").trimEnd());
   }
   return out.join("\n") + "\n";
 }
@@ -95,7 +101,7 @@ export function deleteDrawPack(id) {
 }
 
 /** كل كلمات المواضيع المختارة (فارغة = الكل)، بلا تكرار بين المواضيع. */
-export function loadDrawWords(topics = []) {
+export function loadDrawWords(topics = [], exclude = null) {
   let files = [];
   try {
     files = fs.readdirSync(DRAW_DIR).filter((f) => f.endsWith(".tsv")).sort();
@@ -106,7 +112,7 @@ export function loadDrawWords(topics = []) {
   const out = [];
   for (const file of files) {
     const topic = file.slice(0, -4);
-    if (topics.length && !topics.includes(topic)) continue;
+    if (topic === exclude || topics.length && !topics.includes(topic)) continue;
     for (const c of parseDrawWords(fs.readFileSync(path.join(DRAW_DIR, file), "utf8")).cards) {
       const id = drawAnswerKey(c.word);
       if (seen.has(id)) continue;

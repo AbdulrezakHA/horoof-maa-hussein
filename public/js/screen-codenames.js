@@ -5,7 +5,8 @@
    كل العناصر من مكتبة نظام التصميم (ds-*)، والرموز من /icons.svg.
    ================================================================== */
 import { codenamesLeft, codenamesMaxGuesses, CODENAMES_RULES } from "/shared/codenames.js";
-import { icon, ring } from "/js/ds.js";
+import { icon, ring, fitInside } from "/js/ds.js";
+import { roleReady } from "/js/role-ready.js";
 import { createSpyGrid, createNotice, votersByCard } from "/js/codenames-ui.js";
 
 let ctx = null; // { sfx, remainingMs, getState, confetti(color) }
@@ -45,6 +46,13 @@ export function renderCodenamesScreen(st) {
   if (!root || !st) return;
   const c = st.codenames;
   const name = tName(st);
+  if (st.session?.readiness?.game === "codenames") {
+    lastKey = "";
+    sideEl?.dsFit?.disconnect();
+    clockRing = grid = layout = notice = null;
+    root.replaceChildren(withIcon("h1", "ds-title", "lock", "الأسماء السرّية"), roleReady(st));
+    return;
+  }
   const fresh = notice?.check(c, name);
   sounds(st, fresh);
   const key = JSON.stringify([c.phase, c.turnTeam, c.clue, c.guesses, c.winner, st.teams, c.spies, c.cards.length && c.cards[0].word, c.clueMode]);
@@ -57,7 +65,7 @@ export function renderCodenamesScreen(st) {
 }
 
 function updateGrid(st) {
-  if (!grid) return;
+  if (!grid || st?.game !== "codenames") return;
   const c = st.codenames;
   grid.update(c.cards, { voters: votersByCard(st), flash: notice?.flash, reveal: c.phase === "over" });
 }
@@ -104,7 +112,7 @@ function ensureLayout(st) {
   notice = createNotice(wrapEl, { onEnd: () => updateGrid(ctx.getState()) });
   notice.check(st.codenames, tName(st)); // ما كُشف قبل ظهور الشبكة لا يُعلَن
   grid = createSpyGrid(g);
-  sideEl = $("div", "ds-tvspy-side");
+  sideEl = $("div", "ds-tvspy-side ds-fit");
   layout.append(wrapEl, sideEl);
   root.appendChild(layout);
 }
@@ -115,6 +123,7 @@ function draw(st) {
   clockRing = null;
 
   if (c.phase === "setup" || !c.cards.length) {
+    sideEl?.dsFit?.disconnect();
     root.replaceChildren();
     layout = null;
     grid = null;
@@ -159,7 +168,7 @@ function draw(st) {
     }
     side.appendChild(
       c.clueMode === "voice"
-        ? banner("info", "megaphone", `دور ${name(c.turnTeam)}`, "الجاسوس يقول التلميح بصوت عالٍ")
+        ? banner("info", "megaphone", `دور ${name(c.turnTeam)}`, c.participants ? "الجاسوس يقول التلميح ويسجّل العدد من جواله" : "الجاسوس يقول التلميح بصوت عالٍ")
         : banner("info", "pen", `دور ${name(c.turnTeam)}`, "الجاسوس يكتب التلميح في جواله")
     );
     if (!c.timer.running && c.timer.remaining) side.appendChild(banner("info", "pause", "متوقف مؤقتاً"));
@@ -179,18 +188,18 @@ function draw(st) {
     side.appendChild($("p", "ds-hint", c.winReason === "black" ? "الخصم كشف البطاقة السوداء" : "كشف كل كلماته"));
     side.appendChild(withIcon("span", `ds-pill ds-pill--team ds-team-${c.winner}`, "star", "+1 نقطة للسهرة"));
   }
-
+  fitInside(side);
 }
 
 function updateClock(st) {
-  const c = st.codenames;
-  const live = st.game === "codenames" && c.phase === "clue" && c.timer.running;
+  const c = st?.game === "codenames" && st.codenames;
+  const live = c && c.phase === "clue" && c.timer.running;
   if (live && !tick) tick = setInterval(() => updateClock(ctx.getState()), 200);
   else if (!live && tick) {
     clearInterval(tick);
     tick = null;
   }
-  if (!clockRing) return;
+  if (!c || !clockRing) return;
   const ms = c.timer.running ? ctx.remainingMs(c.timer) : c.timer.remaining;
   const secs = Math.max(0, Math.ceil((ms || 0) / 1000));
   clockRing.set((ms || 0) / 1000, Math.max(1, c.timer.total));
@@ -214,6 +223,8 @@ function sounds(st, fresh) {
     if (c.phase === "clue" && seen.phase === "setup") ctx.sfx.play("open");
     if (c.phase === "over" && c.winner && c.winner !== seen.winner) {
       setTimeout(() => {
+        const current = ctx.getState();
+        if (current?.game !== "codenames" || current.codenames.phase !== "over" || current.codenames.turn !== c.turn || current.codenames.winner !== c.winner) return;
         ctx.sfx.play("gameWin");
         ctx.confetti?.(getComputedStyle(document.documentElement).getPropertyValue(`--team-${c.winner}`).trim());
       }, fresh ? 900 : 0);

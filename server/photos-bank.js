@@ -6,6 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
+import { answerKey } from "../shared/answers.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const PHOTOS_DIR = path.join(__dirname, "..", "presets", "الصور");
@@ -34,7 +35,33 @@ export function photoAnswers() {
   return cache.answers;
 }
 
-const shotsFor = (a, audience) => a.variants.filter((v) => v.audience === audience);
+// يظلّ الكتالوج كاملاً للمحرّر والمطابقة، لكن لا تدخل لقطة مفقودة في القرعة.
+// نفهرس المجلد عند تغيّره فقط بدلاً من فحص كل ملف عند كل انتقال سريع في سمّيها.
+let playable;
+function playableAnswers() {
+  const catalog = photoAnswers();
+  try {
+    const stamp = fs.statSync(PHOTOS_IMAGES, { bigint: true }).mtimeNs;
+    if (playable?.catalog === catalog && playable.stamp === stamp) return playable.answers;
+    const files = new Set(fs.readdirSync(PHOTOS_IMAGES, { withFileTypes: true }).filter(f => f.isFile()).map(f => f.name));
+    const answers = [];
+    const keys = new Map();
+    for (const a of catalog) {
+      const variants = a.variants.filter(v => files.has(v?.file));
+      if (!variants.length || keys.has(a.id)) continue;
+      const key = answerKey(a.answer);
+      if (!key) continue;
+      answers.push({ ...a, variants });
+      keys.set(a.id, key);
+    }
+    playable = { catalog, stamp, answers, keys, packs: new Map() };
+    return answers;
+  } catch {
+    playable = null;
+    return [];
+  }
+}
+
 const fits = (a, mode) => !a.modes || a.modes.includes(mode);
 
 export const PHOTO_AUDIENCE_IDS = ["general", "enthusiast"];
@@ -86,7 +113,19 @@ const MIXED = "__mixed";
  * وإلا عائلته (مثل «شخصيات حقيقية») إن بلغت بما بقي فيها، وإلا «منوّعات».
  */
 function packMap(mode, audience) {
-  const list = photoAnswers().filter((a) => fits(a, mode) && shotsFor(a, audience).length);
+  const answers = playableAnswers();
+  if (!answers.length) return new Map();
+  const key = `${mode}:${audience}`;
+  if (playable.packs.has(key)) return playable.packs.get(key);
+  // قد يحتوي كتالوج قديم على معرّفين للجواب نفسه. الأولوية للأول المتاح لهذا الجمهور والقسم.
+  const seen = new Set();
+  const list = answers.filter(a => {
+    if (!fits(a, mode) || !a.variants.some(v => v.audience === audience)) return false;
+    const name = `${a.category}|${playable.keys.get(a.id)}`;
+    if (seen.has(name)) return false;
+    seen.add(name);
+    return true;
+  });
   const count = (key) => {
     const m = new Map();
     for (const a of list) m.set(key(a), (m.get(key(a)) || 0) + 1);
@@ -101,13 +140,20 @@ function packMap(mode, audience) {
     else if (fams.get(a.family) >= PHOTO_PACK_MIN) out.set(a.id, { id: `family:${a.family}`, name: a.family });
     else out.set(a.id, { id: MIXED, name: "منوّعات", mixed: true });
   }
+  playable.packs.set(key, out);
   return out;
 }
 
 /** الأجوبة المتاحة للمباراة من الحزم المختارة (بالمجموعتين، بلا تكرار). */
 export function photoPool(mode, packs = [], audience = "general") {
   const sel = photoSelection(mode, packs, audience);
-  return photoAnswers().filter((a) => sel.has(a.id));
+  const seen = new Set();
+  return playableAnswers().filter(a => {
+    const key = playable.keys.get(a.id);
+    if (!sel.has(a.id) || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
 
 const shuffle = (arr) => {
@@ -182,7 +228,7 @@ export function photoQueue(mode, packs, { rounds = 0, seen = new Set(), audience
  * (history: id ← ملفات معروضة). يعيد الصورة كما تُخزَّن في الحالة (الجواب يُخفى عن غير الحكم في الخادم).
  */
 export function photoPick(id, audiences, history = new Map()) {
-  const a = photoAnswers().find((x) => x.id === id);
+  const a = playableAnswers().find((x) => x.id === id);
   if (!a) return null;
   const allowed = [].concat(audiences || "general");
   const shots = a.variants.filter((v) => allowed.includes(v.audience));
@@ -195,6 +241,7 @@ export function photoPick(id, audiences, history = new Map()) {
     id: a.id,
     answer: a.answer,
     aliases: a.aliases || [],
+    near: a.near || [],
     prompt: a.prompt || "",
     src: `/photos/${encodeURIComponent(v.file)}`,
     focus: v.focus,

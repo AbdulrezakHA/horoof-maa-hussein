@@ -1,6 +1,8 @@
 import {
   el, withIcon, nameOf, otherTeam, teamName, teamPill, historyEntry, historyOf, oddBanners, ffaWinner,
 } from "./ghareeb-ui.js";
+import { roleReady, deadlinePill } from "./role-ready.js";
+import { fitInside } from "./ds.js";
 
 /* =========================================================================
    في بينا غريب — شاشة التلفاز
@@ -32,7 +34,8 @@ function banner(tone, name, text, sub) {
 }
 
 function members(state, team) {
-  return Object.values(state?.players || {}).filter((p) => p && p.team === team);
+  const ids = state.ghareeb.participants;
+  return Object.values(state?.players || {}).filter((p) => p && p.team === team && (!ids || ids.includes(p.id)));
 }
 
 /* قوانين اللعبة: شرائح تتبدّل وحدها (ثلاث بطاقات في كل شريحة) */
@@ -152,16 +155,29 @@ function renderHistory(host, state, list) {
   }
 }
 
-export function renderGhareebScreen(state) {
+export function hideGhareebScreen() {
+  document.querySelector("#ghareebScreen .ds-fit")?.dsFit?.disconnect();
+  stopRules();
+  stopHistory();
+  lastState = null;
+}
+
+export function renderGhareebScreen(state, now = Date.now) {
   lastState = state;
   const host = document.getElementById("ghareebScreen");
   if (!host) return;
   const g = state?.ghareeb;
+  host.querySelector(".ds-fit")?.dsFit?.disconnect();
   host.replaceChildren();
   if (!g) return;
 
   if (g.phase !== "setup" && g.phase !== "rules") stopRules();
   if (g.phase !== "result" && g.phase !== "over") stopHistory();
+  if (state.session?.readiness?.game === "ghareeb") {
+    stopRules();
+    host.append(bigTitle("eye", "في بينا غريب"), roleReady(state));
+    return;
+  }
 
   if (g.phase === "setup" || !g.phase) {
     renderRulesSlides(host);
@@ -173,6 +189,7 @@ export function renderGhareebScreen(state) {
   host.appendChild(renderTop(state, g));
   const body = el("div", "ds-tvbody");
   host.appendChild(body);
+  if (g.until) body.appendChild(deadlinePill(g.until, now));
   renderBody(body, state, g);
 }
 
@@ -199,6 +216,7 @@ function renderBody(host, state, g) {
       line(g.answered ? `أجاب ${nameOf(state, g.targetId)} — بانتظار «سألت»` : `بانتظار «أجبت» من ${nameOf(state, g.targetId)}`, true),
     );
     if (g.n < 3) host.appendChild(line("من الدور الثالث يُفتح التصويت.", true));
+    else host.appendChild(line("لطلب التصويت اضغط مطوّلاً على الزر في جوالك.", true));
     return;
   }
 
@@ -218,6 +236,7 @@ function renderBody(host, state, g) {
 
   if (g.phase === "p2") {
     host.appendChild(bigTitle("bolt", "المرحلة الثانية"));
+    if (g.voteReason) host.appendChild(line(g.voteReason));
     host.appendChild(
       banner("danger", "bolt", "كل فريق يسمّي الغريب الذي داخله هو", "محاولة واحدة فقط: من يصيب يكسب النقطة ومن يخطئ يخسرها."),
     );
@@ -228,7 +247,7 @@ function renderBody(host, state, g) {
   if (g.phase === "result" || g.phase === "over") {
     const over = g.phase === "over";
     const r = g.lastResult || {};
-    const wrap = el("div", "ds-stack ds-stack--tight");
+    const wrap = el("div", "ds-fit");
     const info = el("div", "ds-cluster ds-cluster--center ds-cluster--tight");
     info.appendChild(
       withIcon("h1", "ds-title ds-title--xs", over || r.winner ? "trophy" : "info", over ? " انتهت اللعبة" : ` ${r.reason || "انتهت الجولة"}`),
@@ -236,19 +255,12 @@ function renderBody(host, state, g) {
     info.appendChild(pill("dark", "shapes", ` الكلمة كانت: ${g.word || "—"}`, true));
     if (g.mode === "ffa") info.appendChild(pill("coral", "crown", ` الفائز: ${ffaWinner(over ? g.winner : r.winner)}`, true));
     wrap.appendChild(info);
+    if (g.participants && r.reason) wrap.appendChild(line(r.reason));
     wrap.appendChild(oddBanners(state, g, { columns: true }));
     renderHistory(wrap, state, historyOf(g, over ? null : r.n));
     host.appendChild(wrap);
-    shrinkToFit(host, wrap);
+    fitInside(wrap);
   }
-}
-
-/** يصغّر المحتوى إن لم يتّسع له ما تبقّى من الشاشة (كثرة اللاعبين). */
-function shrinkToFit(box, content) {
-  content.style.zoom = "";
-  const have = box.clientHeight;
-  const need = content.offsetHeight;
-  if (have > 0 && need > have) content.style.zoom = (have / need).toFixed(3);
 }
 
 /** من طلب التصويت الجاري. */
@@ -283,12 +295,12 @@ function renderTurnPair(state, g) {
   const side = (id, team) => {
     const box = el("div", "ds-stack ds-stack--tight ds-center");
     box.appendChild(withIcon("span", `ds-pill ds-pill--lg ds-pill--team ds-team-${team}`, "user", ` ${nameOf(state, id)}`));
-    box.appendChild(teamPill(state, team));
+    if (g.mode !== "ffa") box.appendChild(teamPill(state, team));
     return box;
   };
   row.appendChild(side(g.askerId, g.askTeam || "a"));
   row.appendChild(withIcon("span", "ds-title ds-title--sm", "arrow"));
-  row.appendChild(side(g.targetId, otherTeam(g.askTeam || "a")));
+  row.appendChild(side(g.targetId, state.players[g.targetId]?.team || otherTeam(g.askTeam || "a")));
   return row;
 }
 
@@ -296,7 +308,7 @@ function renderVoteProgress(state, g) {
   const grid = el("div", "ds-cluster ds-cluster--center");
   const count = (list) => Array.isArray(list) ? list.length : Object.keys(list || {}).length;
   if (g.mode === "ffa") {
-    const total = Object.values(state?.players || {}).filter((p) => !p.pseudo).length;
+    const total = g.participants?.length ?? Object.values(state?.players || {}).filter((p) => !p.pseudo).length;
     grid.appendChild(pill("sky", "users", ` صوّت ${count(g.voted?.all)} من ${total}`, true));
     return grid;
   }

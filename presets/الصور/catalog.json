@@ -5,7 +5,11 @@
   "category": "أجهزة الألعاب",
   "answer": "نينتندو سويتش ٢",
   "aliases": [
-   "سويتش 2"
+   "سويتش 2",
+   "Nintendo Switch 2",
+   "Switch 2",
+   "نينتندو سويتش تو",
+   "سويتش تو"
   ],
   "prompt": "ما هذا؟",
   "difficulty": "متوسط",
@@ -18,6 +22,10 @@
     "author": "PantheraLeo1359531",
     "license": "CC BY 4.0"
    }
+  ],
+  "near": [
+   "نينتندو سويتش",
+   "سويتش"
   ]
  },
  {
@@ -72,7 +80,10 @@
   "category": "رؤساء دول",
   "answer": "باراك أوباما",
   "aliases": [
-   "أوباما"
+   "أوباما",
+   "Barack Obama",
+   "Obama",
+   "باراك حسين أوباما"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "سهل",
@@ -101,7 +112,10 @@
   "category": "علامات السيارات",
   "answer": "مرسيدس بنز",
   "aliases": [
-   "مرسيدس"
+   "مرسيدس",
+   "Mercedes Benz",
+   "Mercedes",
+   "بنز"
   ],
   "prompt": "لمن هذا الشعار؟",
   "difficulty": "سهل",
@@ -122,7 +136,10 @@
   "category": "شخصيات قصص مصوّرة",
   "answer": "الأرنب الأبيض",
   "aliases": [
-   "الأرنب الأبيض في أليس في بلاد العجائب"
+   "الأرنب الأبيض في أليس في بلاد العجائب",
+   "White Rabbit",
+   "The White Rabbit",
+   "الأرنب الأبيض من أليس"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "متوسط",
@@ -144,7 +161,12 @@
   "answer": "محمد صلاح",
   "aliases": [
    "صلاح",
-   "مو صلاح"
+   "مو صلاح",
+   "Mohamed Salah",
+   "Mo Salah",
+   "Salah",
+   "محمد صلاح غالي",
+   "الملك المصري"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "سهل",
@@ -231,7 +253,9 @@
   "category": "مغنون عرب",
   "answer": "نانسي عجرم",
   "aliases": [
-   "نانسي"
+   "نانسي",
+   "Nancy Ajram",
+   "نانسي نبيل عجرم"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "سهل",
@@ -276,7 +300,9 @@
   "category": "علامات السيارات",
   "answer": "أودي",
   "aliases": [
-   "Audi"
+   "Audi",
+   "Audi AG",
+   "سيارة أودي"
   ],
   "prompt": "لمن هذا الشعار؟",
   "difficulty": "سهل",
@@ -299,7 +325,13 @@
   "answer": "تشارلي تشابلن",
   "aliases": [
    "شارلي شابلن",
-   "تشابلن"
+   "تشابلن",
+   "Charlie Chaplin",
+   "Charles Chaplin",
+   "Chaplin",
+   "تشارلي شابلن",
+   "شارلي تشابلن",
+   "شابلن"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -393,7 +425,13 @@
   "answer": "ليونيل ميسي",
   "aliases": [
    "ميسي",
-   "ليو ميسي"
+   "ليو ميسي",
+   "Lionel Messi",
+   "Leo Messi",
+   "Messi",
+   "ليونيل أندريس ميسي",
+   "البرغوث",
+   "ليو مسي"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "سهل",
@@ -788,7 +826,11 @@
   "aliases": [
    "كريستيانو",
    "رونالدو البرتغالي",
-   "CR7"
+   "CR7",
+   "Cristiano Ronaldo",
+   "Cristiano",
+   "الدون",
+   "كريستيانو رونالدو دوس سانتوس أفيرو"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "سهل",
@@ -815,6 +857,10 @@
     "deed": "https://creativecommons.org/licenses/by/2.0",
     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cd/Cristiano_Ronaldo_-_Ballon_d%27Or_%28cropped%29.jpg/1280px-Cristiano_Ronaldo_-_Ballon_d%27Or_%28cropped%29.jpg"
    }
+  ],
+  "near": [
+   "رونالدو",
+   "Ronaldo"
   ]
  },
  {
@@ -823,7 +869,11 @@
   "category": "لاعبو كرة القدم",
   "answer": "نيمار",
   "aliases": [
-   "نيمار جونيور"
+   "نيمار جونيور",
+   "Neymar",
+   "Neymar Jr",
+   "Neymar Junior",
+   "نيمار دا سيلفا"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "سهل",
@@ -848,7 +898,13 @@
   "answer": "كيليان مبابي",
   "aliases": [
    "مبابي",
-   "إمبابي"
+   "إمبابي",
+   "Kylian Mbappé",
+   "Kylian Mbappe",
+   "Mbappé",
+   "Mbappe",
+   "كيليان إمبابي",
+   "كليان مبابي"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "سهل",
@@ -874,7 +930,13 @@
   "aliases": [
    "رونالدو نازاريو",
    "الظاهرة رونالدو",
-   "رونالدو"
+   "رونالدو",
+   "Ronaldo Nazário",
+   "Ronaldo Nazario",
+   "R9",
+   "رونالدو نازاريو دي ليما",
+   "رونالدو الظاهرة",
+   "الظاهرة"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -901,6 +963,9 @@
     "deed": "https://creativecommons.org/licenses/by-sa/3.0",
     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9d/Football_against_poverty_2014_-_Ronaldo.jpg/1920px-Football_against_poverty_2014_-_Ronaldo.jpg"
    }
+  ],
+  "near": [
+   "Ronaldo"
   ]
  },
  {
@@ -910,7 +975,12 @@
   "answer": "زلاتان إبراهيموفيتش",
   "aliases": [
    "زلاتان",
-   "إبراهيموفيتش"
+   "إبراهيموفيتش",
+   "Zlatan Ibrahimović",
+   "Zlatan Ibrahimovic",
+   "Ibrahimovic",
+   "Zlatan",
+   "ابراهيموفيش"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "سهل",
@@ -956,7 +1026,12 @@
   "category": "لاعبو كرة القدم",
   "answer": "جانلويجي بوفون",
   "aliases": [
-   "بوفون"
+   "بوفون",
+   "Gianluigi Buffon",
+   "Buffon",
+   "جيجي بوفون",
+   "جيانلويجي بوفون",
+   "Gigi Buffon"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -991,7 +1066,13 @@
   "category": "لاعبو كرة القدم",
   "answer": "لوكا مودريتش",
   "aliases": [
-   "مودريتش"
+   "مودريتش",
+   "Luka Modrić",
+   "Luka Modric",
+   "Modrić",
+   "Modric",
+   "مودرتش",
+   "لوكا مودرتش"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -1037,7 +1118,12 @@
   "category": "لاعبو كرة القدم",
   "answer": "لويس سواريز",
   "aliases": [
-   "سواريز"
+   "سواريز",
+   "Luis Suárez",
+   "Luis Suarez",
+   "Suarez",
+   "Suárez",
+   "لويس سواريز دياز"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -1061,7 +1147,12 @@
   "category": "لاعبو كرة القدم",
   "answer": "روبرت ليفاندوفسكي",
   "aliases": [
-   "ليفاندوفسكي"
+   "ليفاندوفسكي",
+   "Robert Lewandowski",
+   "Lewandowski",
+   "ليفاندوسكي",
+   "ليفا",
+   "روبرت ليفاندوسكي"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -1096,7 +1187,10 @@
   "category": "لاعبو كرة القدم",
   "answer": "ميروسلاف كلوزه",
   "aliases": [
-   "كلوزه"
+   "كلوزه",
+   "Miroslav Klose",
+   "Klose",
+   "كلوزا"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -1132,7 +1226,11 @@
   "answer": "أنطوان غريزمان",
   "aliases": [
    "غريزمان",
-   "جريزمان"
+   "جريزمان",
+   "Antoine Griezmann",
+   "Griezmann",
+   "أنطوان جريزمان",
+   "غريزمان الفرنسي"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -1167,7 +1265,10 @@
   "category": "لاعبو كرة القدم",
   "answer": "مانويل نوير",
   "aliases": [
-   "نوير"
+   "نوير",
+   "Manuel Neuer",
+   "Neuer",
+   "مانويل بيتر نوير"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -1202,7 +1303,10 @@
   "category": "لاعبو كرة القدم",
   "answer": "هاري كين",
   "aliases": [
-   "كين"
+   "كين",
+   "Harry Kane",
+   "Kane",
+   "هاري إدوارد كين"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -1237,7 +1341,12 @@
   "category": "لاعبو كرة القدم",
   "answer": "كيفن دي بروين",
   "aliases": [
-   "دي بروين"
+   "دي بروين",
+   "Kevin De Bruyne",
+   "De Bruyne",
+   "دي بروينه",
+   "كيفن دي بروينه",
+   "KDB"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -1262,7 +1371,10 @@
   "answer": "بول بوغبا",
   "aliases": [
    "بوغبا",
-   "بوجبا"
+   "بوجبا",
+   "Paul Pogba",
+   "Pogba",
+   "بول بوجبا"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -1286,7 +1398,13 @@
   "category": "لاعبو كرة القدم",
   "answer": "ساديو ماني",
   "aliases": [
-   "ماني"
+   "ماني",
+   "Sadio Mané",
+   "Sadio Mane",
+   "Mane",
+   "Mané",
+   "ساديو مانيه",
+   "مانيه"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -1311,7 +1429,11 @@
   "answer": "ديدييه دروغبا",
   "aliases": [
    "دروغبا",
-   "دروجبا"
+   "دروجبا",
+   "Didier Drogba",
+   "Drogba",
+   "ديدييه دروجبا",
+   "ديديه دروغبا"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -1327,6 +1449,11 @@
     "deed": "https://creativecommons.org/licenses/by-sa/4.0",
     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7c/Didier_Drogba_%282019%29_%28cropped%29.jpg/1280px-Didier_Drogba_%282019%29_%28cropped%29.jpg"
    }
+  ],
+  "near": [
+   "ديدييه",
+   "ديديه",
+   "Didier"
   ]
  },
  {
@@ -1335,7 +1462,11 @@
   "category": "لاعبو كرة القدم",
   "answer": "صامويل إيتو",
   "aliases": [
-   "إيتو"
+   "إيتو",
+   "Samuel Eto'o",
+   "Eto'o",
+   "صامويل إيتو فيس",
+   "صامويل ايتوو"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -1381,7 +1512,13 @@
   "category": "لاعبو كرة القدم",
   "answer": "جيرارد بيكيه",
   "aliases": [
-   "بيكيه"
+   "بيكيه",
+   "Gerard Piqué",
+   "Gerard Pique",
+   "Piqué",
+   "Pique",
+   "جيرار بيكيه",
+   "بيكي"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -1416,7 +1553,10 @@
   "category": "لاعبو كرة القدم",
   "answer": "روميلو لوكاكو",
   "aliases": [
-   "لوكاكو"
+   "لوكاكو",
+   "Romelu Lukaku",
+   "Lukaku",
+   "روميلو لوكاكو بولينغولي"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -1473,7 +1613,11 @@
   "category": "لاعبو كرة القدم",
   "answer": "ماركوس راشفورد",
   "aliases": [
-   "راشفورد"
+   "راشفورد",
+   "Marcus Rashford",
+   "Rashford",
+   "ماركوس راشفرد",
+   "راشفرد"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -1519,7 +1663,10 @@
   "category": "لاعبو كرة القدم",
   "answer": "تيبو كورتوا",
   "aliases": [
-   "كورتوا"
+   "كورتوا",
+   "Thibaut Courtois",
+   "Courtois",
+   "تيبو كورتوا البلجيكي"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -1553,7 +1700,11 @@
   "family": "شخصيات حقيقية",
   "category": "ممثلون",
   "answer": "توم كروز",
-  "aliases": [],
+  "aliases": [
+   "Tom Cruise",
+   "توم كروس",
+   "توماس كروز مابوثر الرابع"
+  ],
   "prompt": "من في الصورة؟",
   "difficulty": "سهل",
   "variants": [
@@ -1599,7 +1750,10 @@
   "answer": "دنزل واشنطن",
   "aliases": [
    "دينزل واشنطن",
-   "دنزل"
+   "دنزل",
+   "Denzel Washington",
+   "Denzel",
+   "دينزيل واشنطن"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -1626,6 +1780,10 @@
     "deed": "https://creativecommons.org/licenses/by/4.0",
     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c1/Denzel_Washington_at_the_2024_Toronto_International_Film_Festival_04_%28cropped%29.jpg/1920px-Denzel_Washington_at_the_2024_Toronto_International_Film_Festival_04_%28cropped%29.jpg"
    }
+  ],
+  "near": [
+   "واشنطن",
+   "Washington"
   ]
  },
  {
@@ -1633,7 +1791,11 @@
   "family": "شخصيات حقيقية",
   "category": "ممثلون",
   "answer": "ويل سميث",
-  "aliases": [],
+  "aliases": [
+   "Will Smith",
+   "ويل سميث جونيور",
+   "ويلارد كارول سميث"
+  ],
   "prompt": "من في الصورة؟",
   "difficulty": "سهل",
   "variants": [
@@ -1656,7 +1818,11 @@
   "category": "ممثلون",
   "answer": "كيانو ريفز",
   "aliases": [
-   "كيانو"
+   "كيانو",
+   "Keanu Reeves",
+   "Keanu",
+   "ريفز",
+   "كيانو ريفس"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "سهل",
@@ -1691,7 +1857,13 @@
   "category": "ممثلون",
   "answer": "روبرت داوني جونيور",
   "aliases": [
-   "روبرت داوني"
+   "روبرت داوني",
+   "Robert Downey Jr",
+   "Robert Downey Junior",
+   "Robert Downey",
+   "روبرت داوني الابن",
+   "داوني جونيور",
+   "RDJ"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "سهل",
@@ -1725,7 +1897,10 @@
   "family": "شخصيات حقيقية",
   "category": "ممثلون",
   "answer": "براد بيت",
-  "aliases": [],
+  "aliases": [
+   "Brad Pitt",
+   "ويليام برادلي بيت"
+  ],
   "prompt": "من في الصورة؟",
   "difficulty": "سهل",
   "variants": [
@@ -1770,7 +1945,10 @@
   "category": "ممثلون",
   "answer": "جورج كلوني",
   "aliases": [
-   "كلوني"
+   "كلوني",
+   "George Clooney",
+   "Clooney",
+   "جورج تيموثي كلوني"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "سهل",
@@ -1804,7 +1982,11 @@
   "family": "شخصيات حقيقية",
   "category": "ممثلون",
   "answer": "جيم كاري",
-  "aliases": [],
+  "aliases": [
+   "Jim Carrey",
+   "جيم كيري",
+   "جيمس يوجين كاري"
+  ],
   "prompt": "من في الصورة؟",
   "difficulty": "سهل",
   "variants": [
@@ -1826,7 +2008,10 @@
   "family": "شخصيات حقيقية",
   "category": "ممثلون",
   "answer": "هاريسون فورد",
-  "aliases": [],
+  "aliases": [
+   "Harrison Ford",
+   "هاريسن فورد"
+  ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
   "variants": [
@@ -1849,7 +2034,12 @@
   "category": "ممثلون",
   "answer": "أنتوني هوبكنز",
   "aliases": [
-   "أنتوني هوبكينز"
+   "أنتوني هوبكينز",
+   "Anthony Hopkins",
+   "Hopkins",
+   "هوبكنز",
+   "هوبكينز",
+   "أنتوني هوبكنس"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -1884,7 +2074,10 @@
   "category": "ممثلون",
   "answer": "دانيال كريغ",
   "aliases": [
-   "دانيال كريج"
+   "دانيال كريج",
+   "Daniel Craig",
+   "دانييل كريغ",
+   "دانييل كريج"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -1908,7 +2101,10 @@
   "category": "ممثلون",
   "answer": "روبرت دي نيرو",
   "aliases": [
-   "دي نيرو"
+   "دي نيرو",
+   "Robert De Niro",
+   "De Niro",
+   "روبرت دي نيرو جونيور"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -1942,7 +2138,11 @@
   "family": "شخصيات حقيقية",
   "category": "ممثلون",
   "answer": "بروس ويليس",
-  "aliases": [],
+  "aliases": [
+   "Bruce Willis",
+   "بروس ويلس",
+   "والتر بروس ويليس"
+  ],
   "prompt": "من في الصورة؟",
   "difficulty": "سهل",
   "variants": [
@@ -1965,7 +2165,10 @@
   "category": "ممثلون",
   "answer": "هيو جاكمان",
   "aliases": [
-   "هيو جاكمن"
+   "هيو جاكمن",
+   "Hugh Jackman",
+   "Jackman",
+   "جاكمان"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -1999,7 +2202,12 @@
   "family": "شخصيات حقيقية",
   "category": "ممثلون",
   "answer": "خواكين فينيكس",
-  "aliases": [],
+  "aliases": [
+   "Joaquin Phoenix",
+   "واكين فينيكس",
+   "خواكين فينكس",
+   "جواكين فينيكس"
+  ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
   "variants": [
@@ -2032,7 +2240,11 @@
   "family": "شخصيات حقيقية",
   "category": "ممثلون",
   "answer": "كريستيان بيل",
-  "aliases": [],
+  "aliases": [
+   "Christian Bale",
+   "كريستيان بايل",
+   "كريستين بيل الممثل"
+  ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
   "variants": [
@@ -2055,7 +2267,9 @@
   "category": "ممثلون",
   "answer": "مات ديمون",
   "aliases": [
-   "مات دايمون"
+   "مات دايمون",
+   "Matt Damon",
+   "ماثيو ديمون"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -2079,7 +2293,11 @@
   "category": "ممثلون",
   "answer": "بن أفليك",
   "aliases": [
-   "بن أفلك"
+   "بن أفلك",
+   "Ben Affleck",
+   "Affleck",
+   "بين أفليك",
+   "أفليك"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -2124,7 +2342,12 @@
   "family": "شخصيات حقيقية",
   "category": "ممثلون",
   "answer": "رايان رينولدز",
-  "aliases": [],
+  "aliases": [
+   "Ryan Reynolds",
+   "ريان رينولدز",
+   "رايان رينولدس",
+   "ريان رينولدس"
+  ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
   "variants": [
@@ -2158,7 +2381,10 @@
   "category": "ممثلون",
   "answer": "كيليان مورفي",
   "aliases": [
-   "سيليان مورفي"
+   "سيليان مورفي",
+   "Cillian Murphy",
+   "كيليان ميرفي",
+   "سيليان ميرفي"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -2192,7 +2418,12 @@
   "family": "شخصيات حقيقية",
   "category": "ممثلون",
   "answer": "بيندكت كامبرباتش",
-  "aliases": [],
+  "aliases": [
+   "Benedict Cumberbatch",
+   "بنديكت كامبرباتش",
+   "بندكت كمبرباتش",
+   "بينيديكت كامبرباتش"
+  ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
   "variants": [
@@ -2215,7 +2446,10 @@
   "category": "ممثلون",
   "answer": "كريس هيمسوورث",
   "aliases": [
-   "كريس هيمسورث"
+   "كريس هيمسورث",
+   "Chris Hemsworth",
+   "كريس همسورث",
+   "كريس هيمزوورث"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -2250,7 +2484,9 @@
   "category": "مغنون عرب",
   "answer": "عمرو دياب",
   "aliases": [
-   "الهضبة"
+   "الهضبة",
+   "Amr Diab",
+   "عمرو عبد الباسط دياب"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "سهل",
@@ -2275,7 +2511,10 @@
   "answer": "وردة الجزائرية",
   "aliases": [
    "وردة",
-   "وردة فتوكي"
+   "وردة فتوكي",
+   "Warda Al Jazairia",
+   "Warda",
+   "Warda Ftouki"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "سهل",
@@ -2298,7 +2537,10 @@
   "family": "شخصيات حقيقية",
   "category": "مغنون عرب",
   "answer": "كارول سماحة",
-  "aliases": [],
+  "aliases": [
+   "Carole Samaha",
+   "Carol Samaha"
+  ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
   "variants": [
@@ -2320,7 +2562,12 @@
   "family": "شخصيات حقيقية",
   "category": "مغنون عرب",
   "answer": "محمد منير",
-  "aliases": [],
+  "aliases": [
+   "Mohamed Mounir",
+   "Mohammed Mounir",
+   "محمد منير الكينج",
+   "الكينج محمد منير"
+  ],
   "prompt": "من في الصورة؟",
   "difficulty": "سهل",
   "variants": [
@@ -2344,7 +2591,11 @@
   "answer": "نيلسون مانديلا",
   "aliases": [
    "مانديلا",
-   "نلسون مانديلا"
+   "نلسون مانديلا",
+   "Nelson Mandela",
+   "Mandela",
+   "ماديبا",
+   "Madiba"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "سهل",
@@ -2370,7 +2621,11 @@
   "aliases": [
    "فرانكلين ديلانو روزفلت",
    "فرانكلين روزفيلت",
-   "فرانكلين ديلانو روزفيلت"
+   "فرانكلين ديلانو روزفيلت",
+   "Franklin D. Roosevelt",
+   "Franklin Roosevelt",
+   "FDR",
+   "Franklin Delano Roosevelt"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -2408,6 +2663,11 @@
     "deed": "https://creativecommons.org/publicdomain/zero/1.0/",
     "url": "https://ids.si.edu/ids/download?id=NPG-NPG_2007_283FDR-000001.jpg"
    }
+  ],
+  "near": [
+   "روزفلت",
+   "روزفيلت",
+   "Roosevelt"
   ]
  },
  {
@@ -2419,7 +2679,10 @@
    "فرانسوا ميتران",
    "فرانسوا ميتيران",
    "ميتران",
-   "ميتيران"
+   "ميتيران",
+   "François Mitterrand",
+   "Francois Mitterrand",
+   "Mitterrand"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -2445,7 +2708,10 @@
   "aliases": [
    "زايد بن سلطان آل نهيان",
    "زايد بن سلطان",
-   "الشيخ زايد"
+   "الشيخ زايد",
+   "Sheikh Zayed",
+   "Zayed bin Sultan Al Nahyan",
+   "الشيخ زايد بن سلطان"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -2471,7 +2737,11 @@
   "aliases": [
    "محمد بن زايد",
    "الشيخ محمد بن زايد",
-   "الشيخ محمد بن زايد آل نهيان"
+   "الشيخ محمد بن زايد آل نهيان",
+   "Mohamed bin Zayed Al Nahyan",
+   "Mohammed bin Zayed",
+   "Mohamed bin Zayed",
+   "MBZ"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "سهل",
@@ -2501,7 +2771,10 @@
    "الملك سلمان بن عبدالعزيز",
    "سلمان بن عبد العزيز آل سعود",
    "سلمان بن عبدالعزيز آل سعود",
-   "الملك سلمان بن عبدالعزيز آل سعود"
+   "الملك سلمان بن عبدالعزيز آل سعود",
+   "King Salman",
+   "Salman bin Abdulaziz",
+   "Salman bin Abdulaziz Al Saud"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "سهل",
@@ -2537,7 +2810,11 @@
   "answer": "الملك محمد السادس",
   "aliases": [
    "محمد السادس",
-   "محمد السادس بن الحسن"
+   "محمد السادس بن الحسن",
+   "Mohammed VI",
+   "Mohamed VI",
+   "King Mohammed VI",
+   "محمد 6"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "سهل",
@@ -2565,7 +2842,11 @@
    "ميخائيل غورباتشيف",
    "غورباتشيف",
    "ميخائيل جورباتشوف",
-   "جورباتشوف"
+   "جورباتشوف",
+   "Mikhail Gorbachev",
+   "Gorbachev",
+   "ميخائيل جورباتشيف",
+   "جورباتشيف"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -4458,6 +4739,11 @@
     "deed": "https://creativecommons.org/licenses/by/4.0",
     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/61/Didier_Deschamps_in_2017.jpg/1920px-Didier_Deschamps_in_2017.jpg"
    }
+  ],
+  "near": [
+   "ديدييه",
+   "ديديه",
+   "Didier"
   ]
  },
  {
@@ -4620,6 +4906,11 @@
     "deed": "https://creativecommons.org/licenses/by-sa/4.0",
     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b7/Jordan_Henderson_England_v_Panama_27_June_26-251.jpg/1920px-Jordan_Henderson_England_v_Panama_27_June_26-251.jpg"
    }
+  ],
+  "near": [
+   "جوردان",
+   "جوردن",
+   "Jordan"
   ]
  },
  {
@@ -4654,7 +4945,10 @@
   "category": "ممثلون",
   "answer": "كريس إيفانز",
   "aliases": [
-   "كريس إيفنز"
+   "كريس إيفنز",
+   "Chris Evans",
+   "كريستوفر إيفانز",
+   "كريس إيفانس"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "سهل",
@@ -4677,7 +4971,11 @@
   "family": "شخصيات حقيقية",
   "category": "ممثلون",
   "answer": "كريس برات",
-  "aliases": [],
+  "aliases": [
+   "Chris Pratt",
+   "كريستوفر برات",
+   "كريستوفر مايكل برات"
+  ],
   "prompt": "من في الصورة؟",
   "difficulty": "سهل",
   "variants": [
@@ -4711,7 +5009,10 @@
   "category": "ممثلون",
   "answer": "مارك رافالو",
   "aliases": [
-   "مارك روفالو"
+   "مارك روفالو",
+   "Mark Ruffalo",
+   "مارك رافلو",
+   "روفالو"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -4735,7 +5036,10 @@
   "category": "ممثلون",
   "answer": "فين ديزل",
   "aliases": [
-   "فان ديزل"
+   "فان ديزل",
+   "Vin Diesel",
+   "مارك سنكلير",
+   "Mark Sinclair"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "سهل",
@@ -4759,7 +5063,9 @@
   "category": "ممثلون",
   "answer": "جوليا روبرتس",
   "aliases": [
-   "جوليا روبرتز"
+   "جوليا روبرتز",
+   "Julia Roberts",
+   "جوليا فيونا روبرتس"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "سهل",
@@ -4805,7 +5111,9 @@
   "category": "ممثلون",
   "answer": "أنجلينا جولي",
   "aliases": [
-   "أنجلينا جولي فويت"
+   "أنجلينا جولي فويت",
+   "Angelina Jolie",
+   "أنجلينا"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "سهل",
@@ -4851,7 +5159,9 @@
   "category": "ممثلون",
   "answer": "ساندرا بولوك",
   "aliases": [
-   "ساندرا بولك"
+   "ساندرا بولك",
+   "Sandra Bullock",
+   "ساندرا بُلوك"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "سهل",
@@ -4874,7 +5184,11 @@
   "family": "شخصيات حقيقية",
   "category": "ممثلون",
   "answer": "نيكول كيدمان",
-  "aliases": [],
+  "aliases": [
+   "Nicole Kidman",
+   "نيكول كيدمن",
+   "نيكول ماري كيدمان"
+  ],
   "prompt": "من في الصورة؟",
   "difficulty": "سهل",
   "variants": [
@@ -4908,7 +5222,10 @@
   "category": "ممثلون",
   "answer": "كيت بلانشيت",
   "aliases": [
-   "كيت بلانشت"
+   "كيت بلانشت",
+   "Cate Blanchett",
+   "Blanchett",
+   "بلانشيت"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -4944,7 +5261,11 @@
   "answer": "كيت وينسليت",
   "aliases": [
    "كيت وينسلت",
-   "كايت وينسلت"
+   "كايت وينسلت",
+   "Kate Winslet",
+   "Winslet",
+   "وينسلت",
+   "وينسليت"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "سهل",
@@ -4978,7 +5299,11 @@
   "family": "شخصيات حقيقية",
   "category": "ممثلون",
   "answer": "ناتالي بورتمان",
-  "aliases": [],
+  "aliases": [
+   "Natalie Portman",
+   "ناتالي بورتمن",
+   "ناتالي هيرشلاگ"
+  ],
   "prompt": "من في الصورة؟",
   "difficulty": "سهل",
   "variants": [
@@ -5002,7 +5327,10 @@
   "answer": "سكارليت جوهانسون",
   "aliases": [
    "سكارليت يوهانسون",
-   "سكارلت جوهانسون"
+   "سكارلت جوهانسون",
+   "Scarlett Johansson",
+   "سكارلت يوهانسون",
+   "سكارليت جوهانسن"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "سهل",
@@ -5027,7 +5355,10 @@
   "answer": "زيندايا",
   "aliases": [
    "زيندايا كولمان",
-   "زندايا"
+   "زندايا",
+   "Zendaya",
+   "Zendaya Coleman",
+   "زيندايا ماري ستورمر كولمان"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "سهل",
@@ -5063,7 +5394,9 @@
   "answer": "سلمى حايك",
   "aliases": [
    "سلمى حايك بينو",
-   "سلمى هايك"
+   "سلمى هايك",
+   "Salma Hayek",
+   "سلمى حايك خيمينيز"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "سهل",
@@ -5099,7 +5432,10 @@
   "answer": "بينيلوبي كروز",
   "aliases": [
    "بينلوبي كروز",
-   "بينيلوب كروز"
+   "بينيلوب كروز",
+   "Penélope Cruz",
+   "Penelope Cruz",
+   "بينلوبي كروث"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -5135,7 +5471,9 @@
   "answer": "يسرا",
   "aliases": [
    "يسرى",
-   "سيفين محمد حافظ نسيم"
+   "سيفين محمد حافظ نسيم",
+   "Yousra",
+   "Yosra"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "سهل",
@@ -5160,7 +5498,9 @@
   "answer": "جيرمي رينر",
   "aliases": [
    "جيريمي رينر",
-   "جريمي رينر"
+   "جريمي رينر",
+   "Jeremy Renner",
+   "جيريمي لي رينر"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -5184,7 +5524,8 @@
   "category": "ممثلون",
   "answer": "أندرو غارفيلد",
   "aliases": [
-   "أندرو جارفيلد"
+   "أندرو جارفيلد",
+   "Andrew Garfield"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "سهل",
@@ -5208,7 +5549,8 @@
   "category": "ممثلون",
   "answer": "سيغورني ويفر",
   "aliases": [
-   "سيجورني ويفر"
+   "سيجورني ويفر",
+   "Sigourney Weaver"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -5242,7 +5584,11 @@
   "family": "شخصيات حقيقية",
   "category": "ممثلون",
   "answer": "هالي بيري",
-  "aliases": [],
+  "aliases": [
+   "Halle Berry",
+   "هالي باري",
+   "هالي ماريا بيري"
+  ],
   "prompt": "من في الصورة؟",
   "difficulty": "سهل",
   "variants": [
@@ -5288,7 +5634,11 @@
   "answer": "نيكولاس كيج",
   "aliases": [
    "نيكولاس كايج",
-   "نيكولاس كايدج"
+   "نيكولاس كايدج",
+   "Nicolas Cage",
+   "Nicholas Cage",
+   "نيكولاس كوبولا",
+   "نيكولاس كيم كوبولا"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "سهل",
@@ -5312,7 +5662,8 @@
   "category": "ممثلون",
   "answer": "تشارليز ثيرون",
   "aliases": [
-   "شارليز ثيرون"
+   "شارليز ثيرون",
+   "Charlize Theron"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "سهل",
@@ -5357,7 +5708,11 @@
   "family": "شخصيات حقيقية",
   "category": "ممثلون",
   "answer": "جودي فوستر",
-  "aliases": [],
+  "aliases": [
+   "Jodie Foster",
+   "جودي فوستر الممثلة",
+   "أليسيا كريستيان فوستر"
+  ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
   "variants": [
@@ -5379,7 +5734,11 @@
   "family": "شخصيات حقيقية",
   "category": "ممثلون",
   "answer": "جون ترافولتا",
-  "aliases": [],
+  "aliases": [
+   "John Travolta",
+   "جون ترافولتا الممثل",
+   "جون جوزيف ترافولتا"
+  ],
   "prompt": "من في الصورة؟",
   "difficulty": "سهل",
   "variants": [
@@ -5403,7 +5762,10 @@
   "answer": "ماجدة الرومي",
   "aliases": [
    "ماجده الرومي",
-   "ماجدة حليم الرومي"
+   "ماجدة حليم الرومي",
+   "Majida El Roumi",
+   "Magida El Roumi",
+   "Majida Al Roumi"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "سهل",
@@ -5428,7 +5790,9 @@
   "answer": "نجوى كرم",
   "aliases": [
    "نجوي كرم",
-   "نجوى"
+   "نجوى",
+   "Najwa Karam",
+   "شمس الأغنية اللبنانية"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "سهل",
@@ -5453,7 +5817,9 @@
   "answer": "شذى حسون",
   "aliases": [
    "شذا حسون",
-   "شذى"
+   "شذى",
+   "Shatha Hassoun",
+   "Shada Hassoun"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "سهل",
@@ -5478,7 +5844,9 @@
   "answer": "ياسمين حمدان",
   "aliases": [
    "ياسمين",
-   "ياسمين حمدان اللبنانية"
+   "ياسمين حمدان اللبنانية",
+   "Yasmine Hamdan",
+   "Yasmin Hamdan"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -5503,7 +5871,9 @@
   "answer": "ريم بنا",
   "aliases": [
    "ريم بنّا",
-   "ريم البنا"
+   "ريم البنا",
+   "Rim Banna",
+   "Reem Banna"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -5528,7 +5898,9 @@
   "answer": "حمزة نمرة",
   "aliases": [
    "حمزة نَمِرة",
-   "حمزه نمره"
+   "حمزه نمره",
+   "Hamza Namira",
+   "Hamza Namera"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "سهل",
@@ -5552,7 +5924,9 @@
   "category": "مغنون عرب",
   "answer": "رامي صبري",
   "aliases": [
-   "رامى صبرى"
+   "رامى صبرى",
+   "Ramy Sabry",
+   "Rami Sabri"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -5578,7 +5952,9 @@
   "aliases": [
    "هند لاروسي",
    "هند لاروسّي",
-   "لاروسي"
+   "لاروسي",
+   "Hind Laroussi",
+   "Hind Laroussi Tahiri"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -5604,7 +5980,9 @@
   "aliases": [
    "فرنتش مونتانا",
    "فرينش مونتانا",
-   "كريم خربوش"
+   "كريم خربوش",
+   "French Montana",
+   "Karim Kharbouch"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -5746,6 +6124,13 @@
     "deed": "https://creativecommons.org/licenses/by-sa/4.0",
     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c8/20180610_FIFA_Friendly_Match_Austria_vs._Brazil_Thiago_Silva_850_1582.jpg/1280px-20180610_FIFA_Friendly_Match_Austria_vs._Brazil_Thiago_Silva_850_1582.jpg"
    }
+  ],
+  "near": [
+   "سيلفا",
+   "Silva",
+   "تياغو",
+   "تياجو",
+   "Thiago"
   ]
  },
  {
@@ -5756,7 +6141,11 @@
   "aliases": [
    "بيتر تشيخ",
    "تشيك",
-   "Petr Čech"
+   "Petr Čech",
+   "بيتر تشيك الحارس",
+   "بيتر تشيك التشيكي",
+   "Petr Cech",
+   "Cech"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "سهل",
@@ -6483,6 +6872,11 @@
     "deed": "https://creativecommons.org/licenses/by-sa/4.0",
     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4f/Jordan_Pickford_England_v_Ghana_23_June_2026-316_%28cropped%29.jpg/1280px-Jordan_Pickford_England_v_Ghana_23_June_2026-316_%28cropped%29.jpg"
    }
+  ],
+  "near": [
+   "جوردان",
+   "جوردن",
+   "Jordan"
   ]
  },
  {
@@ -6796,7 +7190,9 @@
   "aliases": [
    "تياجو ألكانتارا",
    "ألكانتارا",
-   "Thiago Alcântara"
+   "Thiago Alcântara",
+   "Thiago Alcantara",
+   "تياجو الكانتارا الإسباني"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -6823,6 +7219,11 @@
     "deed": "https://creativecommons.org/licenses/by-sa/4.0",
     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c3/Thiago_Alc%C3%A2ntara_2019.jpg/1920px-Thiago_Alc%C3%A2ntara_2019.jpg"
    }
+  ],
+  "near": [
+   "تياغو",
+   "تياجو",
+   "Thiago"
   ]
  },
  {
@@ -6912,6 +7313,10 @@
     "deed": "https://creativecommons.org/licenses/by-sa/4.0",
     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d2/Bernardo_Silva_Croatia_v_Portugal_2_July_2026-238.jpg/1280px-Bernardo_Silva_Croatia_v_Portugal_2_July_2026-238.jpg"
    }
+  ],
+  "near": [
+   "سيلفا",
+   "Silva"
   ]
  },
  {
@@ -7236,7 +7641,9 @@
   "category": "رؤساء دول",
   "answer": "جاك شيراك",
   "aliases": [
-   "شيراك"
+   "شيراك",
+   "Jacques Chirac",
+   "Chirac"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -7743,7 +8150,9 @@
    "إبرة معقوفة",
    "صنارة كروشيه",
    "سنارة كروشي",
-   "إبر كروشيه"
+   "إبر كروشيه",
+   "سنارة كروشيه يدوية",
+   "Crochet hook"
   ],
   "prompt": "ما هذا؟",
   "difficulty": "صعب",
@@ -7770,6 +8179,9 @@
     "deed": "https://creativecommons.org/licenses/by-sa/4.0",
     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2c/2024_Szyde%C5%82ka_%283%29.jpg/1920px-2024_Szyde%C5%82ka_%283%29.jpg"
    }
+  ],
+  "near": [
+   "إبرة"
   ]
  },
  {
@@ -9326,6 +9738,10 @@
     "deed": "https://creativecommons.org/licenses/by/4.0",
     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b1/Ed_Norton_and_Shauna_Robertson_TIFF_2025_%28cropped%29.jpg/1280px-Ed_Norton_and_Shauna_Robertson_TIFF_2025_%28cropped%29.jpg"
    }
+  ],
+  "near": [
+   "إدوارد",
+   "Edward"
   ]
  },
  {
@@ -9586,6 +10002,9 @@
     "deed": "https://creativecommons.org/licenses/by-sa/3.0",
     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f1/Bill_Murray-8882.jpg/1280px-Bill_Murray-8882.jpg"
    }
+  ],
+  "near": [
+   "موري"
   ]
  },
  {
@@ -13296,7 +13715,9 @@
   "answer": "عبد الله الرويشد",
   "aliases": [
    "عبدالله الرويشد",
-   "الرويشد"
+   "الرويشد",
+   "Abdullah Al Rowaished",
+   "Abdallah Al Ruwaished"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "سهل",
@@ -13423,7 +13844,10 @@
   "aliases": [
    "أسماء المنور",
    "أسماء لَمْنَوَر",
-   "أسما لمنور"
+   "أسما لمنور",
+   "Asma Lmnawar",
+   "Asma Lamnawar",
+   "Asmae Lamnawar"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "سهل",
@@ -13473,7 +13897,9 @@
   "answer": "أمل مرقس",
   "aliases": [
    "أمل موركوس",
-   "أمل مركوس"
+   "أمل مركوس",
+   "Amal Murkus",
+   "Amal Morcos"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -13523,7 +13949,8 @@
   "answer": "دينا الوديدي",
   "aliases": [
    "دينا الوديدى",
-   "دينا الوديدي المصرية"
+   "دينا الوديدي المصرية",
+   "Dina El Wedidi"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -13599,7 +14026,9 @@
   "answer": "حامد سنو",
   "aliases": [
    "حامد سنّو",
-   "حامد سنو مغني مشروع ليلى"
+   "حامد سنو مغني مشروع ليلى",
+   "Hamed Sinno",
+   "Hamed Sino"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -13677,7 +14106,9 @@
   "aliases": [
    "دلال أبو آمنه",
    "دلال ابو امنة",
-   "دلال أبو أمنة"
+   "دلال أبو أمنة",
+   "Dalal Abu Amneh",
+   "Dalal Abu Amna"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -13755,7 +14186,9 @@
   "aliases": [
    "أمل المثلوثي",
    "آمال مثلوثي",
-   "إميل مثلوثي"
+   "إميل مثلوثي",
+   "Emel Mathlouthi",
+   "Amal Mathlouthi"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -15947,6 +16380,9 @@
     "deed": "https://creativecommons.org/licenses/by/4.0",
     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b1/Laila_Elwi_at_the_2025_Red_Sea_Film_Festival_20251205_%282%29_%28cropped%29.jpg/1280px-Laila_Elwi_at_the_2025_Red_Sea_Film_Festival_20251205_%282%29_%28cropped%29.jpg"
    }
+  ],
+  "near": [
+   "ليلى"
   ]
  },
  {
@@ -16503,6 +16939,9 @@
     "deed": "https://creativecommons.org/licenses/by/2.0",
     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/63/Zahra_Arafat.jpg/1280px-Zahra_Arafat.jpg"
    }
+  ],
+  "near": [
+   "عرفات"
   ]
  },
  {
@@ -16511,7 +16950,9 @@
   "category": "ممثلون",
   "answer": "نايف الظفيري",
   "aliases": [
-   "نايف الظفيرى"
+   "نايف الظفيرى",
+   "Naif Al Dhafiri",
+   "Nayef Al Dhafiri"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -16560,7 +17001,9 @@
   "category": "ممثلون",
   "answer": "محمد الدوخي",
   "aliases": [
-   "محمد الدوخى"
+   "محمد الدوخى",
+   "Mohammed Al Dokhi",
+   "Mohamed Al Dokhi"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -16813,6 +17256,9 @@
     "deed": "https://creativecommons.org/publicdomain/zero/1.0/",
     "url": "https://ids.si.edu/ids/download?id=NPG-NPG_80_16GW-000001.jpg"
    }
+  ],
+  "near": [
+   "Washington"
   ]
  },
  {
@@ -17483,6 +17929,10 @@
     "deed": "https://creativecommons.org/licenses/by/2.0",
     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/df/Foto_oficial_de_Luiz_In%C3%A1cio_Lula_da_Silva_%28mais_estreita%29.jpg/1280px-Foto_oficial_de_Luiz_In%C3%A1cio_Lula_da_Silva_%28mais_estreita%29.jpg"
    }
+  ],
+  "near": [
+   "سيلفا",
+   "Silva"
   ]
  },
  {
@@ -17780,7 +18230,10 @@
   "aliases": [
    "تيدي روزفلت",
    "تيودور روزفلت",
-   "Theodore Roosevelt"
+   "Theodore Roosevelt",
+   "ثيودور روزفيلت",
+   "تيدي روزفيلت",
+   "Teddy Roosevelt"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -17818,6 +18271,11 @@
     "deed": "https://creativecommons.org/publicdomain/zero/1.0/",
     "url": "https://ids.si.edu/ids/download?id=NPG-NPG_81_169Roosevelt-000001.jpg"
    }
+  ],
+  "near": [
+   "روزفلت",
+   "روزفيلت",
+   "Roosevelt"
   ]
  },
  {
@@ -18445,6 +18903,9 @@
     "deed": "https://creativecommons.org/licenses/by-sa/4.0",
     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7a/Bamboo_steamer-top_oblique-fs_PNr%C2%B00727.jpg/1280px-Bamboo_steamer-top_oblique-fs_PNr%C2%B00727.jpg"
    }
+  ],
+  "near": [
+   "سلة"
   ]
  },
  {
@@ -18455,7 +18916,9 @@
   "aliases": [
    "مهفة",
    "مروحة يد",
-   "مروحة خوص"
+   "مروحة خوص",
+   "مروحة يدويه قابلة للطي",
+   "Hand fan"
   ],
   "prompt": "ما هذا؟",
   "difficulty": "سهل",
@@ -18471,6 +18934,9 @@
     "deed": "https://creativecommons.org/licenses/by-sa/4.0",
     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d4/Hand_fan_1_%28_mahuci%29.jpg/1280px-Hand_fan_1_%28_mahuci%29.jpg"
    }
+  ],
+  "near": [
+   "مروحة"
   ]
  },
  {
@@ -18752,6 +19218,9 @@
     "deed": "https://creativecommons.org/licenses/by-sa/4.0",
     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7b/Clothes_in_green_laundry_basket.jpg/1920px-Clothes_in_green_laundry_basket.jpg"
    }
+  ],
+  "near": [
+   "سلة"
   ]
  },
  {
@@ -19144,7 +19613,11 @@
   "answer": "ممسحة سبورة",
   "aliases": [
    "محاية لوح",
-   "مساحة سبورة"
+   "مساحة سبورة",
+   "مساحة لوح",
+   "ممحاة السبورة",
+   "ممحاة لوح",
+   "Blackboard eraser"
   ],
   "prompt": "ما هذا؟",
   "difficulty": "سهل",
@@ -19160,6 +19633,9 @@
     "deed": "https://creativecommons.org/licenses/by-sa/3.0",
     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/20/Chalkboard_eraser%2C_Waldorf_School%2C_East_Lexington_MA.jpg/1920px-Chalkboard_eraser%2C_Waldorf_School%2C_East_Lexington_MA.jpg"
    }
+  ],
+  "near": [
+   "ممسحة"
   ]
  },
  {
@@ -19501,7 +19977,10 @@
   "aliases": [
    "مشبك أوراق",
    "كلبسة ورق",
-   "مشبك الورق"
+   "مشبك الورق",
+   "مشبك مكتبي",
+   "دبوس ورق",
+   "Paper clip"
   ],
   "prompt": "ما هذا؟",
   "difficulty": "سهل",
@@ -19517,6 +19996,9 @@
     "deed": "https://creativecommons.org/licenses/by-sa/4.0",
     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ee/Assorted_paperclips_together.jpg/3840px-Assorted_paperclips_together.jpg"
    }
+  ],
+  "near": [
+   "مشبك"
   ]
  },
  {
@@ -19757,7 +20239,10 @@
   "answer": "مصفاة شاي",
   "aliases": [
    "مصفاة أوراق شاي",
-   "مصفاة شاي يدوية"
+   "مصفاة شاي يدوية",
+   "مصفاية شاي",
+   "صفاية شاي",
+   "Tea strainer"
   ],
   "prompt": "ما هذا؟",
   "difficulty": "سهل",
@@ -19773,6 +20258,9 @@
     "deed": "https://creativecommons.org/licenses/by-sa/3.0",
     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/08/Strainer_with_rooibos_tea.JPG/1920px-Strainer_with_rooibos_tea.JPG"
    }
+  ],
+  "near": [
+   "مصفاة"
   ]
  },
  {
@@ -19826,6 +20314,9 @@
     "deed": "https://creativecommons.org/licenses/by-sa/4.0",
     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7d/2015_Madeira_Samsung_%2848%29.jpg/1920px-2015_Madeira_Samsung_%2848%29.jpg"
    }
+  ],
+  "near": [
+   "سلة"
   ]
  },
  {
@@ -21135,6 +21626,9 @@
     "deed": "https://creativecommons.org/licenses/by-sa/3.0",
     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/37/Spokeshaves_standard_and_rounded.jpg/1280px-Spokeshaves_standard_and_rounded.jpg"
    }
+  ],
+  "near": [
+   "مسحاج"
   ]
  },
  {
@@ -21328,7 +21822,10 @@
   "aliases": [
    "كماشة تخريم الجلد",
    "خرامة أحزمة",
-   "ثقابة جلد دوارة"
+   "ثقابة جلد دوارة",
+   "خرامة جلد",
+   "خرامة حزام",
+   "Leather hole punch"
   ],
   "prompt": "ما هذا؟",
   "difficulty": "سهل",
@@ -21344,6 +21841,9 @@
     "deed": "https://creativecommons.org/licenses/by-sa/3.0",
     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ef/Lochzange.jpeg/1280px-Lochzange.jpeg"
    }
+  ],
+  "near": [
+   "خرامة"
   ]
  },
  {
@@ -21475,6 +21975,9 @@
     "deed": "https://creativecommons.org/licenses/by-sa/3.0",
     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5a/JackPlane3.jpg/1920px-JackPlane3.jpg"
    }
+  ],
+  "near": [
+   "فأرة"
   ]
  },
  {
@@ -23832,7 +24335,10 @@
   "aliases": [
    "راؤول",
    "راؤول غونثاليث",
-   "Raúl González"
+   "Raúl González",
+   "راؤول غونزاليس بلانكو",
+   "Raul Gonzalez",
+   "Raúl González Blanco"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "سهل",
@@ -23848,6 +24354,10 @@
     "deed": "https://creativecommons.org/licenses/by/2.0",
     "url": "https://upload.wikimedia.org/wikipedia/commons/9/92/Raul_Gonzalez_2012_2.jpg"
    }
+  ],
+  "near": [
+   "Raúl",
+   "Raul"
   ]
  },
  {
@@ -24112,7 +24622,9 @@
   "answer": "راؤول ألبيول",
   "aliases": [
    "ألبيول",
-   "Raúl Albiol"
+   "Raúl Albiol",
+   "راؤول البيول الإسباني",
+   "Raul Albiol"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -24128,6 +24640,11 @@
     "deed": "https://creativecommons.org/licenses/by-sa/4.0",
     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/49/UEFA_EURO_qualifiers_Sweden_vs_Spain_20191015_136_%28cropped%29.jpg/1280px-UEFA_EURO_qualifiers_Sweden_vs_Spain_20191015_136_%28cropped%29.jpg"
    }
+  ],
+  "near": [
+   "راؤول",
+   "Raúl",
+   "Raul"
   ]
  },
  {
@@ -24164,7 +24681,11 @@
   "aliases": [
    "كويت",
    "ديرك كاوت",
-   "Dirk Kuyt"
+   "Dirk Kuyt",
+   "كاوت",
+   "ديرك كايت",
+   "ديرك كويت الهولندي",
+   "Kuyt"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -29805,7 +30326,8 @@
    "باباي البحار",
    "بوباي البحار",
    "Popeye",
-   "Popeye the Sailor"
+   "Popeye the Sailor",
+   "بوباي رجل البحار"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "سهل",
@@ -29821,6 +30343,9 @@
     "url": "https://tile.loc.gov/storage-services/service/mbrs/ntscrm/00068306/00068306.mp4",
     "deed": "https://www.loc.gov/free-to-use/public-domain-films-from-the-national-film-registry/"
    }
+  ],
+  "near": [
+   "البحار"
   ]
  },
  {
@@ -29832,7 +30357,9 @@
    "أوليف أويل",
    "أوليف",
    "زيتونه",
-   "Olive Oyl"
+   "Olive Oyl",
+   "زيتونة حبيبة باباي",
+   "أوليف أويل من باباي"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "سهل",
@@ -29848,6 +30375,9 @@
     "url": "https://tile.loc.gov/storage-services/service/mbrs/ntscrm/00068306/00068306.mp4",
     "deed": "https://www.loc.gov/free-to-use/public-domain-films-from-the-national-film-registry/"
    }
+  ],
+  "near": [
+   "باباي"
   ]
  },
  {
@@ -30474,7 +31004,14 @@
   "answer": "ناروتو أوزوماكي",
   "aliases": [
    "ناروتو",
-   "Naruto Uzumaki"
+   "Naruto Uzumaki",
+   "Naruto",
+   "أوزوماكي ناروتو",
+   "أوزوماكي",
+   "أوزوماكي ناروتو شيبودن",
+   "Uzumaki Naruto",
+   "الهوكاجي السابع",
+   "ناروتو اوزوماكي الهوكاجي السابع"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "متوسط",
@@ -30489,6 +31026,9 @@
     "source": "https://www.tvmaze.com/episodes/45015/naruto-2002-12-05-the-forest-of-chakra",
     "url": "https://static.tvmaze.com/uploads/images/original_untouched/407/1019360.jpg"
    }
+  ],
+  "near": [
+   "هوكاجي"
   ]
  },
  {
@@ -30499,7 +31039,13 @@
   "aliases": [
    "ساسكي",
    "ساسكه",
-   "Sasuke Uchiha"
+   "Sasuke Uchiha",
+   "ساسوكي",
+   "أوتشيها ساسكي",
+   "Sasuke",
+   "ساسكي يوتشيها",
+   "ساسكه اوتشيها",
+   "Uchiha Sasuke"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "متوسط",
@@ -30514,6 +31060,9 @@
     "source": "https://www.tvmaze.com/episodes/45038/naruto-2003-05-13-battle-formation-ino-shika-cho",
     "url": "https://static.tvmaze.com/uploads/images/original_untouched/476/1190959.jpg"
    }
+  ],
+  "near": [
+   "أوتشيها"
   ]
  },
  {
@@ -30523,7 +31072,10 @@
   "answer": "كاكاشي هاتاكي",
   "aliases": [
    "كاكاشي",
-   "Kakashi Hatake"
+   "Kakashi Hatake",
+   "هاتاكي كاكاشي",
+   "كاكاشي سينسي",
+   "Kakashi"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "متوسط",
@@ -30538,6 +31090,9 @@
     "source": "https://www.tvmaze.com/episodes/45014/naruto-2002-11-28-kakashi-sharingan-warrior",
     "url": "https://static.tvmaze.com/uploads/images/original_untouched/403/1007768.jpg"
    }
+  ],
+  "near": [
+   "هاتاكي"
   ]
  },
  {
@@ -30547,7 +31102,9 @@
   "answer": "ساكورا هارونو",
   "aliases": [
    "ساكورا",
-   "Sakura Haruno"
+   "Sakura Haruno",
+   "هارونو ساكورا",
+   "Sakura"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "متوسط",
@@ -30572,7 +31129,10 @@
   "aliases": [
    "غارا الرمال",
    "غارا الصحراء",
-   "Gaara"
+   "Gaara",
+   "غارا كازيكاغي",
+   "قارا",
+   "جارا"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -30596,7 +31156,10 @@
   "answer": "فيجيتا",
   "aliases": [
    "بيجيتا",
-   "Vegeta"
+   "Vegeta",
+   "فيغيتا",
+   "فيجيتا أمير السايان",
+   "فجيتا"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "متوسط",
@@ -30611,6 +31174,9 @@
     "source": "https://www.tvmaze.com/episodes/166995/dragon-ball-z-1x29-lesson-number-one",
     "url": "https://static.tvmaze.com/uploads/images/original_untouched/569/1422593.jpg"
    }
+  ],
+  "near": [
+   "سايان"
   ]
  },
  {
@@ -30621,7 +31187,10 @@
   "aliases": [
    "غوهان",
    "غوهان سون",
-   "Gohan"
+   "Gohan",
+   "جوهان",
+   "سون جوهان",
+   "Son Gohan"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "متوسط",
@@ -30636,6 +31205,10 @@
     "source": "https://www.tvmaze.com/episodes/166976/dragon-ball-z-1x10-a-new-friend",
     "url": "https://static.tvmaze.com/uploads/images/original_untouched/569/1422616.jpg"
    }
+  ],
+  "near": [
+   "سون",
+   "Son"
   ]
  },
  {
@@ -30646,7 +31219,9 @@
   "aliases": [
    "بيكاشو",
    "Pikachu",
-   "Ash's Pikachu"
+   "Ash's Pikachu",
+   "بيكاتشو آش",
+   "بيكاتشو البوكيمون"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "متوسط",
@@ -30661,6 +31236,9 @@
     "source": "https://www.tvmaze.com/episodes/55959/pokemon-1x09-the-school-of-hard-knocks",
     "url": "https://static.tvmaze.com/uploads/images/original_untouched/24/60438.jpg"
    }
+  ],
+  "near": [
+   "بوكيمون"
   ]
  },
  {
@@ -30671,7 +31249,16 @@
   "aliases": [
    "آش",
    "ساتوشي",
-   "Ash Ketchum"
+   "Ash Ketchum",
+   "آش كاتشام",
+   "آش كيتشم",
+   "Satoshi",
+   "Ash",
+   "Ash Ketchum from Pokémon",
+   "آش من بوكيمون",
+   "آش مدرب البوكيمون",
+   "آش كتشام",
+   "ساتوشي من بوكيمون"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "متوسط",
@@ -30686,6 +31273,9 @@
     "source": "https://www.tvmaze.com/episodes/55951/pokemon-1x01-pokemon-i-choose-you",
     "url": "https://static.tvmaze.com/uploads/images/original_untouched/24/60137.jpg"
    }
+  ],
+  "near": [
+   "مدرب بوكيمون"
   ]
  },
  {
@@ -30695,7 +31285,14 @@
   "answer": "غون فريكس",
   "aliases": [
    "غون",
-   "Gon Freecss"
+   "Gon Freecss",
+   "غون فريكس القناص",
+   "جون فريكس",
+   "غون فريكسس",
+   "Gon",
+   "غون فريكس من القناص",
+   "جون فريكس من القناص",
+   "Gon Freecs"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "متوسط",
@@ -30710,6 +31307,9 @@
     "source": "https://www.tvmaze.com/episodes/139373/hunter-x-hunter-1x01-departure-and-friends",
     "url": "https://static.tvmaze.com/uploads/images/original_untouched/563/1409799.jpg"
    }
+  ],
+  "near": [
+   "القناص"
   ]
  },
  {
@@ -30719,7 +31319,13 @@
   "answer": "كيلوا زولديك",
   "aliases": [
    "كيلوا",
-   "Killua Zoldyck"
+   "Killua Zoldyck",
+   "كيلوا زولديك القناص",
+   "Killua",
+   "كيلوا من القناص",
+   "كيلوا زولديك من القناص",
+   "زولديك كيلوا",
+   "Zoldyck Killua"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "متوسط",
@@ -30734,6 +31340,9 @@
     "source": "https://www.tvmaze.com/episodes/139376/hunter-x-hunter-1x04-hope-and-ambition",
     "url": "https://static.tvmaze.com/uploads/images/original_untouched/564/1410146.jpg"
    }
+  ],
+  "near": [
+   "زولديك"
   ]
  },
  {
@@ -30743,7 +31352,11 @@
   "answer": "كورابيكا",
   "aliases": [
    "كورابيكا من القناص",
-   "Kurapika"
+   "Kurapika",
+   "Kurapika Kurta",
+   "كورابيكا كوروتا",
+   "كورابيكا كورتا",
+   "كورابيكا من عشيرة كوروتا"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "متوسط",
@@ -30767,7 +31380,9 @@
   "answer": "هيسوكا",
   "aliases": [
    "هيسوكا مورو",
-   "Hisoka Morow"
+   "Hisoka Morow",
+   "Hisoka",
+   "هيسوكا موروو"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "متوسط",
@@ -30793,7 +31408,15 @@
    "إيرين",
    "إرين ييغر",
    "Eren Yeager",
-   "Eren Jaeger"
+   "Eren Jaeger",
+   "ايرين ييجر",
+   "ايرين ياغر",
+   "Eren",
+   "إيرن",
+   "إيرن ييغر",
+   "ايرن ييجر",
+   "إرين ييجر",
+   "Eren Yager"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "متوسط",
@@ -30808,6 +31431,9 @@
     "source": "https://www.tvmaze.com/episodes/86779/attack-on-titan-1x02-that-day-the-fall-of-shiganshina-2",
     "url": "https://static.tvmaze.com/uploads/images/original_untouched/97/242651.jpg"
    }
+  ],
+  "near": [
+   "ييغر"
   ]
  },
  {
@@ -30819,7 +31445,11 @@
    "ليفاي",
    "ليفي",
    "Levi Ackerman",
-   "Levi Ackermann"
+   "Levi Ackermann",
+   "ليفي اكرمان",
+   "الكابتن ليفاي",
+   "القائد ليفاي",
+   "Levi"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "متوسط",
@@ -30834,6 +31464,11 @@
     "source": "https://www.tvmaze.com/episodes/1629872/attack-on-titan-3x16-perfect-game",
     "url": "https://static.tvmaze.com/uploads/images/original_untouched/198/495209.jpg"
    }
+  ],
+  "near": [
+   "أكرمان",
+   "Ackerman",
+   "Ackermann"
   ]
  },
  {
@@ -30844,7 +31479,9 @@
   "aliases": [
    "ميكاسا",
    "Mikasa Ackerman",
-   "Mikasa Ackermann"
+   "Mikasa Ackermann",
+   "ميكاسا اكرمن",
+   "Mikasa"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "متوسط",
@@ -30859,6 +31496,11 @@
     "source": "https://www.tvmaze.com/episodes/86780/attack-on-titan-1x03-a-dim-light-amid-despair-humanitys-comeback-1",
     "url": "https://static.tvmaze.com/uploads/images/original_untouched/97/242652.jpg"
    }
+  ],
+  "near": [
+   "أكرمان",
+   "Ackerman",
+   "Ackermann"
   ]
  },
  {
@@ -30870,7 +31512,11 @@
    "لايت",
    "كيرا",
    "ياغامي لايت",
-   "Light Yagami"
+   "Light Yagami",
+   "لايت ياجامي",
+   "ياغامي رايت",
+   "Kira",
+   "Light"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "متوسط",
@@ -30896,7 +31542,9 @@
    "ريوزاكي",
    "إل لوليت",
    "L Lawliet",
-   "L"
+   "L",
+   "Ryuzaki",
+   "Lawliet"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "متوسط",
@@ -30946,7 +31594,13 @@
    "غوجو",
    "غوجو ساتورو",
    "جوجو ساتورو",
-   "Satoru Gojo"
+   "Satoru Gojo",
+   "غوجو ساترو",
+   "جوجو",
+   "غوجو سينسي",
+   "قوجو",
+   "Gojo",
+   "Gojo Satoru"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "متوسط",
@@ -30961,6 +31615,9 @@
     "source": "https://www.tvmaze.com/episodes/2526276/jujutsu-kaisen-2x01-hidden-inventory",
     "url": "https://static.tvmaze.com/uploads/images/original_untouched/559/1398094.jpg"
    }
+  ],
+  "near": [
+   "ساتورو"
   ]
  },
  {
@@ -30971,7 +31628,10 @@
   "aliases": [
    "إيتادوري",
    "يوجي",
-   "Yuji Itadori"
+   "Yuji Itadori",
+   "ايتادوري يوجي",
+   "Itadori",
+   "Yuji"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "متوسط",
@@ -30996,7 +31656,9 @@
   "aliases": [
    "سوكونا",
    "سكُنا",
-   "Sukuna"
+   "Sukuna",
+   "سوكونا ريومن",
+   "Ryomen Sukuna"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -31021,7 +31683,10 @@
   "aliases": [
    "ميغومي",
    "ميغومي فوشيجورو",
-   "Megumi Fushiguro"
+   "Megumi Fushiguro",
+   "ميجومي",
+   "فوشيغورو",
+   "Megumi"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -31046,7 +31711,11 @@
   "aliases": [
    "ميدوريا",
    "ديكو",
-   "Izuku Midoriya"
+   "Izuku Midoriya",
+   "ازوكو",
+   "إيزوكو",
+   "Deku",
+   "Midoriya"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "متوسط",
@@ -31097,7 +31766,10 @@
   "aliases": [
    "باكوغو",
    "باكوجو",
-   "Katsuki Bakugo"
+   "Katsuki Bakugo",
+   "كاتسوكي",
+   "باكوغو كاتسوكي",
+   "Bakugo"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -31170,7 +31842,9 @@
   "aliases": [
    "آنيا",
    "أنيا فورجر",
-   "Anya Forger"
+   "Anya Forger",
+   "آنيا فورجر الطفلة",
+   "Anya"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "متوسط",
@@ -31185,6 +31859,10 @@
     "source": "https://www.tvmaze.com/episodes/2305520/spyfamily-1x07-the-targets-second-son",
     "url": "https://static.tvmaze.com/uploads/images/original_untouched/541/1354132.jpg"
    }
+  ],
+  "near": [
+   "فورجر",
+   "Forger"
   ]
  },
  {
@@ -31195,7 +31873,9 @@
   "aliases": [
    "يور",
    "يور براير",
-   "Yor Forger"
+   "Yor Forger",
+   "Yor",
+   "الأميرة الشائكة"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "متوسط",
@@ -31210,6 +31890,10 @@
     "source": "https://www.tvmaze.com/episodes/2305515/spyfamily-1x02-secure-a-wife",
     "url": "https://static.tvmaze.com/uploads/images/original_untouched/533/1333693.jpg"
    }
+  ],
+  "near": [
+   "فورجر",
+   "Forger"
   ]
  },
  {
@@ -31220,7 +31904,9 @@
   "aliases": [
    "لويد",
    "توايلايت",
-   "Loid Forger"
+   "Loid Forger",
+   "Loid",
+   "Twilight"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "متوسط",
@@ -31235,6 +31921,10 @@
     "source": "https://www.tvmaze.com/episodes/2382500/spyfamily-1x25-first-contact",
     "url": "https://static.tvmaze.com/uploads/images/original_untouched/551/1378590.jpg"
    }
+  ],
+  "near": [
+   "فورجر",
+   "Forger"
   ]
  },
  {
@@ -31244,7 +31934,14 @@
   "answer": "دورايمون",
   "aliases": [
    "عبقور",
-   "Doraemon"
+   "Doraemon",
+   "دوريمون",
+   "دورايمون القط",
+   "عبقور القط",
+   "دورايمن",
+   "دورايمون القط الآلي",
+   "عبقور القط الآلي",
+   "دورايمون الآلي"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "متوسط",
@@ -31259,6 +31956,9 @@
     "source": "https://www.tvmaze.com/episodes/2100121/doraemon-11x14-a-big-air-battle-the-nice-pills",
     "url": "https://static.tvmaze.com/uploads/images/original_untouched/322/805654.jpg"
    }
+  ],
+  "near": [
+   "القط الآلي"
   ]
  },
  {
@@ -31268,7 +31968,12 @@
   "answer": "نوبيتا نوبي",
   "aliases": [
    "نوبيتا",
-   "Nobita Nobi"
+   "Nobita Nobi",
+   "نوبيتا نوبي الياباني",
+   "Nobita",
+   "نوبي",
+   "Nobi Nobita",
+   "نوبيتا من عبقور"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -31293,7 +31998,16 @@
   "aliases": [
    "ديوك فليد",
    "دايسكي أمون",
-   "Duke Fleed"
+   "Duke Fleed",
+   "دايسكي فليد",
+   "دايسكي امون دوق فليد",
+   "Daisuke Umon",
+   "Daisuke",
+   "دوق فليد",
+   "ديوك فليد غريندايزر",
+   "دايسكي من غريندايزر",
+   "دايسكي أومون",
+   "Duke Fleed from Grendizer"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "متوسط",
@@ -31308,6 +32022,10 @@
     "source": "https://www.tvmaze.com/episodes/880991/ufo-robot-grendizer-1x01-brothers-of-the-universe",
     "url": "https://static.tvmaze.com/uploads/images/original_untouched/531/1329628.jpg"
    }
+  ],
+  "near": [
+   "غريندايزر",
+   "جريندايزر"
   ]
  },
  {
@@ -31317,7 +32035,15 @@
   "answer": "عدنان",
   "aliases": [
    "عدنان من عدنان ولينا",
-   "Conan"
+   "Conan",
+   "عدنان ولد المستقبل",
+   "عدنان فتى المستقبل",
+   "Future Boy Conan",
+   "كونان فتى المستقبل",
+   "كونان ولد المستقبل",
+   "ميراي شونين كونان",
+   "Mirai Shonen Conan",
+   "Conan the Boy in Future"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "متوسط",
@@ -31332,6 +32058,9 @@
     "source": "https://www.tvmaze.com/episodes/666061/mirai-shounen-konan-1x01-remnant-island",
     "url": "https://static.tvmaze.com/uploads/images/original_untouched/481/1204506.jpg"
    }
+  ],
+  "near": [
+   "عدنان ولينا"
   ]
  },
  {
@@ -31341,7 +32070,9 @@
   "answer": "لينا",
   "aliases": [
    "لينا من عدنان ولينا",
-   "Lana"
+   "Lana",
+   "لانا",
+   "لينا عدنان ولينا"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "متوسط",
@@ -31356,6 +32087,9 @@
     "source": "https://www.tvmaze.com/episodes/666070/mirai-shounen-konan-1x10-dr-lao",
     "url": "https://static.tvmaze.com/uploads/images/original_untouched/482/1205537.jpg"
    }
+  ],
+  "near": [
+   "عدنان ولينا"
   ]
  },
  {
@@ -31365,7 +32099,11 @@
   "answer": "عبسي",
   "aliases": [
    "جيمسي",
-   "Jimsy"
+   "Jimsy",
+   "عبسي من عدنان ولينا",
+   "جيمزي",
+   "Jimsy from Future Boy Conan",
+   "عبسي عدنان ولينا"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -31380,6 +32118,9 @@
     "source": "https://www.tvmaze.com/episodes/666063/mirai-shounen-konan-1x03-the-first-companion",
     "url": "https://static.tvmaze.com/uploads/images/original_untouched/481/1204549.jpg"
    }
+  ],
+  "near": [
+   "عدنان ولينا"
   ]
  },
  {
@@ -31390,7 +32131,16 @@
   "aliases": [
    "أوساغي تسوكينو",
    "Sailor Moon",
-   "Usagi Tsukino / Sailor Moon"
+   "Usagi Tsukino / Sailor Moon",
+   "أوساغي",
+   "اوساجي تسوكينو",
+   "Usagi Tsukino",
+   "سيرينا",
+   "اوساجي",
+   "بانى تسوكينو",
+   "باني",
+   "Bunny Tsukino",
+   "Serena Tsukino"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "متوسط",
@@ -31405,6 +32155,9 @@
     "source": "https://www.tvmaze.com/episodes/332469/bishoujo-senshi-sailor-moon-1x02-punishment-awaits-the-house-of-fortune-is-the-monster-mansion",
     "url": "https://static.tvmaze.com/uploads/images/original_untouched/291/728735.jpg"
    }
+  ],
+  "near": [
+   "بحارة القمر"
   ]
  },
  {
@@ -31415,7 +32168,10 @@
   "aliases": [
    "كاغياما",
    "كاجياما",
-   "Tobio Kageyama"
+   "Tobio Kageyama",
+   "توبيو",
+   "كاغياما توبيو",
+   "Kageyama"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -31440,7 +32196,9 @@
   "aliases": [
    "إيساغي",
    "ايساجي",
-   "Yoichi Isagi"
+   "Yoichi Isagi",
+   "ايساغي يويتشي",
+   "Isagi"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -31465,7 +32223,10 @@
   "aliases": [
    "إدوارد",
    "إدوارد إيلريك",
-   "Edward Elric"
+   "Edward Elric",
+   "ادوارد الريك",
+   "إد",
+   "Edward"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -31480,6 +32241,10 @@
     "source": "https://www.tvmaze.com/episodes/164100/fullmetal-alchemist-brotherhood-1x08-the-fifth-laboratory",
     "url": "https://static.tvmaze.com/uploads/images/original_untouched/400/1000744.jpg"
    }
+  ],
+  "near": [
+   "إلريك",
+   "Elric"
   ]
  },
  {
@@ -31490,7 +32255,9 @@
   "aliases": [
    "ألفونس",
    "ألفونس إيلريك",
-   "Alphonse Elric"
+   "Alphonse Elric",
+   "الفونس الريك",
+   "Alphonse"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -31505,6 +32272,10 @@
     "source": "https://www.tvmaze.com/episodes/164129/fullmetal-alchemist-brotherhood-1x37-the-first-homunculus",
     "url": "https://static.tvmaze.com/uploads/images/original_untouched/400/1001334.jpg"
    }
+  ],
+  "near": [
+   "إلريك",
+   "Elric"
   ]
  },
  {
@@ -31514,7 +32285,9 @@
   "answer": "إينوياشا",
   "aliases": [
    "إينيوشا",
-   "Inuyasha"
+   "Inuyasha",
+   "إينيوياشا",
+   "إينوياشا نصف الشيطان"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -31538,7 +32311,9 @@
   "answer": "كاغومي هيغوراشي",
   "aliases": [
    "كاغومي",
-   "Kagome Higurashi"
+   "Kagome Higurashi",
+   "كاجومي",
+   "Kagome"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -31562,7 +32337,9 @@
   "answer": "سيشومارو",
   "aliases": [
    "سيشّومارو",
-   "Sesshōmaru"
+   "Sesshōmaru",
+   "سشومارو",
+   "Sesshomaru"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -31586,7 +32363,10 @@
   "answer": "داي",
   "aliases": [
    "الداي",
-   "Dai"
+   "Dai",
+   "داي الشجاع",
+   "داي بطل الشجعان",
+   "فلاي"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -31601,6 +32381,9 @@
     "source": "https://www.tvmaze.com/episodes/1942591/dragon-quest-the-adventure-of-dai-1x01-dai-the-tiny-hero",
     "url": "https://static.tvmaze.com/uploads/images/original_untouched/287/718629.jpg"
    }
+  ],
+  "near": [
+   "داي الشجاع ومغامراته"
   ]
  },
  {
@@ -31611,7 +32394,10 @@
   "aliases": [
    "آفان",
    "أبان",
-   "Avan"
+   "Avan",
+   "أفان دي زينيور",
+   "المعلم أفان",
+   "المعلم أبان"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -31636,7 +32422,10 @@
   "aliases": [
    "جو البطل",
    "يابوكي جو",
-   "Joe Yabuki"
+   "Joe Yabuki",
+   "جو",
+   "يابوكي",
+   "Joe"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -31684,7 +32473,15 @@
   "answer": "مونكي دي لوفي",
   "aliases": [
    "لوفي",
-   "Monkey D. Luffy"
+   "Monkey D. Luffy",
+   "مونكي د لوفي",
+   "لوفي قبعة القش",
+   "قبعة القش لوفي",
+   "Luffy",
+   "Straw Hat Luffy",
+   "لوفي ذو قبعة القش",
+   "مونكي دي لفي",
+   "Mugiwara no Luffy"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "متوسط",
@@ -31699,6 +32496,9 @@
     "source": "https://www.tvmaze.com/episodes/256169/one-piece-2000-10-25-bounty-straw-hat-luffy-becomes-world-famous",
     "url": "https://static.tvmaze.com/uploads/images/original_untouched/293/734404.jpg"
    }
+  ],
+  "near": [
+   "قبعة القش"
   ]
  },
  {
@@ -31708,7 +32508,10 @@
   "answer": "رورونوا زورو",
   "aliases": [
    "زورو",
-   "Roronoa Zoro"
+   "Roronoa Zoro",
+   "رورونوا زورو صائد القراصنة",
+   "Zoro",
+   "زولو"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "متوسط",
@@ -31723,6 +32526,9 @@
     "source": "https://www.tvmaze.com/episodes/256126/one-piece-1999-11-17-the-great-swordsman-appears-pirate-hunter-roronoa-zoro",
     "url": "https://static.tvmaze.com/uploads/images/original_untouched/293/734144.jpg"
    }
+  ],
+  "near": [
+   "رورونوا"
   ]
  },
  {
@@ -31732,7 +32538,9 @@
   "answer": "نامي",
   "aliases": [
    "نامي من ون بيس",
-   "Nami"
+   "Nami",
+   "نامي الملاحة",
+   "نامي القطة اللصة"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "متوسط",
@@ -31756,7 +32564,10 @@
   "answer": "سانجي",
   "aliases": [
    "فينسموك سانجي",
-   "Sanji"
+   "Sanji",
+   "سانجي فينسموك",
+   "سانجي الساق السوداء",
+   "Vinsmoke Sanji"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "متوسط",
@@ -31781,7 +32592,10 @@
   "aliases": [
    "تانجيرو",
    "تانجرو",
-   "Tanjiro Kamado"
+   "Tanjiro Kamado",
+   "كامادو تانجيرو",
+   "تنجيرو",
+   "Tanjiro"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "متوسط",
@@ -31796,6 +32610,10 @@
     "source": "https://www.tvmaze.com/episodes/2865881/demon-slayer-4x02-water-hashira-giyu-tomiokas-pain",
     "url": "https://static.tvmaze.com/uploads/images/original_untouched/522/1307433.jpg"
    }
+  ],
+  "near": [
+   "كامادو",
+   "Kamado"
   ]
  },
  {
@@ -31806,7 +32624,9 @@
   "aliases": [
    "زينيتسو",
    "زينتسو",
-   "Zenitsu Agatsuma"
+   "Zenitsu Agatsuma",
+   "زينتسو اغاتسوما",
+   "Zenitsu"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "متوسط",
@@ -31831,7 +32651,10 @@
   "aliases": [
    "رينغوكو",
    "رينجوكو",
-   "Kyojuro Rengoku"
+   "Kyojuro Rengoku",
+   "رينغوكو كيوجورو",
+   "هاشيرا اللهب",
+   "Rengoku"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -31846,6 +32669,9 @@
     "source": "https://www.tvmaze.com/episodes/2191657/demon-slayer-2x02-deep-sleep",
     "url": "https://static.tvmaze.com/uploads/images/original_untouched/539/1348755.jpg"
    }
+  ],
+  "near": [
+   "هاشيرا"
   ]
  },
  {
@@ -31855,7 +32681,9 @@
   "answer": "رانما ساوتومي",
   "aliases": [
    "رانما",
-   "Ranma Saotome"
+   "Ranma Saotome",
+   "رانما ساتومي",
+   "Ranma"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -31879,7 +32707,9 @@
   "answer": "جوتارو كوجو",
   "aliases": [
    "جوتارو",
-   "Jotaro Kujo"
+   "Jotaro Kujo",
+   "كوجو جوتارو",
+   "Jotaro"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "متوسط",
@@ -31903,7 +32733,9 @@
   "answer": "ديو براندو",
   "aliases": [
    "ديو",
-   "Dio Brando"
+   "Dio Brando",
+   "Dio",
+   "ديو براندو مصاص الدماء"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -31928,7 +32760,10 @@
   "aliases": [
    "كازوتو كيريغايا",
    "Kirito",
-   "Kirigaya Kazuto"
+   "Kirigaya Kazuto",
+   "كيريغايا كازوتو",
+   "كازوتو كيريجايا",
+   "Kazuto Kirigaya"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "متوسط",
@@ -31953,7 +32788,9 @@
   "aliases": [
    "يوكي أسونا",
    "Asuna",
-   "Yuuki Asuna"
+   "Yuuki Asuna",
+   "أسونا يوكي",
+   "Asuna Yuuki"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -31978,7 +32815,9 @@
   "aliases": [
    "سينكو",
    "سينكو إيشيجامي",
-   "Senku Ishigami"
+   "Senku Ishigami",
+   "ايشيغامي سينكو",
+   "Senku"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "متوسط",
@@ -32003,7 +32842,12 @@
   "aliases": [
    "موب",
    "شيغيو كاجياما",
-   "Shigeo Kageyama"
+   "Shigeo Kageyama",
+   "شيغيو",
+   "شيجيو كاجياما",
+   "Mob",
+   "كاغياما شيغيو",
+   "كاجياما شيجيو"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "متوسط",
@@ -32018,6 +32862,11 @@
     "source": "https://www.tvmaze.com/episodes/845541/mob-psycho-100-1x09-claw-7th-division",
     "url": "https://static.tvmaze.com/uploads/images/original_untouched/76/192138.jpg"
    }
+  ],
+  "near": [
+   "كاغياما",
+   "كاجياما",
+   "Kageyama"
   ]
  },
  {
@@ -32027,7 +32876,10 @@
   "answer": "نيكو روبين",
   "aliases": [
    "روبين",
-   "Nico Robin"
+   "Nico Robin",
+   "نيكو روبن",
+   "روبين نيكو",
+   "Robin"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -32052,7 +32904,9 @@
   "aliases": [
    "ميسا",
    "ميسا ميسا",
-   "Misa Amane"
+   "Misa Amane",
+   "أماني ميسا",
+   "Misa"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -32077,7 +32931,9 @@
   "aliases": [
    "سبايك",
    "سبايك شبيغل",
-   "Spike Spiegel"
+   "Spike Spiegel",
+   "سبايك سبيجل",
+   "Spike"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -32100,7 +32956,10 @@
   "category": "شخصيات أنمي",
   "answer": "توتورو",
   "aliases": [
-   "Totoro"
+   "Totoro",
+   "جاري توتورو",
+   "My Neighbor Totoro",
+   "أو توتورو"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "متوسط",
@@ -32125,7 +32984,10 @@
   "aliases": [
    "سِن",
    "تشيهيرو أوغينو",
-   "Chihiro"
+   "Chihiro",
+   "تشيهيرو اوجينو",
+   "Chihiro Ogino",
+   "Sen"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -32150,7 +33012,8 @@
   "aliases": [
    "كاوناشي",
    "بلا وجه",
-   "No Face"
+   "No Face",
+   "Kaonashi"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -32174,7 +33037,9 @@
   "answer": "هاول",
   "aliases": [
    "هاول جنكينز بندراغون",
-   "Howl"
+   "Howl",
+   "هاول الساحر",
+   "الساحر هاول"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "متوسط",
@@ -32189,6 +33054,9 @@
     "source": "https://www.ghibli.jp/works/howl/",
     "url": "https://www.ghibli.jp/gallery/howl014.jpg"
    }
+  ],
+  "near": [
+   "قلعة هاول"
   ]
  },
  {
@@ -32198,7 +33066,9 @@
   "answer": "سان",
   "aliases": [
    "الأميرة مونونوكي",
-   "San"
+   "San",
+   "مونونوكي",
+   "Princess Mononoke"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -32245,7 +33115,12 @@
   "category": "شخصيات أنمي",
   "answer": "بونيو",
   "aliases": [
-   "Ponyo"
+   "Ponyo",
+   "بونيو السمكة",
+   "برونهيلده",
+   "برونهيلد",
+   "Brunhilde",
+   "Ponyo on the Cliff"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -32269,7 +33144,10 @@
   "answer": "نيزوكو كامادو",
   "aliases": [
    "نيزوكو",
-   "Nezuko Kamado"
+   "Nezuko Kamado",
+   "كامادو نيزوكو",
+   "نيزكو",
+   "Nezuko"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "متوسط",
@@ -32284,6 +33162,10 @@
     "source": "https://kimetsu.com/anime/risshihen/character/?chara=neduko",
     "url": "https://kimetsu.com/anime/risshihen/assets/img/character/img_chara_02.jpg"
    }
+  ],
+  "near": [
+   "كامادو",
+   "Kamado"
   ]
  },
  {
@@ -32293,7 +33175,9 @@
   "answer": "إينوسكي هاشيبيرا",
   "aliases": [
    "إينوسكي",
-   "Inosuke Hashibira"
+   "Inosuke Hashibira",
+   "اينوسكي هاشيبرا",
+   "Inosuke"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "متوسط",
@@ -32318,7 +33202,12 @@
   "aliases": [
    "توميوكا",
    "غيو",
-   "Giyu Tomioka"
+   "Giyu Tomioka",
+   "جيو توميوكا",
+   "توميوكا غيو",
+   "Giyu",
+   "Tomioka",
+   "هاشيرا الماء"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -32333,6 +33222,9 @@
     "source": "https://kimetsu.com/anime/risshihen/character/?chara=giyuu",
     "url": "https://kimetsu.com/anime/risshihen/assets/img/character/img_chara_05.jpg"
    }
+  ],
+  "near": [
+   "هاشيرا"
   ]
  },
  {
@@ -32344,7 +33236,26 @@
    "كونان",
    "المحقق كونان",
    "سينشي كودو",
-   "Conan Edogawa"
+   "Conan Edogawa",
+   "كونان ايدوجاوا",
+   "شينتشي كودو",
+   "شينيتشي كودو",
+   "سينشي",
+   "شينشي كودو",
+   "كودو شينتشي",
+   "Detective Conan",
+   "Shinichi Kudo",
+   "Jimmy Kudo",
+   "Edogawa Conan",
+   "المتحري كونان",
+   "المحقق كونان إيدوغاوا",
+   "كودو سينشي",
+   "شينيتشي",
+   "شينتشي",
+   "شينشي",
+   "Shinichi",
+   "Kudo Shinichi",
+   "Shinichi Kudō"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "متوسط",
@@ -32359,6 +33270,9 @@
     "source": "https://www.ytv.co.jp/conan/character/conan/",
     "url": "https://www.ytv.co.jp/conan/character/conan/images/main_xj8nne60lhwyzim8pdi0mmd4vk2j92.png"
    }
+  ],
+  "near": [
+   "المحقق"
   ]
  },
  {
@@ -32368,7 +33282,13 @@
   "answer": "ران موري",
   "aliases": [
    "ران",
-   "Ran Mouri"
+   "Ran Mouri",
+   "موري ران",
+   "Ran Mori",
+   "Rachel Moore",
+   "Ran",
+   "Mouri Ran",
+   "ران من المحقق كونان"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "متوسط",
@@ -32383,6 +33303,11 @@
     "source": "https://www.ytv.co.jp/conan/character/ran/",
     "url": "https://www.ytv.co.jp/conan/character/ran/images/main_t36k78ctxmz406qnzb6fs5eybiotq2.png"
    }
+  ],
+  "near": [
+   "موري",
+   "Mori",
+   "Mouri"
   ]
  },
  {
@@ -32393,7 +33318,18 @@
   "aliases": [
    "توغو موري",
    "كوغورو",
-   "Kogoro Mouri"
+   "Kogoro Mouri",
+   "المحقق توغو",
+   "توغو النائم",
+   "كوغورو النائم",
+   "موري كوغورو",
+   "Kogoro Mori",
+   "Richard Moore",
+   "توغو موري النائم",
+   "المحقق النائم",
+   "المحقق توغو موري",
+   "موري توغو",
+   "Kogoro"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "متوسط",
@@ -32408,6 +33344,12 @@
     "source": "https://www.ytv.co.jp/conan/character/kogoro/",
     "url": "https://www.ytv.co.jp/conan/character/kogoro/images/main_7mscwc4ys8x04kvf8muaadtrvieq9j.png"
    }
+  ],
+  "near": [
+   "موري",
+   "توغو",
+   "Mori",
+   "Mouri"
   ]
  },
  {
@@ -32419,7 +33361,20 @@
    "هايبارا",
    "هايبرا",
    "شيهو ميانو",
-   "Ai Haibara"
+   "Ai Haibara",
+   "اي هايبارا",
+   "هايبارا آي",
+   "هايبرا آي",
+   "شيهو",
+   "Sherry",
+   "Shiho Miyano",
+   "Anita Hailey",
+   "شيري من المحقق كونان",
+   "ميانو شيهو",
+   "Haibara Ai",
+   "Haibara",
+   "Shiho",
+   "آي من المحقق كونان"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "متوسط",
@@ -32434,6 +33389,9 @@
     "source": "https://www.ytv.co.jp/conan/character/haibara/",
     "url": "https://www.ytv.co.jp/conan/character/haibara/images/main_pprfvia7njn2d3do8wjj8l97anysnn.png"
    }
+  ],
+  "near": [
+   "شيري"
   ]
  },
  {
@@ -32444,7 +33402,10 @@
   "aliases": [
    "هيجي",
    "هاتوري",
-   "Heiji Hattori"
+   "Heiji Hattori",
+   "هاتوري هيجي",
+   "Heiji",
+   "Harley Hartwell"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -32471,7 +33432,17 @@
    "اللص الطائر",
    "كايتو",
    "Kaito Kid",
-   "Kaitou Kid"
+   "Kaitou Kid",
+   "كيد",
+   "اللص كيد",
+   "اللص الشبح",
+   "كايتو كيد اللص الطائر",
+   "Kaito Kuroba",
+   "Kid",
+   "اللص الطائر كيد",
+   "اللص الساحر",
+   "كوروبا كايتو",
+   "Kuroba Kaito"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "متوسط",
@@ -32496,7 +33467,9 @@
   "aliases": [
    "إيتشيغو",
    "إيتشيجو",
-   "Ichigo Kurosaki"
+   "Ichigo Kurosaki",
+   "كوروساكي ايتشيغو",
+   "Ichigo"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "متوسط",
@@ -32520,7 +33493,9 @@
   "answer": "روكيا كوتشيكي",
   "aliases": [
    "روكيا",
-   "Rukia Kuchiki"
+   "Rukia Kuchiki",
+   "كوتشيكي روكيا",
+   "Rukia"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -32545,7 +33520,9 @@
   "aliases": [
    "آيزن",
    "أيزن",
-   "Sōsuke Aizen"
+   "Sōsuke Aizen",
+   "Aizen",
+   "Sosuke Aizen"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -32570,7 +33547,15 @@
   "aliases": [
    "يوغي",
    "يوجي موتو",
-   "Yugi Muto"
+   "Yugi Muto",
+   "يوغي يو",
+   "يوقي",
+   "Yugi",
+   "يوغي موتوو",
+   "موتو يوغي",
+   "Yugi Mutou",
+   "Yūgi Mutō",
+   "Muto Yugi"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "متوسط",
@@ -32595,7 +33580,9 @@
   "aliases": [
    "كايبا",
    "سيتو",
-   "Seto Kaiba"
+   "Seto Kaiba",
+   "كايبا سيتو",
+   "Kaiba"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "متوسط",
@@ -32621,7 +33608,16 @@
    "الكابتن ماجد",
    "ماجد",
    "تسوباسا أوزورا",
-   "Tsubasa Ozora"
+   "Tsubasa Ozora",
+   "تسوباسا",
+   "اوزورا تسوباسا",
+   "الكابتن تسوباسا",
+   "Tsubasa",
+   "Captain Tsubasa",
+   "ماجد من الكابتن ماجد",
+   "Tsubasa Ōzora",
+   "Ozora Tsubasa",
+   "كابتن ماجد كامل"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "متوسط",
@@ -32646,7 +33642,17 @@
   "aliases": [
    "غينزو واكاباياشي",
    "وليد من الكابتن ماجد",
-   "Genzo Wakabayashi"
+   "Genzo Wakabayashi",
+   "الحارس وليد",
+   "واكاباياشي",
+   "جينزو واكاباياشي",
+   "واكاباياشي غينزو",
+   "Wakabayashi",
+   "Genzo",
+   "وليد حارس المرمى",
+   "الحارس وليد من الكابتن ماجد",
+   "Genzō Wakabayashi",
+   "Wakabayashi Genzo"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -32661,6 +33667,9 @@
     "source": "https://ball-ha-tomodachi.com/jryouth/chara/04.html",
     "url": "https://ball-ha-tomodachi.com/jryouth/core_sys/images/main/cont/chara/wakabayashi_full.png"
    }
+  ],
+  "near": [
+   "حارس الكابتن ماجد"
   ]
  },
  {
@@ -32670,7 +33679,14 @@
   "answer": "بيكولو",
   "aliases": [
    "بيكولو دايماجونيور",
-   "Piccolo"
+   "Piccolo",
+   "بيكولو جونيور",
+   "بيكولو الابن",
+   "Piccolo Jr",
+   "بيكولو الصغير",
+   "بيكولو من دراغون بول",
+   "ما جونيور",
+   "Ma Junior"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "متوسط",
@@ -32697,7 +33713,12 @@
    "جوكو",
    "غوكو سون",
    "كاكاروت",
-   "Goku"
+   "Goku",
+   "سون جوكو",
+   "قوكو",
+   "كاكاروتو",
+   "Son Goku",
+   "Kakarot"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "متوسط",
@@ -32712,6 +33733,11 @@
     "source": "https://www.tvmaze.com/episodes/166975/dragon-ball-z-1x09-the-strangest-robot",
     "url": "https://static.tvmaze.com/uploads/images/original_untouched/569/1422617.jpg"
    }
+  ],
+  "near": [
+   "سايان",
+   "سون",
+   "Son"
   ]
  },
  {
@@ -32722,7 +33748,12 @@
   "aliases": [
    "ريمي من دروب ريمي",
    "Remi",
-   "Rémi"
+   "Rémi",
+   "ريمي من مسلسل دروب ريمي",
+   "دروب ريمي",
+   "Remi the Nobody Girl",
+   "ريمي الفتاة",
+   "Rémi sans famille"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "متوسط",
@@ -32746,7 +33777,15 @@
   "answer": "فلونة روبنسون",
   "aliases": [
    "فلونة",
-   "Flone Robinson"
+   "Flone Robinson",
+   "فلونا",
+   "فلونة روبنسن",
+   "فلونا روبنسون",
+   "Flone",
+   "Flona",
+   "فلونة من عائلة روبنسون",
+   "فلونا روبنسن",
+   "Flone from Swiss Family Robinson"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -32761,6 +33800,9 @@
     "source": "https://www.nippon-animation.co.jp/work/1387/",
     "url": "https://www.nippon-animation.co.jp/nasys/wp-content/uploads/2014/12/flone_img-e1718003205283.jpg"
    }
+  ],
+  "near": [
+   "عائلة روبنسون"
   ]
  },
  {
@@ -32771,7 +33813,17 @@
   "aliases": [
    "سارة كرو",
    "سالي كرو",
-   "Sara Crewe"
+   "Sara Crewe",
+   "سارا كرو",
+   "الأميرة سارة",
+   "سالي الصغيرة",
+   "Sally",
+   "Princess Sarah",
+   "Sara",
+   "سارة كروي",
+   "سارا كروي",
+   "Sarah Crewe",
+   "الأميرة الصغيرة سارة"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "متوسط",
@@ -32796,7 +33848,9 @@
   "aliases": [
    "فريزر من دراغون بول",
    "Frieza",
-   "Freeza"
+   "Freeza",
+   "فريزا دراغون بول",
+   "فريزا من دراغون بول"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "متوسط",
@@ -32821,7 +33875,11 @@
   "aliases": [
    "تشوبر",
    "شوبر",
-   "Tony Tony Chopper"
+   "Tony Tony Chopper",
+   "تشوبر الطبيب",
+   "توني تشوبر",
+   "توني توني شوبر",
+   "Chopper"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "متوسط",
@@ -32846,7 +33904,11 @@
   "aliases": [
    "مياوث",
    "مياو",
-   "Meowth"
+   "Meowth",
+   "مياو من بوكيمون",
+   "مياوث من بوكيمون",
+   "نياز",
+   "Nyarth"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "متوسط",
@@ -32861,6 +33923,9 @@
     "source": "https://www.tvmaze.com/episodes/56649/pokemon-14x43-meowths-scrafty-tactics",
     "url": "https://static.tvmaze.com/uploads/images/original_untouched/249/623804.jpg"
    }
+  ],
+  "near": [
+   "بوكيمون"
   ]
  },
  {
@@ -32870,7 +33935,11 @@
   "answer": "كالسيفر",
   "aliases": [
    "كالسيفر شعلة النار",
-   "Calcifer"
+   "Calcifer",
+   "كالسيفر من قلعة هاول",
+   "كالسيفر شيطان النار",
+   "كالسفر",
+   "Calcifer the Fire Demon"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -32894,7 +33963,11 @@
   "answer": "صوفي هاتر",
   "aliases": [
    "صوفي من قلعة هاول",
-   "Sophie Hatter"
+   "Sophie Hatter",
+   "صوفي",
+   "سوفي",
+   "سوفي هاتر",
+   "Sophie"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "صعب",
@@ -32909,6 +33982,9 @@
     "source": "https://www.ghibli.jp/works/howl/",
     "url": "https://www.ghibli.jp/gallery/howl046.jpg"
    }
+  ],
+  "near": [
+   "قلعة هاول"
   ]
  },
  {
@@ -32919,7 +33995,19 @@
   "aliases": [
    "بسام من الكابتن ماجد",
    "كوجيرو هيوغا",
-   "Kojiro Hyuga"
+   "Kojiro Hyuga",
+   "بسام الكابتن ماجد",
+   "هيوغا",
+   "هيوجا",
+   "كوجيرو هيوجا",
+   "هيوغا كوجيرو",
+   "كوجيرو",
+   "Hyuga",
+   "Kojiro",
+   "Kojiro Hyuuga",
+   "هيوجا كوجيرو",
+   "Hyuga Kojiro",
+   "Kojirō Hyūga"
   ],
   "prompt": "من في الصورة؟",
   "difficulty": "متوسط",

@@ -14,6 +14,9 @@ data/update/
 
 # حالة اللعبة المحفوظة لحظياً (تُنشأ تلقائياً على كل جهاز)
 data/state.json
+data/device-test/
+data/answer-suggestions.json
+data/photos-seen.json
 data/draw-used.json
 data/truth-seen.json
 
@@ -32,5 +35,6 @@ data/cloudflared.pid
 # صور حُذفت من صفحة بنك الصور (تبقى على الجهاز للاسترجاع)
 /presets/الصور/.trash/
 
-# بنك الصور الشخصي على هذا الجهاز (أجوبته دُمجت في catalog.json، وصوره personal-*.jpg تُنشر معه).
+# بنك الصور الشخصي على هذا الجهاز (تُستبعد لقطات personal- من حزم التوزيع).
 /presets/الصور/personal.json
+/presets/الصور/images/personal-*

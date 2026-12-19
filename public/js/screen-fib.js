@@ -4,6 +4,7 @@
    ========================================================================= */
 import { layoutOptions, fitInside, rankBoard } from "./ds.js";
 import { fibPlayers } from "/shared/fib.js";
+import { pauseText, readinessIssue } from "./role-ready.js";
 import {
   el, withIcon, banner, pill, icon, questionPanel, timerBlock, paintTimer, chipOf,
   rankEntries, teamTotals, winnerText, goalText, questionLabel,
@@ -111,7 +112,7 @@ function rules() {
 /** ما يتغيّر بتغيّره بناء الشاشة من جديد (وإلا حُدّثت الأجزاء الحيّة وحدها كي لا تتكرّر الحركات). */
 function keyOf(state) {
   const f = state.fib;
-  return JSON.stringify([f.phase, f.n, f.question?.text, f.paused, f.isDouble, f.phase === "vote" || f.phase === "reveal" ? f.options.map((o) => o.text) : 0]);
+  return JSON.stringify([f.phase, f.n, f.question?.text, f.paused, f.isDouble, f.phase === "vote" || f.phase === "reveal" ? f.options.map((o) => o.text) : 0, state.session?.readiness, state.session?.pausePending]);
 }
 
 function build(state) {
@@ -134,7 +135,15 @@ function build(state) {
     };
   };
 
-  if (f.phase === "setup") {
+  const ready = state.session?.readiness;
+  if (ready) {
+    fit.append(title("mask", "الجواب المخادع"));
+    if (!f.paused) fit.append(rules(), text(goalText(f)));
+    else fit.append(text(pauseText(state)));
+    const issue = readinessIssue(state);
+    if (issue) fit.append(text(issue));
+    else fit.append(text("اضغطوا «مستعد» على الجوال"), row(...ready.waiting.map(id => chipOf(state, id))));
+  } else if (f.phase === "setup") {
     fit.append(title("mask", "الجواب المخادع"), rules());
     addLive((s) => {
       const box = el("div", "ds-stack ds-stack--tight");
@@ -146,6 +155,7 @@ function build(state) {
   } else if (f.phase === "intro") {
     const x2 = el("span", "ds-x2 ds-x2--lg", "×2");
     fit.append(x2, el("h1", "ds-winner ds-pop-in", "سؤال مضاعف!"), text("سؤال صعب… وكل نقاطه مضاعفة"));
+    addTimer();
   } else if (f.phase === "write") {
     fit.appendChild(header(state));
     addTimer();
@@ -159,13 +169,18 @@ function build(state) {
     fit.append(questionPanel(f), optionCards(state, false));
     addLive((s) => progress(s, s.fib.voted || Object.keys(s.fib.votes), "اختار"));
   } else if (f.phase === "reveal") {
-    fit.append(header(state), questionPanel(f), optionCards(state, true));
+    fit.appendChild(header(state));
+    addTimer();
+    fit.append(questionPanel(f), optionCards(state, true));
   } else if (f.phase === "score" || f.phase === "over") {
     const over = f.phase === "over";
     if (over) {
       const cup = icon("trophy", "ds-trophy ds-float");
       fit.append(cup, el("h1", "ds-winner ds-pop-in", winnerText(state)));
-    } else fit.appendChild(title("trophy", "الترتيب", true));
+    } else {
+      fit.appendChild(title("trophy", "الترتيب", true));
+      addTimer();
+    }
     if (f.mode === "teams") fit.appendChild(teamTotals(state));
     const list = el("ol", "ds-rank");
     list.style.width = "80%";
@@ -178,6 +193,8 @@ function build(state) {
     else if (!over && f.winners.length) fit.appendChild(row(pill("sun", "crown", winnerText(state), true)));
   }
 
+  if (state.session?.pausePending) fit.append(text("تتوقف المباراة بعد هذه المرحلة"));
+  view?.fit.dsFit?.disconnect();
   host.replaceChildren(fit);
   fitInside(fit);
   return next;
@@ -196,11 +213,15 @@ function sounds(state) {
 
 function tick() {
   const state = ctx?.getState?.();
-  if (!state || state.game !== "fib" || !view?.timer) return;
+  if (state?.game !== "fib" || !view?.timer) {
+    clearInterval(ticking);
+    ticking = null;
+    return;
+  }
   const secs = paintTimer(view.timer, state.fib, ctx.remainingMs);
   if (secs !== lastSec) {
     lastSec = secs;
-    if (state.fib.timer.running && secs > 0 && secs <= 5) ctx.sfx.play("tickUrgent");
+    if (["write", "vote"].includes(state.fib.phase) && state.fib.timer.running && secs > 0 && secs <= 5) ctx.sfx.play("tickUrgent");
   }
 }
 
@@ -211,5 +232,5 @@ export function renderFibScreen(state) {
   if (!view || view.key !== keyOf(state) || !host.contains(view.fit)) view = build(state);
   view.live?.(state);
   tick();
-  ticking ||= setInterval(tick, 200);
+  if (view.timer) ticking ||= setInterval(tick, 200);
 }

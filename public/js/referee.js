@@ -3,6 +3,7 @@
    ================================================================== */
 import { createBoard } from "/js/board.js";
 import { Transport, remainingMs } from "/js/transport.js";
+import { playerIdOnThisPhone, playerKeyOnThisPhone } from "/js/player-identity.js";
 import { drawQR, getRoutes } from "/js/qr.js";
 import { copyButton, openOnClick } from "/js/links.js";
 import { sfx } from "/js/sfx.js";
@@ -14,6 +15,7 @@ import { initTaboo, renderTaboo } from "/js/referee-taboo.js";
 import { initGhareeb, renderGhareeb } from "/js/referee-ghareeb.js";
 import { initFib, renderFib } from "/js/referee-fib.js";
 import { initDraw, renderDraw, watchDraw } from "/js/referee-draw.js";
+import { keepTyping } from "/js/draw-view.js";
 import { initCodenames, renderCodenames } from "/js/referee-codenames.js";
 import { initPhotos, renderPhotos } from "/js/referee-photos.js";
 import { PHOTO_GAMES } from "/shared/photos.js";
@@ -201,6 +203,29 @@ for (const id of ["managePresets", "managePacks"]) {
 const savedPairCode = sessionStorage.getItem(`hive-pair-${room}`) || "";
 let drawFeed = null; // قناة «خربشة»، تُجهَّز مع شاشتها
 const transport = new Transport("referee", room, savedPairCode);
+let changingMode = false;
+function renderMode() {
+  const session = state?.session;
+  const restoring = session?.mode === "host";
+  el("modeGate").classList.toggle("is-open", !!session && (session.mode !== "referee" || changingMode));
+  el("chooseHost").disabled = !restoring && !session?.canSwitch;
+  el("cancelMode").hidden = !changingMode;
+  el("chooseReferee").hidden = el("refHint").hidden = restoring || changingMode;
+  el("hostHint").textContent = restoring ? "استعد إدارة السهرة من جوالك لمتابعة اللعب." : session?.canSwitch
+    ? "العب مع فريقك وأدِر السهرة من جوالك. تعرض الشاشة الألعاب المتاحة بعد اختيار النظام."
+    : "أنهوا المباريات المحفوظة من لوحة الحكم قبل الانتقال إلى نظام المضيف.";
+}
+el("changeMode").onclick = () => { changingMode = true; renderMode(); };
+el("cancelMode").onclick = () => { changingMode = false; renderMode(); };
+el("chooseHost").onclick = () => {
+  const playerId = playerIdOnThisPhone(), playerKey = playerKeyOnThisPhone();
+  if (playerId !== playerIdOnThisPhone() || playerKey !== playerKeyOnThisPhone()) {
+    el("hostHint").textContent = "اسمح بتخزين بيانات الجوال في المتصفح للمتابعة.";
+    return;
+  }
+  transport.sendRaw({ t: "chooseMode", mode: "host", playerId, playerKey });
+};
+el("chooseReferee").onclick = () => transport.sendRaw({ t: "chooseMode", mode: "referee" });
 
 const CONN = {
   online: ["ds-pill--mint", "wifi", "متصل"],
@@ -221,6 +246,8 @@ function goHome() {
   if (state) render();
 }
 function enterGame(id) {
+  // بعد إعادة تشغيل الخادم لا يبدأ الوقت بمجرد الاقتران أو عرض قائمة الألعاب.
+  if (id === "huroof" && (state.current.timer.remaining != null || state.current.buzz.elapsed != null)) act("screen", { lobby: false });
   refView = "game";
   pendingGame = state?.game === id ? null : id;
   window.scrollTo({ top: 0 });
@@ -231,7 +258,7 @@ transport.onStatus = (s) => {
   if (s === "online" && wasOnline === false) wasOnline = true;
   else if (s !== "online" && wasOnline) {
     wasOnline = false;
-    goHome(); // إعادة الاتصال تبدأ دائماً من الرئيسية
+    if (board) goHome(); // إعادة الاتصال تبدأ دائماً من الرئيسية
   }
   drawFeed?.status(s);
   const [cls, ic, text] = CONN[s] || CONN.other;
@@ -241,6 +268,7 @@ transport.onStatus = (s) => {
 };
 
 transport.onPairing = (msg) => {
+  el("modeGate").classList.remove("is-open");
   ui.pairingGate.classList.add("is-open");
   ui.pairingNote.textContent = msg.status === "locked"
     ? "محاولات كثيرة — انتظر عشر دقائق."
@@ -256,6 +284,8 @@ transport.onState = (msg) => {
   boardCfg = msg.board;
   peers = msg.peers || null;
   ui.pairingGate.classList.remove("is-open");
+  renderMode();
+  if (state.session?.mode !== "referee") return;
 
   if (!board) {
     board = createBoard(ui.board, boardCfg, {
@@ -274,7 +304,7 @@ transport.onState = (msg) => {
 const rfSfx = { round: -1, revealed: false, open: false, winner: null, verdictAt: 0, over: false };
 
 function refereeSfx(st) {
-  if (!st) return;
+  if (st?.game !== "huroof" || st.current.timer.remaining != null || st.current.buzz.elapsed != null) return;
   const c = st.current || {};
   const b = c.buzz || {};
   const round = c.round ?? 0;
@@ -340,6 +370,28 @@ document.addEventListener(
 
 transport.connect();
 
+keepTyping(ui.pairCodeInput, ui.pairingForm.querySelector("button"));
+const fitPairing = () => {
+  if (document.activeElement === ui.pairCodeInput) {
+    ui.pairingGate.dataset.typing = "";
+    ui.pairingGate.style.setProperty("--pair-height", `${window.visualViewport?.height || innerHeight}px`);
+  }
+};
+ui.pairCodeInput.addEventListener("focus", fitPairing);
+ui.pairCodeInput.addEventListener("blur", () => {
+  delete ui.pairingGate.dataset.typing;
+  ui.pairingGate.style.removeProperty("--pair-height");
+});
+(window.visualViewport || window).addEventListener("resize", fitPairing);
+ui.pairCodeInput.addEventListener("input", () => {
+  const input = ui.pairCodeInput;
+  const digits = input.value.replace(/[٠-٩۰-۹]/g, n => String(n.charCodeAt(0) & 15));
+  if (digits !== input.value) {
+    const caret = input.selectionStart;
+    input.value = digits;
+    input.setSelectionRange(caret, caret);
+  }
+});
 ui.pairingForm.addEventListener("submit", (event) => {
   event.preventDefault();
   const code = ui.pairCodeInput.value.replace(/\D/g, "");
@@ -347,6 +399,7 @@ ui.pairingForm.addEventListener("submit", (event) => {
     ui.pairingNote.textContent = "أدخل رمزًا من ستة أرقام.";
     return;
   }
+  ui.pairCodeInput.blur();
   sessionStorage.setItem(`hive-pair-${room}`, code);
   ui.pairingNote.textContent = "جارٍ التحقق…";
   transport.setPairCode(code);
@@ -897,6 +950,13 @@ async function drawPlayQrs() {
 }
 el("qrSheetClose")?.addEventListener("click", () => el("qrSheet").classList.remove("is-open"));
 transport.onMessage = (msg) => {
+  if (msg.t === "openPlayer") {
+    transport.close();
+    sessionStorage.removeItem(`hive-pair-${room}`);
+    location.replace(`/play?${new URLSearchParams({ room })}`);
+    return;
+  }
+  if (msg.t === "hostNotice") el("hostHint").textContent = msg.text;
   drawFeed?.message(msg);
   if (msg.t === "net") drawPlayQrs();
 };

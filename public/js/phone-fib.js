@@ -3,6 +3,8 @@
    ========================================================================= */
 import { layoutOptions, rankBoard, replay } from "./ds.js";
 import { FIB_ANSWER_MAX, fibNormalize } from "/shared/fib.js";
+import { pauseText, readinessIssue } from "./role-ready.js";
+import { fitWhileTyping, keepTyping } from "./draw-view.js";
 import {
   el, withIcon, banner, pill, btn, questionPanel, timerBlock, paintTimer, chipOf,
   rankEntries, teamTotals, winnerText, goalText, questionLabel,
@@ -12,10 +14,10 @@ let phone = null;
 let view = null; // { key, node, timer }
 let draft = ""; // ما يكتبه اللاعب (يبقى إن أُعيد بناء الشاشة)
 let draftFor = ""; // السؤال الذي كُتب له
-let attempt = ""; // آخر جواب أُرسل (لمعرفة إن رُفض لأنه الصحيح)
-let rejected = ""; // آخر جواب تبيّن أنه الصحيح
+let lastRejected = "";
 let lastSec = -1;
 let ticking = null;
+let resetTyping;
 
 export function initFibPhone(context) {
   phone = context;
@@ -37,8 +39,7 @@ function writeView(state, box) {
     box.appendChild(
       btn("تعديل الجواب", "ds-btn--block", () => {
         draft = f.myText;
-        attempt = "";
-        send({ t: "fibUnsubmit" });
+        send({ t: "fibUnsubmit", n: f.n });
       }, { iconName: "pen", disabled: !!f.grace || f.paused }),
     );
     return;
@@ -47,11 +48,10 @@ function writeView(state, box) {
     box.appendChild(wait("timer", "انتهى الجميع", "لم يُقدَّم جوابك — ستختار في الدور التالي."));
     return;
   }
-  const found = f.myFound;
-  if (found) {
-    box.appendChild(banner("success", "star", "هذا هو الجواب الصحيح!", "تذكّره لتختاره بعد قليل. الآن اكتب جواباً مزيفاً غيره.", true));
-  }
-  const input = el("input", `ds-input${found && draft === rejected ? " is-warn" : ""}`);
+  const rejected = f.myRejected;
+  const hint = rejected && banner("success", "star", "هذا هو الجواب الصحيح!", "تذكّره لتختاره بعد قليل. الآن اكتب جواباً مزيفاً غيره.", true);
+  if (hint) box.appendChild(hint);
+  const input = el("input", "ds-input");
   input.type = "text";
   input.maxLength = FIB_ANSWER_MAX;
   input.placeholder = "اكتب جواباً يخدعهم";
@@ -64,15 +64,26 @@ function writeView(state, box) {
     if (!fibNormalize(value)) return replay(input, "ds-shake");
     // الجواب الصحيح نفسه مرة أخرى: لا يُقبل
     if (rejected && fibNormalize(value) === fibNormalize(rejected)) return replay(input, "ds-shake");
-    attempt = value;
-    send({ t: "fibSubmit", text: value });
+    send({ t: "fibSubmit", text: value, n: f.n });
   };
-  input.addEventListener("input", () => {
+  const updateDraft = () => {
     draft = input.value;
-    input.classList.toggle("is-warn", !!rejected && draft === rejected);
-  });
-  input.addEventListener("keydown", (e) => e.key === "Enter" && submit());
-  box.append(input, btn("قدّم الجواب", "ds-btn--primary ds-btn--lg ds-btn--block", submit, { iconName: "check", disabled: f.paused }));
+    if (!hint) return;
+    const same = fibNormalize(draft) === fibNormalize(rejected);
+    input.classList.toggle("is-warn", same);
+    hint.hidden = !same;
+  };
+  input.addEventListener("input", updateDraft);
+  updateDraft();
+  const form = el("form", "ds-stack ds-stack--tight");
+  const sendButton = btn("قدّم الجواب", "ds-btn--primary", submit, { iconName: "check", disabled: f.paused });
+  keepTyping(input, sendButton);
+  form.onsubmit = e => {
+    e.preventDefault();
+    if (!sendButton.disabled) submit();
+  };
+  form.append(input, sendButton);
+  box.appendChild(form);
   box.appendChild(withIcon("p", "ds-hint", "info", "لا يُحتسب جوابك إن لم تضغط «قدّم» قبل انتهاء الوقت."));
 }
 
@@ -86,11 +97,12 @@ function voteView(state, box) {
     b.setAttribute("aria-pressed", String(f.myVote === o.id));
     b.disabled = !!f.myVote || f.paused;
     b.appendChild(el("span", "ds-option-text", o.text));
-    b.addEventListener("click", () => send({ t: "fibVote", optionId: o.id }));
+    b.addEventListener("click", () => send({ t: "fibVote", optionId: o.id, n: f.n }));
     list.appendChild(b);
   });
   layoutOptions(list);
-  box.appendChild(withIcon("p", "ds-hint", f.myVote ? "lock" : "hand", f.myVote ? "اختيارك ثابت — إن أردت تغييره اطلب من الحكم إلغاءه." : "اختر الجواب الذي تظنه صحيحاً."));
+  const submitted = state.session?.mode === "host" ? "تم تثبيت اختيارك." : "اختيارك ثابت — إن أردت تغييره اطلب من الحكم إلغاءه.";
+  box.appendChild(withIcon("p", "ds-hint", f.myVote ? "lock" : "hand", f.myVote ? submitted : "اختر الجواب الذي تظنه صحيحاً."));
   box.appendChild(list);
 }
 
@@ -140,10 +152,10 @@ function keyOf(state) {
   const f = state.fib;
   const me = myId();
   return JSON.stringify([
-    f.phase, f.n, f.question?.text, f.paused, !!f.grace, f.myText, f.myFound, f.myVote,
+    f.phase, f.n, f.question?.text, f.paused, !!f.grace, f.myText, f.myRejected, f.myVote,
     f.phase === "vote" ? f.options.map((o) => o.text) : 0,
     f.phase === "setup" ? [f.winMode, f.target, f.rounds] : 0,
-    state.players?.[me]?.team,
+    state.players?.[me]?.team, state.session?.readiness,
   ]);
 }
 
@@ -163,11 +175,20 @@ function build(state) {
     node.appendChild(next.timer);
   };
 
-  if (f.phase === "setup") node.appendChild(wait("mask", "الجواب المخادع", `${goalText(f)}. بانتظار الحكم…`));
+  const r = state.session?.readiness;
+  if (r) {
+    node.appendChild(f.paused ? wait("pause", pauseText(state)) : wait("mask", "الجواب المخادع", `${goalText(f)} · اكتب جواباً مخادعاً ثم اختر الجواب الصحيح`));
+    const issue = readinessIssue(state);
+    if (issue) node.appendChild(wait(r.issue ? "warning" : "users", issue));
+    else if (r.waiting.includes(myId())) node.appendChild(btn(f.paused ? "مستعد للاستئناف" : "مستعد", "ds-btn--primary ds-btn--lg ds-btn--block", () => send({ t: "playerReady", game: "fib", n: f.n, phase: f.phase }), { iconName: "play" }));
+    else node.appendChild(wait("timer", "بانتظار استعداد بقية اللاعبين"));
+  } else if (f.participants && !f.participants.includes(myId())) node.appendChild(wait("tv", "تابع المباراة على التلفاز"));
+  else if (f.phase === "setup") node.appendChild(wait("mask", "الجواب المخادع", `${goalText(f)}. بانتظار الحكم…`));
   else if (f.phase === "intro") {
     const box = el("div", "ds-center");
     box.append(el("span", "ds-x2 ds-x2--lg", "×2"), el("h2", "ds-title ds-title--sm", "سؤال مضاعف!"));
     node.appendChild(box);
+    timer();
   } else if (f.phase === "write") {
     head();
     timer();
@@ -183,16 +204,24 @@ function build(state) {
     voteView(state, node);
   } else if (f.phase === "reveal") {
     head();
+    timer();
     node.appendChild(questionPanel(f, true));
     revealView(state, node);
-  } else rankView(state, node);
+  } else {
+    if (f.phase === "score") timer();
+    rankView(state, node);
+  }
 
   return next;
 }
 
 function tick() {
   const state = phone?.getState?.();
-  if (!state || state.game !== "fib" || !view?.timer) return;
+  if (state?.game !== "fib" || !view?.timer || view.node.closest("[hidden]")) {
+    clearInterval(ticking);
+    ticking = null;
+    return;
+  }
   const secs = paintTimer(view.timer, state.fib, phone.remainingMs);
   if (secs !== lastSec) {
     lastSec = secs;
@@ -208,26 +237,28 @@ function tick() {
 export function renderFibPhone(state) {
   const host = document.getElementById("fibPhone");
   if (!host || !state?.fib) return;
+  resetTyping ||= fitWhileTyping(host, ".ds-cluster--timer");
   const f = state.fib;
   const question = `${f.n}:${f.question?.text || ""}`;
-  if (f.phase === "write" && draftFor !== question) {
+  if (f.phase !== "write") {
+    draftFor = draft = lastRejected = "";
+  } else if (!f.paused && draftFor !== question) {
     draftFor = question;
-    draft = attempt = rejected = "";
+    draft = f.myRejected || "";
+    lastRejected = "";
   }
-  // رفض الخادم آخر محاولة لأنها الجواب الصحيح
-  if (f.myFound && attempt && !f.myText) {
-    rejected = attempt;
-    draft = attempt;
-    attempt = "";
-    phone.sfx?.play("correct");
-    view = null;
+  // لا تنسب ردّاً قديماً إلى مسودة أحدث، حتى عند وصول حالة من لاعب آخر.
+  if (!f.paused) {
+    if (f.myRejected && f.myRejected !== lastRejected) phone.sfx?.play("correct");
+    lastRejected = f.myRejected;
   }
   if (!view || view.key !== keyOf(state) || !host.contains(view.node)) {
     const typing = document.activeElement?.matches?.("#fibPhone input");
+    resetTyping();
     view = build(state);
     host.replaceChildren(view.node);
     if (typing) host.querySelector("input")?.focus();
   }
   tick();
-  ticking ||= setInterval(tick, 200);
+  if (view.timer) ticking ||= setInterval(tick, 200);
 }

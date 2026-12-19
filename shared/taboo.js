@@ -79,6 +79,14 @@ export function createTaboo() {
     foul: null, // { reason, label } آخر مخالفة أنهت الدور
     timer: { ...IDLE },
     turn: 0, // عدد الأدوار (مفتاح تتبعه الجوالات)
+    participants: null,
+    cardNo: 0,
+    cardTime: 0,
+    trial: null,
+    failures: {},
+    verdict: "",
+    challenged: false,
+    nextAt: 0,
     winner: null,
   };
 }
@@ -89,6 +97,8 @@ export function cloneTaboo(t) {
     ...x,
     packs: [...(x.packs || [])],
     score: { ...x.score },
+    failures: { ...x.failures },
+    trial: x.trial ? { ...x.trial, votes: { ...x.trial.votes } } : null,
     skips: { ...x.skips },
     // الحالات المحفوظة قبل skipsUsed: نشتقّه من المتبقّي
     skipsUsed: x.skipsUsed
@@ -117,6 +127,22 @@ function endTurn(t, foul = null) {
   t.timer = { ...IDLE };
   t.foul = foul;
   t.phase = "turnEnd";
+  if (t.participants) t.nextAt = Date.now() + 5000;
+}
+
+function showCard(t, now) {
+  t.cardNo++;
+  t.challenged = false;
+  t.verdict = "";
+  t.cardTime = Math.max(0, t.timer.endsAt - now);
+}
+
+export function tabooVerdict(trial, now) {
+  const votes = Object.values(trial.votes);
+  const yes = votes.filter(Boolean).length;
+  const no = votes.length - yes;
+  if (now < trial.until && Math.max(yes, no) <= trial.eligible.length / 2) return null;
+  return yes === no ? "tie" : yes > no ? "foul" : "rejected";
 }
 
 function checkWin(t) {
@@ -181,6 +207,7 @@ export function applyTaboo(st, type, p = {}) {
     // بعد قراءة القوانين: الدور الأول للفريق البادئ مع شارح عشوائي
     case "tabooBegin": {
       if (t.phase !== "rules") return null;
+      t.participants = p.participants || null;
       t.turnTeam = t.startTeam || "a";
       setDescriber(t, p.describer);
       t.card = p.card || null; // بطاقة الدور الأولى: يراها الحكم فقط قبل البدء
@@ -212,6 +239,7 @@ export function applyTaboo(st, type, p = {}) {
       t.turnLog = [];
       t.foul = null;
       t.timer = startTimer(t.turnSeconds);
+      showCard(t, t.timer.endsAt - t.turnSeconds * 1000);
       t.turn += 1;
       t.phase = "turn";
       return { text: `${t.describer.name} يشرح لـ ${teamName(t.turnTeam)}`, tone: t.turnTeam, icon: "play" };
@@ -226,6 +254,7 @@ export function applyTaboo(st, type, p = {}) {
         return { text: `${teamName(t.winner)} وصل إلى ${t.target} وفاز!`, tone: "win", icon: "trophy" };
       }
       t.card = p.card || null;
+      showCard(t, p.now ?? Date.now());
       if (!t.card) endTurn(t);
       return null;
     }
@@ -240,6 +269,7 @@ export function applyTaboo(st, type, p = {}) {
       syncSkips(t);
       t.turnLog.push({ word: t.card.word, result: "skip" });
       t.card = p.card || null;
+      showCard(t, p.now ?? Date.now());
       if (!t.card) endTurn(t);
       const left = skipsLeft(t, team);
       return { text: `تخطّي — بقي لـ ${teamName(team)} ${left === Infinity ? "∞" : left}`, tone: "warn", icon: "skip" };
@@ -252,6 +282,42 @@ export function applyTaboo(st, type, p = {}) {
       t.card = p.card || null;
       if (!t.card) endTurn(t);
       return { text: "الحكم بدّل الكلمة (مجاناً)", tone: "info", icon: "swap" };
+    }
+
+    case "tabooChallenge": {
+      if (t.phase !== "turn" || !t.card || t.challenged || !t.participants || !p.eligible?.includes(p.id) ||
+          t.failures[p.id] >= 3 || !Object.hasOwn(TABOO_FOULS, p.reason) || p.now >= t.timer.endsAt) return null;
+      t.challenged = true;
+      t.trial = { eligible: p.eligible, votes: {}, by: p.id, reason: p.reason, until: p.now + 20000 };
+      t.timer = { ...IDLE, total: t.timer.total, remaining: t.timer.endsAt - p.now };
+      t.phase = "trial";
+      return null;
+    }
+    case "tabooVote": {
+      const q = t.trial;
+      if (q && q.eligible.includes(p.id) && typeof p.foul === "boolean" && !Object.hasOwn(q.votes, p.id) && p.now < q.until) q.votes[p.id] = p.foul;
+      return null;
+    }
+    case "tabooDecision": {
+      const q = t.trial;
+      if (!q) return null;
+      const result = tabooVerdict(q, p.now);
+      if (!result) return null;
+      t.trial = null;
+      t.phase = "turn";
+      if (result === "foul") return applyTaboo(st, "tabooFoul", { reason: q.reason });
+      const ms = result === "tie" ? t.cardTime : t.timer.remaining;
+      t.timer = { running: true, total: t.turnSeconds, endsAt: p.now + ms, remaining: 0 };
+      if (result === "tie") {
+        t.turnLog.push({ word: t.card.word, result: "pass" });
+        t.card = p.card;
+        showCard(t, p.now);
+        t.verdict = `تعادل · بطاقة بديلة مجاناً، عاد الوقت إلى ${Math.ceil(ms / 1000)} ث`;
+      } else {
+        t.failures[q.by] = (t.failures[q.by] || 0) + 1;
+        t.verdict = "رُفض الاعتراض · أكملوا الشرح";
+      }
+      return { text: t.verdict, tone: "info", icon: "play" };
     }
 
     // 🚫 مخالفة: ⁦-1⁩ (لا تحت الصفر) وينتهي الدور فوراً
@@ -282,7 +348,7 @@ export function applyTaboo(st, type, p = {}) {
     }
     case "tabooResume": {
       if (t.phase !== "paused") return null;
-      const ms = Math.max(1000, t.timer.remaining || 1000);
+      const ms = t.participants ? t.timer.remaining : Math.max(1000, t.timer.remaining || 1000);
       t.timer = { running: true, total: t.timer.total || t.turnSeconds, endsAt: Date.now() + ms, remaining: 0 };
       t.phase = "turn";
       return null;
@@ -291,6 +357,8 @@ export function applyTaboo(st, type, p = {}) {
     // الدور التالي: الفريق الآخر مع شارح عشوائي
     case "tabooNextTurn": {
       if (t.phase !== "turnEnd") return null;
+      t.nextAt = 0;
+      t.verdict = "";
       t.turnTeam = other(t.turnTeam || t.startTeam || "a");
       setDescriber(t, p.describer);
       t.card = p.card || null;

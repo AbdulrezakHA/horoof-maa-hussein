@@ -209,6 +209,7 @@ export function createNotice(wrap, { small = false, onEnd = null } = {}) {
   return {
     check,
     clear,
+    sync(reveals) { clear(); seen = reveals || null; },
     get flash() {
       return flash;
     },

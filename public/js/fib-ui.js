@@ -42,7 +42,7 @@ export function questionPanel(f, small = false) {
 
 /** مؤقّت المرحلة: شريط + ثوانٍ. يحدَّث بـ paintTimer(). */
 export function timerBlock() {
-  const box = el("div", "ds-cluster ds-cluster--center ds-cluster--tight");
+  const box = el("div", "ds-cluster ds-cluster--center ds-cluster--tight ds-cluster--timer");
   const secs = pill("dark", "timer", "");
   const value = el("b", null, "0");
   secs.appendChild(value);

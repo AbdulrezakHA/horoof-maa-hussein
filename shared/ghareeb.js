@@ -19,6 +19,21 @@
  *  - الدور يمشي من الجوالات: المسؤول يضغط «أجبت» ثم السائل «سألت».
  */
 
+import { answerKey } from "./answers.js";
+
+export const GHAREEB_GUESS_MAX = 80;
+export function validGhareebGuess(word) {
+  return typeof word === "string" && word.length <= GHAREEB_GUESS_MAX && !!answerKey(word);
+}
+
+// لا يجوز أن ينجح الغريب بمجرد نسخ كلمته بعد توحيد الكتابة.
+export function ghareebPairIssue(base, stranger) {
+  if (base.length > GHAREEB_GUESS_MAX) return `الحد الأقصى للكلمة الأساسية ${GHAREEB_GUESS_MAX} حرفاً`;
+  const key = answerKey(base);
+  if (!key || !answerKey(stranger)) return "اكتب حرفاً أو رقماً في كل كلمة";
+  return key === answerKey(stranger) ? "الكلمتان متطابقتان بعد توحيد الكتابة" : "";
+}
+
 /** عدد الفرص في المرحلة الأولى (لكل فريق). */
 export const GHAREEB_CHANCES = 2;
 /** أقل دور يُسمح فيه بفتح التصويت (الأدوار ١ و٢ بلا تصويت). */
@@ -70,6 +85,13 @@ export function createGhareeb() {
     finisher: null, // 'players' | 'odd' (الوضع الفردي)
     guessOpen: false, // الوضع الفردي: هل يخمّن الغريب الكلمة؟
     guessOk: null, // هل أصاب الغريب؟
+    participants: null,
+    awaiting: false,
+    paused: false,
+    until: 0,
+    remaining: 0,
+    voteSeconds: 30,
+    ballotId: 0,
   };
 }
 
@@ -101,7 +123,8 @@ export function cloneGhareeb(g) {
 
 /** لاعبو فريق (بلا الأجراس الوهمية). */
 export function teamPlayers(state, team) {
-  return Object.values(state.players || {}).filter((p) => p.team === team && !p.pseudo);
+  const ids = state.ghareeb?.participants;
+  return Object.values(state.players || {}).filter((p) => p.team === team && !p.pseudo && (!ids || ids.includes(p.id)));
 }
 
 /** الأغلبية المطلوبة = 50%+1 من عدد أعضاء الفريق. */
@@ -130,6 +153,12 @@ function drawBag(pool, ids) {
  */
 export function ghareebPickTurn(st) {
   const g = st.ghareeb || createGhareeb();
+  if (g.participants && g.mode === "ffa") {
+    const askerId = drawBag(g.bag.askers.a, g.participants);
+    const targets = g.participants.filter(id => id !== askerId);
+    const targetId = targets[Math.floor(Math.random() * targets.length)];
+    return { team: st.players[askerId].team, askerId, targetId };
+  }
   const askTeam = g.askTeam ? other(g.askTeam) : "a"; // يتبادل الفريقان
   const askers = teamPlayers(st, askTeam);
   const targets = teamPlayers(st, other(askTeam));
@@ -159,7 +188,7 @@ export function canVote(g, state, playerId) {
 
 /** من يحقّ لهم التصويت. */
 export function ghareebVoters(state, g) {
-  if (g.mode === "ffa") return Object.values(state.players || {}).filter((p) => !p.pseudo);
+  if (g.mode === "ffa" && !g.participants) return Object.values(state.players || {}).filter((p) => !p.pseudo);
   return [...teamPlayers(state, "a"), ...teamPlayers(state, "b")];
 }
 
@@ -260,6 +289,8 @@ function resolveVote(st, g) {
   if (aOut && bOut) return { winner: null, reason: "أحرق الفريقان فرصتيهما — إلى المرحلة الثانية", next: "p2" };
   if (aOut) return { winner: "b", reason: `${nameA} أحرق فرصتيه — النقطة لـ${nameB}`, next: "result" };
   if (bOut) return { winner: "a", reason: `${nameB} أحرق فرصتيه — النقطة لـ${nameA}`, next: "result" };
+  if (aTarget && bTarget) return { winner: null, reason: "أخطأ الفريقان · خسر كل فريق فرصة", next: "turn" };
+  if (aTarget || bTarget) return { winner: null, reason: `أخطأ ${aTarget ? nameA : nameB} وخسر فرصة · لم يتفق الفريق الآخر`, next: "turn" };
   return { winner: null, reason: "لم يصل أي فريق إلى الأغلبية", next: "turn" };
 }
 
@@ -312,6 +343,7 @@ const log = (text, tone = "info", icon = null) => ({ text, tone, icon });
 
 /** يحسم التصويت الجاري (المرحلة الأولى أو الثانية) وينقل اللعبة للمرحلة التالية. */
 function closeVote(st, g) {
+  g.until = 0;
   const second = g.phase === "p2";
   const result = resolveVote(st, g);
   remember(st, g, result);
@@ -320,11 +352,17 @@ function closeVote(st, g) {
   else if (result.next === "guess") {
     g.ballots = { a: {}, b: {}, all: {} };
     g.phase = "guess";
+    if (g.participants) {
+      g.awaiting = true;
+      g.remaining = g.voteSeconds * 1000;
+    }
   } else if (result.next === "p2") {
     g.p2 = true;
     g.chances = { a: 0, b: 0 };
     g.ballots = { a: {}, b: {}, all: {} };
     g.phase = "p2";
+    g.ballotId++;
+    if (g.participants) g.until = Date.now() + g.voteSeconds * 1000;
   } else {
     g.ballots = { a: {}, b: {}, all: {} };
     // نُبقي سبب الفشل ظاهراً للحكم واللاعبين حتى الدور التالي
@@ -348,6 +386,7 @@ export function applyGhareeb(st, type, p = {}) {
 
   switch (type) {
     case "ghareebConfig": {
+      if ([15, 20, 30, 45, 60].includes(Number(p.voteSeconds))) g.voteSeconds = Number(p.voteSeconds);
       if (p.mode === "teams" || p.mode === "ffa") g.mode = p.mode;
       if (Array.isArray(p.fields)) g.fields = p.fields.slice();
       return log("حُدِّثت إعدادات «في بينا غريب»", "info", "eye");
@@ -363,6 +402,8 @@ export function applyGhareeb(st, type, p = {}) {
     }
 
     case "ghareebDeal": {
+      if (p.participants && !p.word) return null;
+      g.participants = p.participants || null;
       // يمرّر الخادم الكلمات والغريب (عشوائية يجهّزها هو)
       g.word = p.word || "";
       g.fieldName = p.fieldName || "";
@@ -403,6 +444,7 @@ export function applyGhareeb(st, type, p = {}) {
       g.targetId = p.targetId || null;
       g.ballots = { a: {}, b: {}, all: {} };
       g.phase = "turn";
+      g.awaiting = !!g.participants;
       if (type === "ghareebBegin") return log("بدأت الأدوار", "info", "eye");
       return null;
     }
@@ -423,6 +465,8 @@ export function applyGhareeb(st, type, p = {}) {
       g.calledBy = { id: who.id, name: who.name, team: who.team };
       g.ballots = { a: {}, b: {}, all: {} };
       g.phase = "vote";
+      g.ballotId++;
+      if (g.participants) g.until = Date.now() + g.voteSeconds * 1000;
       return log(`${who.name} طلب بدء التصويت (الدور ${g.n})`, "warn", "target");
     }
 
@@ -477,10 +521,11 @@ export function applyGhareeb(st, type, p = {}) {
     case "ghareebGuess": {
       // الوضع الفردي: الغريب يخمّن الكلمة الأساسية (+١)
       if (!g.guessOpen) return null;
+      g.until = 0;
       g.guessOpen = false;
       const given = String(p.word || "").trim();
       const target = String(g.word || "").trim();
-      g.guessOk = !!given && (given === target || given.replace(/\s+/g, "") === target.replace(/\s+/g, ""));
+      g.guessOk = !!given && (g.participants ? !!answerKey(given) && answerKey(given) === answerKey(target) : given.replace(/\s+/g, "") === target.replace(/\s+/g, ""));
       g.phase = "result";
       g.lastResult = {
         n: g.rounds.length + 1,
@@ -495,6 +540,19 @@ export function applyGhareeb(st, type, p = {}) {
       return log(g.guessOk ? "الغريب أصاب الكلمة" : "الغريب أخطأ الكلمة", "info", "eye");
     }
 
+    case "ghareebPause": {
+      if (!g.participants || g.paused) return null;
+      g.paused = true;
+      g.remaining = Math.max(0, g.until - Date.now());
+      g.until = 0;
+      return null;
+    }
+    case "ghareebResume": {
+      if ((g.paused || g.awaiting) && ["vote", "p2", "guess"].includes(g.phase)) g.until = Date.now() + g.remaining;
+      g.paused = g.awaiting = false;
+      g.remaining = 0;
+      return null;
+    }
     case "ghareebEnd": {
       g.phase = "over";
       g.winner =
@@ -522,7 +580,7 @@ export function applyGhareeb(st, type, p = {}) {
     }
 
     case "ghareebReset": {
-      Object.assign(g, createGhareeb(), { mode: g.mode, fields: g.fields });
+      Object.assign(g, createGhareeb(), { mode: g.mode, fields: g.fields, voteSeconds: g.voteSeconds, ballotId: g.ballotId });
       return log("صُفّرت لعبة «في بينا غريب»", "warn", "eye");
     }
 

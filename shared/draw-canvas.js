@@ -52,8 +52,10 @@ export function createPainter(canvas) {
       ctx.arc(p[0], p[1], op.w / 2, 0, Math.PI * 2);
       ctx.fill();
     }
-    ctx.beginPath();
+    // ثبّت حواف كل قطعة وحدها: الدفعات تختلف بين الإصبع والبث وإعادة رسم السجل.
+    // دمج مسارات الدفعة في stroke واحدة يغيّر شفافية الوصلات بعد المزامنة.
     for (let i = Math.max(1, from); i < n; i++) {
+      ctx.beginPath();
       const ax = p[2 * i - 2], ay = p[2 * i - 1], bx = p[2 * i], by = p[2 * i + 1];
       if (i === 1) {
         ctx.moveTo(ax, ay);
@@ -63,8 +65,8 @@ export function createPainter(canvas) {
         ctx.moveTo((zx + ax) / 2, (zy + ay) / 2);
         ctx.quadraticCurveTo(ax, ay, (ax + bx) / 2, (ay + by) / 2);
       }
+      ctx.stroke();
     }
-    ctx.stroke();
   }
 
   /** آخر نصف قطعة، بعد رفع الإصبع. */

@@ -7,7 +7,9 @@
  * - لصق صفوف مباشرة من Google Sheets / Excel.
  */
 
-import { BASE_LETTERS, letterOfAnswer } from "/shared/letters.js";
+import { BASE_LETTERS, letterOfAnswer, dedupKey } from "/shared/letters.js";
+import { fitsLetter, HUROOF_ANSWER_LENGTH } from "/shared/answers.js";
+import { answerTest, previewPool } from "./answer-test.js";
 import { sfx } from "/js/sfx.js";
 import { icon, hydrateIcons, toast as dsToast } from "/js/ds.js";
 import { mountBack, readTextFile, baseName } from "/js/admin.js";
@@ -161,7 +163,8 @@ function renderSelect() {
 }
 
 async function openPreset(id) {
-  const data = await api(`/api/presets/get?id=${encodeURIComponent(id)}`);
+  const data = await api(`/api/presets/get?id=${encodeURIComponent(id)}&context=1`);
+  state.others = data.others || [];
   state.id = data.id;
   state.rows = (data.rows || []).map((r) => ({
     text: r.text || "",
@@ -172,6 +175,7 @@ async function openPreset(id) {
     seconds: r.seconds ?? "",
     hint: r.hint || "",
     category: r.category || "",
+    aliases: (r.aliases || []).join("، "), near: (r.near || []).join("، "),
   }));
   state.warnings = data.warnings || [];
   state.shown = PAGE;
@@ -365,6 +369,8 @@ function buildRow(row, i) {
   tr.appendChild(cellInput("seconds", row.seconds ?? "", "—", "pst-extra", true));
   tr.appendChild(cellInput("hint", row.hint || "", "تلميح", "pst-extra", true));
   tr.appendChild(cellInput("category", row.category || "", "فئة", "pst-extra", true));
+  tr.appendChild(cellInput("aliases", row.aliases, "بدائل بفاصلة", "pst-extra", true));
+  tr.appendChild(cellInput("near", row.near, "قريبة بفاصلة", "pst-extra", true));
 
   /* أدوات الصف */
   const tdT = document.createElement("td");
@@ -469,6 +475,11 @@ function showPreview(row) {
   el.previewLetter.textContent = letter || "؟";
   el.previewQ.textContent = row.text || "(بلا نص)";
   el.previewAText.textContent = row.answer || "";
+  const card = r => ({ ...r, answer: r.answer.trim(), letter: rowLetter(r) });
+  $("answerTest").replaceChildren(answerTest(() => card(row), current => previewPool(
+    state.others, state.rows.map(r => r === row ? current : card(r)), current,
+    q => q.answer && q.letter && dedupKey(q.text), q => !!q.text.trim() && !!q.answer && fitsLetter(q, q.letter)
+  ), HUROOF_ANSWER_LENGTH));
   el.previewA.hidden = !row.answer;
   el.preview.hidden = false;
   el.preview.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -480,6 +491,8 @@ function showPreview(row) {
 el.closePreview.addEventListener("click", () => {
   el.preview.hidden = true;
 });
+document.addEventListener("beforeApproval", e => { if (state.dirty) e.preventDefault(); });
+document.addEventListener("answerApproved", () => loadList(state.id).catch(err => toast(err.message, "bad")));
 
 /* ------------------------------------------------------------------ */
 /*  الحفظ                                                             */
@@ -687,6 +700,7 @@ el.pasteApply.addEventListener("click", async () => {
     seconds: r.seconds ?? "",
     hint: r.hint || "",
     category: r.category || "",
+    aliases: (r.aliases || []).join("، "), near: (r.near || []).join("، "),
   }));
   if (state.rows.length && !confirm(`إضافة ${mapped.length} سؤال إلى المجموعة؟ (لن تُحذف الأسئلة الحالية)`)) return;
   state.rows = mapped.concat(state.rows);

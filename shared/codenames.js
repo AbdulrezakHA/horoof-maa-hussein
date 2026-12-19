@@ -46,6 +46,9 @@ export function createCodenames() {
     reveals: 0, // عدد مرات الكشف (يمنع تأكيدين متزامنين)
     last: null, // آخر كشف: { i, ok, kind, team, by, n }
     turn: 0,
+    participants: null,
+    paused: false,
+    awaiting: false,
     history: [], // أدوار الخريطة: { team, word, count, picks: [{ word, kind }], end: pass|timeout|null }
     timer: { ...IDLE },
     winner: null,
@@ -135,7 +138,8 @@ function beginClue(c, team) {
   c.guesses = 0;
   c.votes = {};
   c.turn += 1;
-  c.timer = c.spySeconds > 0 ? startTimer(c.spySeconds) : { ...IDLE };
+  c.awaiting = !!c.participants;
+  c.timer = c.spySeconds > 0 && !c.awaiting ? startTimer(c.spySeconds) : { ...IDLE };
 }
 
 function finish(c, winner, reason) {
@@ -202,6 +206,7 @@ export function applyCodenames(st, type, p = {}) {
   const name = (k) => st.teams?.[k]?.name || (k === "a" ? "الفريق الأول" : "الفريق الثاني");
   const player = p.playerId ? st.players?.[p.playerId] : null;
   if (p.playerId && !player) return null;
+  if (player && c.participants && (c.paused || c.awaiting || !c.participants.includes(player.id))) return null;
 
   switch (type) {
     case "codenamesConfig": {
@@ -230,10 +235,12 @@ export function applyCodenames(st, type, p = {}) {
     // خريطة جديدة: الكلمات وأنواعها والفريق البادئ من الخادم
     case "codenamesNew": {
       const start = p.startTeam === "b" ? "b" : "a";
+      if (p.participants && p.spies) c.spies = p.spies;
       if (!c.spies.a || !c.spies.b || !validCards(p.cards, start)) return null;
       const keep = { clueMode: c.clueMode, spySeconds: c.spySeconds, packs: c.packs, linked: c.linked !== false, spies: c.spies, turn: c.turn, reveals: c.reveals };
       st.codenames = { ...createCodenames(), ...keep };
       const n = st.codenames;
+      n.participants = p.participants || null;
       n.cards = p.cards.map((k) => ({ word: String(k.word), kind: k.kind, open: false, by: null }));
       n.startTeam = start;
       beginClue(n, start);
@@ -242,19 +249,22 @@ export function applyCodenames(st, type, p = {}) {
 
     case "codenamesClue": {
       if (c.phase !== "clue") return null;
-      if (player && (c.clueMode !== "typed" || c.spies[c.turnTeam]?.id !== p.playerId)) return null;
+      if (player && (c.spies[c.turnTeam]?.id !== p.playerId || (c.clueMode !== "typed" && !c.participants))) return null;
+      if (c.participants && c.timer.running && Date.now() >= c.timer.endsAt) return null;
       const left = codenamesLeft(c)[c.turnTeam];
+      if (c.participants && !Number.isInteger(p.count)) return null;
       const count = Math.round(Number(p.count));
       if (!Number.isFinite(count) || count < 1 || count > left) return null;
-      let word = String(p.word || "").trim();
+      let word = c.participants && c.clueMode === "voice" ? "" : String(p.word || "").trim();
       // بالصوت: الحكم قد يكتفي بالعدد
-      if (word || player) {
+      if (word || (player && c.clueMode === "typed")) {
         if (codenamesClueError(c, word)) return null;
       }
       word = word.slice(0, 32);
       c.clue = { word, count, by: c.spies[c.turnTeam]?.name || "" };
       Object.assign(turnLog(c, c.turnTeam), { word, count });
       c.phase = "guess";
+      c.awaiting = !!c.participants;
       c.guesses = 0;
       c.votes = {};
       c.timer = { ...IDLE };
@@ -289,7 +299,8 @@ export function applyCodenames(st, type, p = {}) {
       if (c.phase !== "guess" && !(c.phase === "clue" && !player)) return null;
       if (player && (player.team !== c.turnTeam || c.spies[c.turnTeam]?.id === p.playerId || c.guesses < 1)) return null;
       const from = c.turnTeam;
-      turnLog(c, from).end = "pass";
+      turnLog(c, from).end = p.disputed ? "disputed" : "pass";
+      c.disputedTurn = p.disputed ? c.turn : null;
       beginClue(c, other(from));
       return { text: `${name(from)} أنهى دوره — الدور لـ ${name(c.turnTeam)}`, tone: "info", icon: "swap" };
     }
@@ -303,12 +314,24 @@ export function applyCodenames(st, type, p = {}) {
     }
 
     case "codenamesPause": {
+      if (c.participants && CODENAMES_ACTIVE.includes(c.phase)) {
+        c.paused = true;
+        if (c.timer.running) c.timer = { ...IDLE, total: c.timer.total, remaining: Math.max(0, c.timer.endsAt - Date.now()) };
+        return null;
+      }
       if (!c.timer.running) return null;
       c.timer = { ...IDLE, total: c.timer.total, remaining: Math.max(1000, c.timer.endsAt - Date.now()) };
       return null;
     }
 
     case "codenamesResume": {
+      if (c.participants && (c.paused || c.awaiting)) {
+        if (c.phase === "clue" && c.spySeconds) {
+          c.timer = c.awaiting ? startTimer(c.spySeconds) : { running: true, total: c.timer.total, endsAt: Date.now() + c.timer.remaining, remaining: 0 };
+        }
+        c.paused = c.awaiting = false;
+        return null;
+      }
       if (c.phase !== "clue" || c.timer.running || !c.timer.remaining) return null;
       c.timer = { running: true, total: c.timer.total, endsAt: Date.now() + c.timer.remaining, remaining: 0 };
       return null;

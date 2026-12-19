@@ -63,6 +63,7 @@ export function createFib() {
     doublesUsed: 0,
     writes: {}, // { playerId: { text, at } } — المُقدَّمة فقط
     found: {}, // { playerId: true } — من كتب الجواب الصحيح
+    rejected: {}, // آخر صيغة صحيحة مرفوضة لكل كاتب، حتى يقدّم جواباً مزيفاً
     options: [], // [{ id, text, kind: right|player|trap, authors: [] }]
     votes: {}, // { playerId: optionId }
     scores: {}, // { playerId: نقاط }
@@ -84,6 +85,7 @@ export function cloneFib(f) {
     question: src.question ? { ...src.question } : null,
     writes: Object.fromEntries(Object.entries(src.writes).map(([k, v]) => [k, { ...v }])),
     found: { ...src.found },
+    rejected: { ...src.rejected },
     options: src.options.map((o) => ({ ...o, authors: [...(o.authors || [])] })),
     votes: { ...src.votes },
     scores: { ...src.scores },
@@ -114,7 +116,15 @@ export function fibNormalize(text) {
 }
 
 export function fibCleanAnswer(text) {
-  return String(text || "").replace(/\s+/g, " ").trim().slice(0, FIB_ANSWER_MAX);
+  return typeof text === "string" && text.length <= FIB_ANSWER_MAX ? text.replace(/\s+/g, " ").trim() : "";
+}
+
+export function fibLengthIssue({ text, answer, alts = [], fakes = [] }) {
+  if (text.trim().length > 200) return "الحد الأقصى للسؤال 200 حرف";
+  if ([answer, ...alts, ...fakes].some(s => s.trim().length > FIB_ANSWER_MAX)) {
+    return `الحد الأقصى لكل جواب أو صيغة ${FIB_ANSWER_MAX} حرفاً`;
+  }
+  return "";
 }
 
 export function fibIsCorrect(question, text) {
@@ -124,7 +134,7 @@ export function fibIsCorrect(question, text) {
 }
 
 /** اللاعبون الحقيقيون (بلا أجراس الفرق القديمة). */
-export const fibPlayers = (st) => Object.values(st.players || {}).filter((p) => !p.pseudo);
+export const fibPlayers = (st) => Object.values(st.players || {}).filter((p) => !p.pseudo && (!st.fib?.participants || st.fib.participants.includes(p.id)));
 
 /** المتنافسون ونقاطهم، الأعلى أولاً: لاعبون، أو الفريقان في وضع الفرق. */
 export function fibStandings(st) {
@@ -233,14 +243,17 @@ const timeLeft = (f, now) => (f.timer.running ? Math.max(0, f.timer.endsAt - now
 
 /** بعد أن يُنهي الجميع: مهلة قصيرة ثم تنتهي المرحلة. */
 function startGrace(f, now) {
-  if (f.grace || timeLeft(f, now) <= FIB_GRACE * 1000) return;
+  if (f.grace) return;
   const remaining = timeLeft(f, now);
-  run(f, FIB_GRACE, now);
+  // اقفل الكتابة حتى عند بقاء أقل من مهلة كاملة. في التصويت لا توجد
+  // مهلة يعيدها الحكم عند إلغاء صوت إلا إن اختُصر الوقت فعلاً.
+  if (remaining > FIB_GRACE * 1000) run(f, FIB_GRACE, now);
+  else if (f.phase !== "write") return;
   f.grace = { remaining };
 }
 
 const everyone = (st, online, done) => {
-  const present = (online || []).filter((id) => st.players?.[id] && !st.players[id].pseudo);
+  const present = (online || []).filter((id) => st.players?.[id] && !st.players[id].pseudo && (!st.fib.participants || st.fib.participants.includes(id)));
   return present.length > 0 && present.every((id) => done[id]);
 };
 
@@ -256,6 +269,7 @@ function startQuestion(st, p, now) {
   f.used = p.used ? [...p.used] : [...f.used, p.question.id];
   f.writes = {};
   f.found = {};
+  f.rejected = {};
   f.options = [];
   f.votes = {};
   f.gains = {};
@@ -284,6 +298,7 @@ function startVote(f, now) {
 
 function endWrite(st, p, now) {
   const f = st.fib;
+  f.rejected = {};
   f.options = fibBuildOptions(f.question, f.writes, p.rng || Math.random);
   if (f.review) {
     f.phase = "review";
@@ -369,6 +384,7 @@ export function applyFib(st, type, p = {}) {
 
     case "fibStart": {
       if (active || !p.question) return null;
+      f.participants = Array.isArray(p.participants) ? [...p.participants] : null;
       f.n = 0;
       f.scores = {};
       f.doublesUsed = 0;
@@ -394,6 +410,7 @@ export function applyFib(st, type, p = {}) {
       f.used = p.used ? [...p.used] : [...f.used, p.question.id];
       f.writes = {};
       f.found = {};
+      f.rejected = {};
       f.paused = false;
       startWrite(f, now);
       return { text: "بُدّل السؤال", tone: "warn", icon: "swap" };
@@ -409,7 +426,7 @@ export function applyFib(st, type, p = {}) {
     case "fibResume": {
       if (!active || !f.paused) return null;
       f.paused = false;
-      if (f.timer.total) f.timer = { running: true, total: f.timer.total, endsAt: now + Math.max(1000, f.timer.remaining), remaining: 0 };
+      if (f.timer.total) f.timer = { running: true, total: f.timer.total, endsAt: now + Math.max(f.participants ? 0 : 1000, f.timer.remaining), remaining: 0 };
       return { text: "استؤنفت اللعبة", tone: "info", icon: "play" };
     }
 
@@ -419,8 +436,10 @@ export function applyFib(st, type, p = {}) {
       if (!fibNormalize(text)) return null;
       if (fibIsCorrect(f.question, text)) {
         f.found[p.playerId] = true;
+        f.rejected[p.playerId] = text;
         return { text: `${player.name} كتب الجواب الصحيح — يكتب غيره`, tone: "info", icon: "star" };
       }
+      delete f.rejected[p.playerId];
       f.writes[p.playerId] = { text, at: now };
       if (everyone(st, p.online, f.writes)) startGrace(f, now);
       return null;

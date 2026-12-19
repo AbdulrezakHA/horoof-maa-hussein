@@ -3,8 +3,9 @@
    فريق الدور يرى المعلومة وزرّين كبيرين: حقيقة / كذبة. أول جواب يصل يُحسب.
    الفريق الآخر يتابع الدور والوقت.
    ================================================================== */
-import { TRUTH_RULES } from "/shared/truth.js";
-import { $, withIcon, banner, center, btn } from "/js/draw-view.js";
+import { truthRules } from "/shared/truth.js";
+import { $, withIcon, banner, btn, cluster } from "/js/draw-view.js";
+import { pauseText, readinessIssue } from "./role-ready.js";
 
 let ctx = null; // { me, myTeam, sendRaw, sfx, getState, now }
 let root = null;
@@ -25,7 +26,7 @@ export function renderTruthPhone(st) {
   const t = st.truth;
   const team = ctx.myTeam();
   sounds(t, team);
-  const key = JSON.stringify([t.phase, t.n, t.score, t.turn, !!t.pausedAt, team, st.teams.a.name, st.teams.b.name]);
+  const key = JSON.stringify([t.phase, t.n, t.score, t.turn, !!t.pausedAt, team, st.teams.a.name, st.teams.b.name, st.session?.readiness, st.session?.pausePending, t.config.input, t.recorder]);
   if (key !== lastKey) {
     lastKey = key;
     live = draw(st, t, team);
@@ -66,48 +67,83 @@ function draw(st, t, team) {
   const name = tName(st);
   root.replaceChildren(withIcon("h1", "ds-title ds-title--sm", "question", "كذبة ولا حقيقة؟"));
   const add = (...kids) => root.append(...kids.filter(Boolean));
+  const ready = st.session?.readiness;
+  function readyControls() {
+    const issue = readinessIssue(st);
+    if (issue) return add(banner("info", ready.issue ? "warning" : "users", issue));
+    if (ready.recorder) add(banner("info", "megaphone", ready.recorder === ctx.me ? "أنت تسجّل ما يقوله فريقك" : `يسجّل الاختيار: ${st.players[ready.recorder].name}`));
+    if (ready.waiting.includes(ctx.me)) {
+      add(btn(t.pausedAt ? "مستعد للاستئناف" : "مستعد", "ds-btn--primary ds-btn--lg ds-btn--block", () => {
+        ctx.sendRaw({ t: "playerReady", game: "truth", n: t.n, phase: t.phase, assigned: ready.recorder === ctx.me });
+      }, { icon: "play" }));
+    } else add(banner("info", "timer", "بانتظار استعداد بقية اللاعبين"));
+  }
 
   if (t.phase === "setup") {
     const list = $("div", "ds-list");
-    for (const r of TRUTH_RULES) list.appendChild($("div", "ds-list-item", r));
-    add(list, banner("info", "tv", "انظر إلى التلفاز", "الحكم سيبدأ المباراة"));
+    for (const r of truthRules(t, !!ready)) list.appendChild($("div", "ds-list-item", r));
+    add(list);
+    if (ready) readyControls();
+    else add(banner("info", "tv", "انظر إلى التلفاز", "الحكم سيبدأ المباراة"));
     return null;
   }
-  add(scores(st, t));
+  if (t.phase !== "turn" || t.pausedAt) add(scores(st, t));
 
   if (t.phase === "end") {
     const mine = t.winner === team;
-    add(t.winner ? banner(mine ? "success" : "info", "trophy", `فاز ${name(t.winner)}!`, mine ? "نقطة لفريقك في السهرة" : "حظاً أوفر في اللعبة التالية") : banner("info", "trophy", "تعادل!"));
+    add(t.winner ? banner(mine ? "success" : "info", "trophy", `فاز ${name(t.winner)}!`, mine ? "نقطة لفريقك في السهرة" : "حظاً أوفر في اللعبة التالية") : banner("info", "trophy", "تعادل!"), lastBanner(t, team));
     return null;
   }
 
   if (t.phase === "handoff") {
-    add(lastBanner(t, team), banner(team === "b" ? "success" : "info", "play", `استعدّ يا ${name("b")}`, "الحكم يبدأ الدور الثاني"));
+    add(lastBanner(t, team), banner(team === "b" ? "success" : "info", "play", `استعدّ يا ${name("b")}`, ready ? "يبدأ الدور بعد استعداد الفريق" : "الحكم يبدأ الدور الثاني"));
+    if (ready && team === "b") readyControls();
     return null;
   }
 
   const mine = t.turn === team;
+  if (t.pausedAt) {
+    add(banner("info", "pause", pauseText(st)));
+    if (ready) readyControls();
+    add(lastBanner(t, team));
+    return null;
+  }
   const clock = withIcon("span", "ds-pill ds-pill--lg ds-pill--dark", "timer");
   const num = $("span", "", "—");
   clock.appendChild(num);
-  add(center(clock));
-  if (t.pausedAt) add(banner("info", "pause", "متوقفة مؤقتاً"));
+  const score = k => $("span", `ds-pill ds-pill--team ds-team-${k}`, `${name(k)} ${t.score[k]}`);
+  add(cluster("ds-cluster--center ds-cluster--tight", score("a"), clock, score("b")));
 
-  if (!mine) {
-    add(banner("info", "eye", `دور ${name(t.turn)}`, "شاهدوا التلفاز وانتظروا دوركم"), lastBanner(t, team));
-  } else {
+  if (st.session?.pausePending) add(withIcon("span", "ds-hint", "pause", "تتوقف المباراة بعد هذه المعلومة"));
+  if (t.item) {
     const panel = $("div", "ds-qpanel ds-qpanel--sm");
-    panel.appendChild($("span", "ds-qpanel-text", t.item?.text || ""));
+    panel.appendChild($("span", "ds-qpanel-text", t.item.text));
+    add(panel);
+  }
+  if (t.participants && !t.participants.includes(ctx.me)) {
+    add(banner("info", "eye", `دور ${name(t.turn)}`, "أنت تتابع هذه المباراة · يمكنك المشاركة في التالية"), lastBanner(t, team));
+  } else if (!mine) {
+    add(banner("info", "eye", `دور ${name(t.turn)}`, "انتظروا دوركم"), lastBanner(t, team));
+  } else if (t.config.input === "spoken" && t.recorder !== ctx.me) {
+    add(banner("info", "megaphone", "أجيبوا شفهياً: حقيقة أم كذبة؟", `${st.players[t.recorder]?.name || "الحكم"} يسجّل اختياركم`), lastBanner(t, team));
+  } else {
+    if (t.config.input === "spoken") add(withIcon("span", "ds-label", "megaphone", "سجّل ما قاله فريقك"));
     const n = t.n;
     const answer = (pick) => {
       yes.disabled = no.disabled = true; // حتى تصل المعلومة التالية
+      // إن لم يتغيّر السؤال (مثلاً عند نقرتين متقاربتين) لا يبقى الزرّان معطّلين.
+      setTimeout(() => {
+        if (yes.isConnected && ctx.getState()?.truth?.n === n && ctx.now() < t.until) yes.disabled = no.disabled = false;
+      }, 400);
       ctx.sendRaw({ t: "truthAnswer", pick, n });
       ctx.sfx.vibrate(30);
     };
     const off = !!t.pausedAt || !t.item;
     const yes = btn("حقيقة", "ds-btn--success ds-btn--lg ds-btn--block", () => answer(true), { icon: "check", disabled: off });
     const no = btn("كذبة", "ds-btn--danger ds-btn--lg ds-btn--block", () => answer(false), { icon: "close", disabled: off });
-    add(panel, yes, no, lastBanner(t, team));
+    const actions = $("div", "ds-duo");
+    actions.append(yes, no);
+    add(actions, lastBanner(t, team));
   }
 
   return (t1, now) => {

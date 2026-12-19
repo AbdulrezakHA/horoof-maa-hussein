@@ -13,6 +13,8 @@
  *   off · idle · arm · mine · rival · correct · rivalPoint · expired · over
  */
 import { Transport, remainingMs } from "/js/transport.js";
+import { playerIdOnThisPhone, playerKeyOnThisPhone } from "/js/player-identity.js";
+import { createHostPanel } from "/js/phone-host.js";
 import { sfx } from "/js/sfx.js";
 import { applyGameColors } from "/shared/ds-theme.js";
 import { icon, hydrateIcons, confetti, replay, ring } from "/js/ds.js";
@@ -21,9 +23,12 @@ import { initGhareebPhone, renderGhareebPhone, hideGhareebDock } from "/js/phone
 import { initFibPhone, renderFibPhone } from "/js/phone-fib.js";
 import { initDrawPhone, renderDrawPhone, hideDrawPhone } from "/js/phone-draw.js";
 import { initCodenamesPhone, renderCodenamesPhone } from "/js/phone-codenames.js";
-import { initPhotosPhone, renderPhotosPhone } from "/js/phone-photos.js";
+import { initPhotosPhone, renderPhotosPhone, hidePhotosPhone, photoFrame } from "/js/phone-photos.js";
 import { initTruthPhone, renderTruthPhone } from "/js/phone-truth.js";
 import { PHOTO_GAMES } from "/shared/photos.js";
+import { PLAYER_ICONS } from "/shared/engine.js";
+import { renderLetters } from "./host-letters.js";
+import { renderReview } from "./result-review.js";
 
 window.__appStarted = true; // انظر /js/diag.js
 
@@ -33,38 +38,6 @@ const PLAYER_MODE = location.pathname.startsWith("/play");
 const LEGACY_TEAM = params.get("team") === "b" ? "b" : "a";
 
 /* ---------------- هوية اللاعب (ثابتة على هذا الجوال) ---------------- */
-
-function playerIdOnThisPhone() {
-  const KEY = "horoof-player-id";
-  let id = "";
-  try {
-    id = localStorage.getItem(KEY) || "";
-  } catch {}
-  if (!/^[A-Za-z0-9_-]{6,40}$/.test(id)) {
-    const bytes = crypto.getRandomValues(new Uint8Array(12));
-    id = "p" + [...bytes].map((b) => b.toString(36).padStart(2, "0")).join("").slice(0, 18);
-    try {
-      localStorage.setItem(KEY, id);
-    } catch {}
-  }
-  return id;
-}
-
-/** سرّ هذا الجوال: لا يستطيع غيره الدخول بهويته. */
-function playerKeyOnThisPhone() {
-  const KEY = "horoof-player-key";
-  let key = "";
-  try {
-    key = localStorage.getItem(KEY) || "";
-  } catch {}
-  if (!key) {
-    key = [...crypto.getRandomValues(new Uint8Array(18))].map((b) => b.toString(16).padStart(2, "0")).join("");
-    try {
-      localStorage.setItem(KEY, key);
-    } catch {}
-  }
-  return key;
-}
 
 const ME = PLAYER_MODE ? playerIdOnThisPhone() : `team:${LEGACY_TEAM}`;
 
@@ -104,6 +77,7 @@ const el = {
   join: document.getElementById("joinView"),
   joinForm: document.getElementById("joinForm"),
   joinName: document.getElementById("joinName"),
+  joinIcons: document.getElementById("joinIcons"),
   joinTeams: document.getElementById("joinTeams"),
   joinNote: document.getElementById("joinNote"),
   stats: document.getElementById("myStats"),
@@ -121,6 +95,8 @@ const link = PLAYER_MODE
   ? new Transport("player", room, "", { playerId: ME, playerKey: playerKeyOnThisPhone() })
   : new Transport("buzzer", room, "", { team: LEGACY_TEAM });
 
+const hostPanel = createHostPanel(ME, link);
+
 const drawFeed = initDrawPhone({
   me: ME,
   myTeam: () => myTeam(),
@@ -132,6 +108,7 @@ const drawFeed = initDrawPhone({
 });
 
 initTabooPhone({
+  now: () => Date.now() + link.serverOffset,
   me: ME,
   myTeam: () => myTeam(),
   sendRaw: (m) => link.sendRaw(m),
@@ -141,6 +118,7 @@ initTabooPhone({
 });
 
 initGhareebPhone({
+  now: () => Date.now() + link.serverOffset,
   me: ME,
   myTeam: () => myTeam(),
   sendRaw: (m) => link.sendRaw(m),
@@ -318,12 +296,17 @@ function derive(state) {
     return { v: "off", icon: "timer", title: "جارٍ التحميل...", sub: "", note: "", body: true };
   }
   if (!state.game) {
-    return { v: "idle", icon: "gamepad", title: "بانتظار اختيار اللعبة", sub: "الحكم يختار اللعبة الآن…", note: "", body: true };
+    const session = state.session;
+    const sub = session?.hostId === ME ? "افتح إدارة السهرة لاختيار اللعبة" : session?.mode === "host" ? "المضيف يختار اللعبة الآن…" : "بانتظار منظّم السهرة…";
+    return { v: "idle", icon: "gamepad", title: "بانتظار اختيار اللعبة", sub, note: "", body: true };
   }
   const c = state.current || {};
   const b = c.buzz || {};
   const mine = myTeam();
   const answer = c.answerRevealed ? c.question?.answer || "" : "";
+  if (c.timer?.remaining != null || b.elapsed != null) {
+    return { v: "idle", icon: "pause", title: "توقّف مؤقت", sub: "بانتظار عودة الحكم إلى اللوحة", note: "", body: true };
+  }
 
   if (state.winner) {
     return {
@@ -502,6 +485,31 @@ function paint(d) {
 
 /* ---------------- شاشة الانضمام (اسم + فريق) ---------------- */
 
+let chosenIcon;
+function renderIcons() {
+  if (chosenIcon == null) {
+    let previous;
+    try { previous = localStorage.getItem("horoof-player-icon"); } catch {}
+    chosenIcon = me() ? me().avatar || "" : Object.prototype.hasOwnProperty.call(PLAYER_ICONS, previous) ? previous : "";
+  }
+  if (!el.joinIcons.childElementCount) {
+    for (const [value, label] of Object.entries({ "": "أول حرف من الاسم", ...PLAYER_ICONS })) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.value = value;
+      button.className = "ds-btn ds-btn--icon ds-btn--sm";
+      button.title = label;
+      button.setAttribute("aria-label", label);
+      if (value) button.append(icon(value));
+      button.onclick = () => { chosenIcon = value; renderIcons(); };
+      el.joinIcons.append(button);
+    }
+  }
+  el.joinIcons.firstElementChild.textContent = [...el.joinName.value.trim()][0] || "أ";
+  for (const button of el.joinIcons.children) button.setAttribute("aria-pressed", String(chosenIcon === button.value));
+}
+el.joinName?.addEventListener("input", renderIcons);
+
 function renderJoin() {
   const showJoin = PLAYER_MODE && (joining || (snap && !me()));
   show(el.join, showJoin);
@@ -530,8 +538,9 @@ function renderJoin() {
     el.joinTeams.appendChild(btn);
   }
   if (el.joinName && document.activeElement !== el.joinName && !el.joinName.value) {
-    el.joinName.value = me()?.name || localStorage.getItem("horoof-player-name") || "";
+    try { el.joinName.value = me()?.name || localStorage.getItem("horoof-player-name") || ""; } catch {}
   }
+  renderIcons();
 }
 
 el.joinForm?.addEventListener("submit", (e) => {
@@ -545,8 +554,12 @@ el.joinForm?.addEventListener("submit", (e) => {
   }
   try {
     localStorage.setItem("horoof-player-name", name);
+    localStorage.setItem("horoof-player-icon", chosenIcon || "");
   } catch {}
-  link.sendRaw({ t: "join", name, team: chosenTeam || "a" });
+  if (!link.sendRaw({ t: "join", name, team: chosenTeam || "a", avatar: chosenIcon || "" })) {
+    el.joinNote.textContent = "انتظر عودة الاتصال ثم اضغط انضمام";
+    return;
+  }
   joining = false;
   sfx.unlock();
   sfx.play("toggleOn");
@@ -560,10 +573,13 @@ el.chip?.addEventListener("click", () => {
   if (!PLAYER_MODE) return;
   joining = true;
   chosenTeam = me()?.team || chosenTeam;
+  chosenIcon = undefined;
   render();
 });
 
+const returning = document.getElementById("returning");
 function render() {
+  if (!returning.hidden) return;
   const state = st();
 
   // الألوان: من حالة اللعبة عبر محرّك الثيم، ولون الفريق بصنف على الحاوية
@@ -574,6 +590,7 @@ function render() {
   if (stageColor) document.querySelector('meta[name="theme-color"]')?.setAttribute("content", stageColor);
 
   if (el.teamName) {
+    el.chip.querySelector("use")?.setAttribute("href", `/icons.svg#${me()?.avatar || "users"}`);
     el.teamName.textContent = PLAYER_MODE
       ? me()
         ? `${me().name} · ${teamName(myTeam())}`
@@ -586,72 +603,39 @@ function render() {
     if (m) el.stats.textContent = `نقاطك ${m.score} · ضغطاتك ${m.buzzes}${m.fastest != null ? ` · أسرع ضغطة ${(m.fastest / 1000).toFixed(2)}ث` : ""}`;
   }
 
+  if (state?.session?.locked && me()) joining = false;
+  el.chip.disabled = !link.ready || !!state?.session?.locked;
   renderJoin();
+  hostPanel.render(snap, joining);
+  renderReview(me() ? state?.session?.review : null, link);
 
-  // اللعبة الحالية: «الكلمة الممنوعة» و«في بينا غريب» لهما واجهتهما الخاصة على الجوال
+  // قد يفتح الحكم لعبة أخرى مباشرةً من لوحته دون المرور بقائمة التلفاز.
+  // أخفِ كل الطبقات السابقة وأوقف أدواتها قبل تسليم العرض للعبة الحالية.
   const game = state?.game || null;
-  const inJoin = el.join && !el.join.hidden;
-  const truthOn = game === "truth" && !inJoin && joined();
-  show(el.truth, truthOn);
-  const drawOn = game === "draw" && !inJoin && joined();
-  show(el.draw, drawOn);
-  el.app.classList.toggle("ds-phone--draw", drawOn);
-  if (!drawOn) hideDrawPhone();
-  const tabooOn = game === "taboo" && !inJoin && joined();
-  show(el.taboo, tabooOn);
-  if (drawOn) {
-    // أقسام الألعاب الأخرى تُخفى قبل العودة
-    for (const other of [el.stage, el.stats, el.taboo, el.ghareeb, el.fib]) show(other, false);
-    hideGhareebDock();
-    renderDrawPhone(state);
-    return;
-  }
-  if (tabooOn) {
+  const playing = el.join?.hidden && joined();
+  const letters = document.getElementById("hostLetters");
+  const panels = {
+    draw: [el.draw, renderDrawPhone], taboo: [el.taboo, renderTabooPhone],
+    ghareeb: [el.ghareeb, renderGhareebPhone], fib: [el.fib, renderFibPhone],
+    codenames: [el.codenames, renderCodenamesPhone], truth: [el.truth, renderTruthPhone],
+    photos: [el.photos, renderPhotosPhone],
+    huroof: [letters, () => renderLetters(letters, state, { me: ME, myTeam, sendRaw: m => link.sendRaw(m), now: () => Date.now() + link.serverOffset })],
+  };
+  const active = playing && (game !== "huroof" || state.session?.mode === "host") && panels[PHOTO_GAMES[game] ? "photos" : game];
+  for (const panel of Object.values(panels)) show(panel[0], panel === active);
+  el.app.classList.toggle("ds-phone--draw", active === panels.draw);
+  el.app.toggleAttribute("data-letters", active === panels.huroof);
+  el.app.toggleAttribute("data-fact", active === panels.truth && state.truth.phase === "turn" && !state.truth.pausedAt);
+  el.app.toggleAttribute("data-taboo", active === panels.taboo && !!state.taboo.participants && ["turn", "trial"].includes(state.taboo.phase));
+  if (active !== panels.draw) hideDrawPhone();
+  if (active !== panels.photos) hidePhotosPhone();
+  if (active !== panels.ghareeb) hideGhareebDock();
+  if (active) {
     show(el.stage, false);
-    renderTabooPhone(state);
-    return;
-  }
-
-  const ghareebOn = game === "ghareeb" && !inJoin && joined();
-  show(el.ghareeb, ghareebOn);
-  if (!ghareebOn) hideGhareebDock();
-  if (ghareebOn) {
-    show(el.stage, false);
-    renderGhareebPhone(state);
-    return;
-  }
-
-  const fibOn = game === "fib" && !inJoin && joined();
-  show(el.fib, fibOn);
-  if (fibOn) {
-    show(el.stage, false);
-    if (el.stats) show(el.stats, false);
-    renderFibPhone(state);
-    return;
-  }
-
-  const codenamesOn = game === "codenames" && !inJoin && joined();
-  show(el.codenames, codenamesOn);
-  if (codenamesOn) {
-    show(el.stage, false);
-    if (el.stats) show(el.stats, false);
-    renderCodenamesPhone(state);
-    return;
-  }
-
-  const photosOn = !!PHOTO_GAMES[game] && !inJoin && joined();
-  show(el.photos, photosOn);
-  if (photosOn) {
-    show(el.stage, false);
-    if (el.stats) show(el.stats, false);
-    renderPhotosPhone(state);
-    return;
-  }
-
-  if (truthOn) {
-    show(el.stage, false);
-    if (el.stats) show(el.stats, false);
-    renderTruthPhone(state);
+    show(el.stats, false);
+    stopClock();
+    clockEndsAt = 0;
+    active[1](state);
     return;
   }
 
@@ -686,6 +670,7 @@ function transitions(state) {
   if (!state || state.game !== "huroof") return;
   const c = state.current || {};
   const b = c.buzz || {};
+  if (c.timer?.remaining != null || b.elapsed != null) return;
 
   const round = c.round ?? 0;
   if (seen.round !== round) {
@@ -811,7 +796,19 @@ const STATUS = {
   offline: { cls: "closed", text: "غير متصل", icon: "warning" },
 };
 
+let mutedBeforeDisconnect;
 link.onStatus = (status) => {
+  if (status === "offline") {
+    // لا تُظهر سر الدور أو أزرار الإدارة من لقطة قديمة أثناء إعادة الاتصال.
+    el.app.hidden = true;
+    returning.hidden = false;
+    hideGhareebDock();
+    hideDrawPhone(); // يغلق أيضاً تأكيد المسح ولوحة الألوان خارج #app
+    hidePhotosPhone();
+    stopClock();
+    mutedBeforeDisconnect ??= sfx.muted;
+    sfx.setMuted(true, { persist: false });
+  }
   const s = STATUS[status] || STATUS.connecting;
   if (el.conn) el.conn.dataset.status = s.cls;
   if (el.connText) el.connText.textContent = s.text;
@@ -823,6 +820,12 @@ link.onStatus = (status) => {
 
 link.onState = (msg) => {
   snap = msg;
+  if (mutedBeforeDisconnect != null) {
+    sfx.setMuted(mutedBeforeDisconnect, { persist: false });
+    mutedBeforeDisconnect = undefined;
+  }
+  returning.hidden = true;
+  el.app.hidden = false;
   if (msg.state?.current?.buzz?.player) {
     sent = false;
     clearTimeout(sentGuard);
@@ -839,6 +842,17 @@ link.onBuzzed = () => {
 
 // الحكم أخرج هذا اللاعب: نعود لشاشة الانضمام
 link.onMessage = (msg) => {
+  if (msg.t === "pictureFrame") return photoFrame(msg);
+  if (msg.t === "openReferee") {
+    sessionStorage.setItem(`hive-pair-${room}`, msg.code);
+    link.close();
+    location.replace(`/referee?${new URLSearchParams({ room })}`);
+    return;
+  }
+  if (msg.t === "hostNotice") {
+    if (!me()) el.joinNote.textContent = msg.text;
+    else hostPanel.notice(msg.text);
+  }
   drawFeed.message(msg);
   if (msg.t === "adopt" && /^[A-Za-z0-9_-]{6,40}$/.test(msg.playerId || "")) {
     // لاعب بنفس الاسم موجود (دخل سابقاً من الطريق الآخر): نعود إليه بنفس فريقه ونقاطه

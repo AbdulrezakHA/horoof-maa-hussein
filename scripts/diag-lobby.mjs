@@ -6,13 +6,14 @@ const PORT = process.argv[2] || 3000;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-function connect(role, room = "main") {
+function connect(role, room = "main", pairCode) {
   return new Promise((resolve, reject) => {
     const ws = new WebSocket(`ws://127.0.0.1:${PORT}/ws?room=${room}`);
     ws.msgs = [];
     ws.onmessage = (e) => ws.msgs.push(JSON.parse(e.data));
     ws.onopen = () => {
-      ws.send(JSON.stringify({ t: "hello", role, room }));
+      ws.send(JSON.stringify({ t: "hello", role, room, pairCode }));
+      if (role === "referee") ws.send(JSON.stringify({ t: "chooseMode", mode: "referee" }));
       resolve(ws);
     };
     ws.onerror = reject;
@@ -55,7 +56,7 @@ async function main() {
   }
 
   // الاتصال بحكم
-  const ref = await connect("referee");
+  const ref = await connect("referee", "main", last.pairing.code);
   await sleep(800);
   const after = screen.msgs[screen.msgs.length - 1];
   console.log(`  بعد اتصال الحكم: peers=${JSON.stringify(after.peers)}`);

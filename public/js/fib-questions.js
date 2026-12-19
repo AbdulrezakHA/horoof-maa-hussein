@@ -4,7 +4,7 @@
  */
 import { icon, hydrateIcons, toast } from "/js/ds.js";
 import { mountBack, readTextFile, baseName, downloadText, parseColumns } from "/js/admin.js";
-import { fibNormalize, FIB_ANSWER_MAX } from "/shared/fib.js";
+import { fibNormalize, fibLengthIssue } from "/shared/fib.js";
 
 const FAKES = 6;
 const $ = (id) => document.getElementById(id);
@@ -39,8 +39,8 @@ const toCells = (q) => [q.text, q.answer, ...q.fakes, q.hard ? "صعب" : "", al
 /** صف ملصوق ← سؤال. */
 const fromCells = (c) => ({
   text: c[0] || "",
-  answer: (c[1] || "").slice(0, FIB_ANSWER_MAX),
-  fakes: Array.from({ length: FAKES }, (_, i) => (c[2 + i] || "").slice(0, FIB_ANSWER_MAX)),
+  answer: c[1] || "",
+  fakes: Array.from({ length: FAKES }, (_, i) => c[2 + i] || ""),
   hard: /^(صعب|hard|1)$/i.test(c[2 + FAKES] || ""),
   alts: c[3 + FAKES] || "",
 });
@@ -57,9 +57,12 @@ function problems(items) {
     const key = fibNormalize(q.text);
     if (!key) return { error: "ينقصه نص السؤال" };
     if (!fibNormalize(q.answer)) return { error: "ينقصه الجواب الصحيح" };
+    const alts = altList(q);
+    const issue = fibLengthIssue({ ...q, alts });
+    if (issue) return { error: issue };
     if (seen.has(key)) return { error: "سؤال مكرّر" };
     seen.add(key);
-    const taken = new Set([q.answer, ...altList(q)].map(fibNormalize));
+    const taken = new Set([q.answer, ...alts].map(fibNormalize));
     let good = 0;
     let clash = "";
     for (const f of q.fakes) {
@@ -150,11 +153,10 @@ function renderPicker() {
 
 /* ------------------------------ الأسئلة ------------------------------ */
 
-function field(label, value, onInput, max) {
+function field(label, value, onInput) {
   const box = node("label", "ds-field");
   const input = node("input", "ds-input");
   input.value = value;
-  if (max) input.maxLength = max;
   input.addEventListener("input", () => {
     onInput(input.value);
     setDirty(true);
@@ -175,7 +177,7 @@ function card(q) {
   const body = node("div", "ds-stack ds-stack--tight");
   const note = node("p", "ds-hint ds-hint--error");
   const fakes = node("div", "ds-grid ds-grid--2");
-  q.fakes.forEach((value, i) => fakes.appendChild(field(`مزيف ${i + 1}`, value, (v) => (q.fakes[i] = v), FIB_ANSWER_MAX)));
+  q.fakes.forEach((value, i) => fakes.appendChild(field(`مزيف ${i + 1}`, value, (v) => (q.fakes[i] = v))));
   const hard = node("input", "ds-switch");
   hard.type = "checkbox";
   hard.checked = q.hard;
@@ -190,8 +192,8 @@ function card(q) {
     field("السؤال", q.text, (v) => {
       q.text = v;
       title.textContent = v || "سؤال جديد";
-    }, 200),
-    field("الجواب الصحيح", q.answer, (v) => (q.answer = v), FIB_ANSWER_MAX),
+    }),
+    field("الجواب الصحيح", q.answer, (v) => (q.answer = v)),
     fakes,
     field("صيغ أخرى مقبولة (تفصلها /)", q.alts, (v) => (q.alts = v)),
     hardRow,

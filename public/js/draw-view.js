@@ -112,6 +112,34 @@ export function drawTime(d, remainingMs) {
   return { secs: Math.max(0, Math.ceil(ms / 1000)), frac: Math.max(0, Math.min(1, ms / 1000 / total)) };
 }
 
+// إبقاء التركيز في الحقل يمنع تمدّد الرسم أو الصورة وتحريك الزر قبل اكتمال النقرة.
+export function keepTyping(input, submit) {
+  submit.addEventListener("mousedown", e => {
+    if (e.button === 0 && document.activeElement === input) e.preventDefault();
+  });
+}
+
+/** اعتمد المساحة الظاهرة فوق لوحة المفاتيح، حتى لو بقي ارتفاع الصفحة ثابتاً. */
+export function fitWhileTyping(root, selector, ratio) {
+  const reset = () => {
+    delete root.dataset.typing;
+    root.style.removeProperty("--typing-width");
+  };
+  const fit = () => {
+    const field = document.activeElement;
+    if (!root.contains(field) || !field.matches("form input")) return;
+    const anchor = root.querySelector(selector);
+    const height = window.visualViewport?.height || innerHeight;
+    root.dataset.typing = "";
+    if (ratio) root.style.setProperty("--typing-width", `${height * ratio}px`);
+    (anchor || field).scrollIntoView({ block: anchor ? "start" : "center" });
+  };
+  root.addEventListener("focusin", () => requestAnimationFrame(fit));
+  root.addEventListener("focusout", reset);
+  (window.visualViewport || window).addEventListener("resize", fit);
+  return reset;
+}
+
 export function timebar() {
   const bar = $("div", "ds-timebar");
   bar.appendChild($("div", "ds-timebar-fill"));

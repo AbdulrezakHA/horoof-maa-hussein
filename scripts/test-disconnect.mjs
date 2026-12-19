@@ -11,11 +11,18 @@ const state = async () => {
   return j.peers;
 };
 
-function connect(role) {
+function connect(role, pairCode) {
   return new Promise((resolve, reject) => {
     const ws = new WebSocket(`ws://127.0.0.1:${PORT}/ws?room=main`);
     ws.onopen = () => {
-      ws.send(JSON.stringify({ t: "hello", role, room: "main" }));
+      ws.send(JSON.stringify({ t: "hello", role, room: "main", pairCode }));
+      if (role === "referee") ws.send(JSON.stringify({ t: "chooseMode", mode: "referee" }));
+    };
+    ws.onmessage = e => {
+      const msg = JSON.parse(e.data);
+      if (msg.t === "pairing") reject(new Error(msg.status));
+      if (msg.t !== "state" || (role === "referee" && msg.state.session.mode !== "referee")) return;
+      ws.code = msg.pairing.code;
       resolve(ws);
     };
     ws.onerror = reject;
@@ -32,11 +39,12 @@ const check = (label, cond, extra = "") => {
 async function main() {
   console.log("\n▸ اختبار قطع الاتصال\n");
 
+  const tv = await connect("screen");
   const base = await state();
   console.log(`  الحالة الابتدائية: ${JSON.stringify(base)}\n`);
 
   // 1) إغلاق مباشر
-  const a = await connect("referee");
+  const a = await connect("referee", tv.code);
   await sleep(400);
   let p = await state();
   check("اتصال حكم يزيد العدّاد", p.referee === base.referee + 1, `referee=${p.referee}`);
@@ -47,7 +55,7 @@ async function main() {
   check("إغلاق الحكم ينقص العدّاد", p.referee === base.referee, `referee=${p.referee}`);
 
   // 2) إغلاق مفاجئ (بلا مصافحة) — kill
-  const b = await connect("referee");
+  const b = await connect("referee", tv.code);
   await sleep(400);
   p = await state();
   check("حكم ثانٍ اتصل", p.referee === base.referee + 1, `referee=${p.referee}`);
@@ -71,6 +79,7 @@ async function main() {
   await sleep(1200);
   p = await state();
   check("بعد قطعه لا تتغير الأعداد", p.referee === base.referee, JSON.stringify(p));
+  tv.close();
 
   console.log("");
   if (fails === 0) {

@@ -14,7 +14,8 @@ import path from "node:path";
 import zlib from "node:zlib";
 import { spawn, execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { APP_ID, REPO, BUNDLE_NAME, MAX_DOWNLOAD, LEGACY_MAX_DOWNLOAD, isShippable, sha256, currentVersion } from "../server/updater.js";
+import { releaseFiles } from "./release-files.mjs";
+import { APP_ID, REPO, BUNDLE_NAME, MAX_DOWNLOAD, LEGACY_MAX_DOWNLOAD, sha256, currentVersion } from "../server/updater.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DIST = path.join(ROOT, "dist");
@@ -43,18 +44,10 @@ if (publish) {
   if (git("ls-remote", "--tags", "origin", tag)) fail(`الإصدار ${tag} منشور — ارفع الرقم في package.json`);
 }
 
-/* ---------------- 1) الملفات: المتتبَّعة في git وحدها ---------------- */
-const tracked = git("ls-files", "-z").split("\0").filter(Boolean);
-const files = tracked.filter((rel) => isShippable(rel) && fs.existsSync(path.join(ROOT, rel)));
+/* ---------------- 1) ملفات التوزيع ---------------- */
+const { files, read: shipped } = releaseFiles(ROOT, { publish });
 const bundle = { app: APP_ID, version, files: {} };
 const manifest = { version, files: {} };
-/** نهايات أسطر ثابتة أياً كانت نسخة العمل، كي لا يبدو ملف أسئلة متغيّراً وهو لم يتغيّر. */
-function shipped(rel) {
-  const buf = fs.readFileSync(path.join(ROOT, rel));
-  if (!/\.(js|mjs|json|html|css|svg|tsv|txt|md|ps1)$/i.test(rel)) return buf;
-  const text = buf.toString("utf8").replace(/\r\n/g, "\n");
-  return Buffer.from(rel.endsWith(".ps1") ? text.replace(/\n/g, "\r\n") : text, "utf8");
-}
 for (const rel of files) {
   const buf = shipped(rel);
   bundle.files[rel] = buf.toString("base64");

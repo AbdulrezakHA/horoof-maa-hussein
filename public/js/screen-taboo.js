@@ -4,8 +4,9 @@
    فقط اسم الشارح والموضوع والعدّاد والنتيجة. بعد انتهاء الدور تُكشف كلماته.
    كل العناصر من مكتبة نظام التصميم (ds-*)، والرموز من /icons.svg.
    ================================================================== */
-import { skipsLeft, skipsRule, UNLIMITED } from "/shared/taboo.js";
-import { icon, ring } from "/js/ds.js";
+import { skipsLeft, skipsRule, UNLIMITED, TABOO_FOULS } from "/shared/taboo.js";
+import { roleReady, deadlinePill } from "./role-ready.js";
+import { icon, ring, fitInside } from "/js/ds.js";
 
 let ctx = null; // { sfx, remainingMs, getState, confetti(color) }
 let root = null;
@@ -98,15 +99,25 @@ function chips(log) {
   return wrap;
 }
 
+export function hideTabooScreen() {
+  root.querySelector(".ds-fit")?.dsFit?.disconnect();
+  stopRules();
+  clearInterval(tick);
+  tick = null;
+  lastKey = "";
+}
+
 /** يرسم شاشة اللعبة (فقط عند تغيّر ما يُعرض — العدّاد يتحدّث وحده). */
 export function renderTabooScreen(st) {
   if (!root || !st) return;
   const t = st.taboo;
   sounds(st);
-  const key = JSON.stringify([t.phase, t.score, t.skips, t.skipsPerGame, t.turnTeam, t.describer?.id, t.card?.id, t.turnLog.length, t.foul, t.winner, st.teams, t.target]);
+  const key = JSON.stringify([t.phase, t.nextAt, t.score, t.skips, t.skipsPerGame, t.turnTeam, t.describer?.id, t.card?.id, t.turnLog.length, t.foul, t.winner, st.teams, t.target, st.session?.readiness, t.trial, t.verdict]);
   if (key !== lastKey) {
     lastKey = key;
+    root.querySelector(".ds-fit")?.dsFit?.disconnect();
     draw(st);
+    fitInside(root.querySelector(".ds-fit"));
   }
   updateClock(st);
 }
@@ -155,10 +166,24 @@ function draw(st) {
   top.append(teamBox(st, "a"), withIcon("span", "ds-pill ds-pill--lg", "target", `الهدف ${t.target}`), teamBox(st, "b"));
   root.appendChild(top);
 
-  const main = $("div", "ds-center ds-tvmain");
-  root.appendChild(main);
+  const body = $("div", "ds-tvbody");
+  const main = $("div", "ds-fit");
+  body.appendChild(main);
+  root.appendChild(body);
   const title = (text, iconName) => withIcon("h1", "ds-title", iconName, text);
   const dim = (text) => $("p", "ds-text ds-text--dim", text);
+  if (st.session?.readiness?.game === "taboo") {
+    if (t.phase === "rules") main.append(title("الكلمة الممنوعة", "hush"), dim("اقرؤوا القوانين على الجوال قبل الاستعداد"));
+    main.append(roleReady(st));
+    return;
+  }
+  if (t.trial) {
+    const q = t.trial;
+    main.append(title("محاكمة الكلمة الممنوعة", "judge"), dim(TABOO_FOULS[q.reason]), deadlinePill(q.until, ctx.now),
+      dim(`ناقشوا وصوّتوا سرّاً · صوّت ${q.count} من ${q.total} · الشارح لا يصوّت`));
+    return;
+  }
+  if (t.verdict) main.append(banner("info", "judge", t.verdict));
 
   if (t.phase === "setup") {
     main.append(title("الكلمة الممنوعة", "hush"), dim("بانتظار الحكم لبدء اللعبة…"));
@@ -209,6 +234,7 @@ function draw(st) {
     if (t.foul) main.append(banner("danger", "ban", `ممنوع! ${t.foul.label} — ⁦-1⁩`));
     const got = t.turnLog.filter((l) => l.result === "right").length;
     main.append(title(`انتهى دور ${tName(t.turnTeam)}: +${got}`), chips(t.turnLog), dim(`التالي: ${tName(t.turnTeam === "a" ? "b" : "a")}`));
+    if (t.nextAt) main.append(deadlinePill(t.nextAt, ctx.now));
   }
 
   if (t.phase === "over") {
@@ -227,14 +253,14 @@ function banner(tone, iconName, text) {
 }
 
 function updateClock(st) {
-  const t = st.taboo;
-  const live = st.game === "taboo" && t.phase === "turn";
+  const t = st?.game === "taboo" && st.taboo;
+  const live = t && t.phase === "turn";
   if (live && !tick) tick = setInterval(() => updateClock(ctx.getState()), 200);
   else if (!live && tick) {
     clearInterval(tick);
     tick = null;
   }
-  if (!clockRing) return;
+  if (!t || !clockRing) return;
   const ms = t.phase === "paused" ? t.timer.remaining : ctx.remainingMs(t.timer);
   const total = Math.max(1, t.timer.total || t.turnSeconds);
   const secs = Math.max(0, Math.ceil((ms || 0) / 1000));

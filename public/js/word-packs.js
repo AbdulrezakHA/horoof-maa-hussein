@@ -77,7 +77,8 @@ export function initWordPacks(game) {
   }
 
   async function open(id) {
-    const data = await api(`/get?id=${encodeURIComponent(id)}`);
+    const data = await api(`/get?id=${encodeURIComponent(id)}${game.test ? "&context=1" : ""}`);
+    state.others = data.others || [];
     show(id, data.icon, game.toRows(data));
     await loadList();
     $("editor").scrollIntoView({ behavior: "smooth", block: "start" });
@@ -145,6 +146,7 @@ export function initWordPacks(game) {
     const note = document.createElement("p");
     note.className = "ds-hint ds-hint--error";
     first.append(input(row, 0, game.columns[0]), note);
+    if (game.test) first.append(game.test(row, state.rows, () => state.others || [], () => $("name").value.trim()));
 
     if (game.slots) {
       const cell = tr.insertCell();
@@ -275,8 +277,12 @@ export function initWordPacks(game) {
     }
   });
 
-  $("newBtn").addEventListener("click", () => {
+  $("newBtn").addEventListener("click", async () => {
     if (!leaveOk()) return;
+    if (game.test) {
+      try { state.others = (await api("/get?context=1")).others; }
+      catch (err) { return fail(err); }
+    }
     show(null, "shapes", [blank(), blank(), blank()]);
     loadList().catch(fail);
     $("name").focus();
@@ -328,7 +334,7 @@ export function initWordPacks(game) {
   $("exportBtn").addEventListener("click", () => {
     const rows = state.rows.filter((r) => !isEmpty(r));
     if (!rows.length) return toast("لا يوجد ما يُصدَّر", "warning");
-    const lines = rows.map((r) => (game.slots ? r.filter((c, i) => !i || c.trim()) : r).map((c) => c.trim()).join("\t"));
+    const lines = rows.map((r) => (game.slots ? r.filter((c, i) => !i || c.trim()) : game.exportRow?.(r) || r).map((c) => c.trim()).join("\t"));
     downloadText(`${$("name").value.trim() || game.noun}.tsv`, [`# أيقونة: ${state.icon}`, ...lines].join("\n") + "\n");
   });
 
@@ -372,6 +378,10 @@ export function initWordPacks(game) {
     toast(`أُضيف ${pasted.length} صف — اضغط «حفظ»`, "check");
   });
 
+  if (game.test) {
+    document.addEventListener("beforeApproval", e => { if (state.dirty) e.preventDefault(); });
+    document.addEventListener("answerApproved", () => (state.id ? open(state.id) : loadList()).catch(fail));
+  }
   window.addEventListener("beforeunload", (e) => {
     if (!state.dirty) return;
     e.preventDefault();

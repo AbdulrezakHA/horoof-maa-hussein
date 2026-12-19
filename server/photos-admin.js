@@ -7,6 +7,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
+import { answerKey, photoForms } from "../shared/answers.js";
+import { PHOTO_ANSWER_LENGTH } from "../shared/photos.js";
 
 export const PHOTO_DIFFICULTIES = ["سهل", "متوسط", "صعب"];
 const AUDIENCES = ["general", "enthusiast"];
@@ -98,28 +100,32 @@ export function createPhotosAdmin(dir) {
     /** جواب جديد (بلا id) أو تعديل نصوصه. */
     save(p) {
       const list = read();
-      const answer = text(p.answer, 60) || fail("اكتب الجواب");
+      const answer = text(p.answer, PHOTO_ANSWER_LENGTH + 1) || fail("اكتب الجواب");
       const category = text(p.category, 40) || fail("اختر القسم أو اكتب قسماً جديداً");
       const difficulty = PHOTO_DIFFICULTIES.includes(p.difficulty) ? p.difficulty : "متوسط";
-      const aliases = [...new Set((Array.isArray(p.aliases) ? p.aliases : String(p.aliases || "").split(/[،,]/)).map((x) => text(x, 60)).filter(Boolean))]
-        .filter((x) => photoAnswerKey(x) !== photoAnswerKey(answer))
-        .slice(0, 20);
       const entry = p.id ? find(list, p.id) : null;
+      const aliases = photoForms(p.aliases).filter(x => x !== answer);
+      const near = photoForms(p.near ?? entry?.near);
+      if ([answer, ...aliases, ...near].some(x => x.length > PHOTO_ANSWER_LENGTH)) {
+        fail(`كل اسم أو صيغة يجب ألا يتجاوز ${PHOTO_ANSWER_LENGTH} حرفاً ليتسع له حقل اللاعب`);
+      }
+      const accepted = new Set([answer, ...aliases].map(answerKey));
+      if (near.some(x => accepted.has(answerKey(x)))) fail("لا تضع الصيغة نفسها ضمن الإجابات المقبولة والقريبة");
       for (const other of list) {
         if (other === entry) continue;
-        const keys = new Set([other.answer, ...(other.aliases || [])].map(photoAnswerKey));
-        const clash = [answer, ...aliases].find((x) => keys.has(photoAnswerKey(x)));
+        const keys = new Set([other.answer, ...(other.aliases || [])].map(answerKey));
+        const clash = [answer, ...aliases].find(x => keys.has(answerKey(x)) && ![entry?.answer, ...(entry?.aliases || [])].includes(x));
         if (clash) fail(`«${clash}» موجود في جواب «${other.answer}» — افتحه وأضف الصورة له`);
       }
       const fields = { answer, aliases, category, family: text(p.family, 40) || list.find((a) => a !== entry && a.category === category)?.family || (entry?.category === category ? entry.family : "") || category, prompt: text(p.prompt, 120), difficulty };
       if (entry) {
-        Object.assign(entry, fields);
+        Object.assign(entry, fields, { near });
         write(list);
         return entry;
       }
       let id = `u${crypto.createHash("sha1").update(photoAnswerKey(answer)).digest("hex").slice(0, 8)}`;
       while (list.some((a) => a.id === id)) id = `u${crypto.randomBytes(4).toString("hex")}`;
-      const created = { id, family: fields.family, category, answer, aliases, prompt: fields.prompt, difficulty, variants: [] };
+      const created = { id, family: fields.family, category, answer, aliases, near, prompt: fields.prompt, difficulty, variants: [] };
       list.push(created);
       write(list);
       return created;

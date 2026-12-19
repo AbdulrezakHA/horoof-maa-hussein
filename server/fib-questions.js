@@ -13,7 +13,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { ROOT_DIR, safeId } from "./presets.js";
 import { validIcon } from "./ghareeb-words.js";
-import { fibNormalize, FIB_ANSWER_MAX } from "../shared/fib.js";
+import { fibNormalize, fibLengthIssue } from "../shared/fib.js";
 
 export const FIB_DIR = path.join(ROOT_DIR, "presets", "الجواب_المخادع");
 export const FIB_FAKES = 6;
@@ -25,18 +25,17 @@ function ensureDir() {
 }
 
 const clean = (v) => String(v ?? "").replace(/\s+/g, " ").trim();
-const answerOf = (v) => clean(v).slice(0, FIB_ANSWER_MAX);
 
 /** ينظّف سؤالاً، ويعيد { question } أو { error }. */
 function readQuestion(raw) {
-  const text = clean(raw.text).slice(0, 200);
-  const answer = answerOf(raw.answer);
+  const text = clean(raw.text);
+  const answer = clean(raw.answer);
   if (!text) return { error: "سؤال بلا نص" };
   if (!fibNormalize(answer)) return { error: `«${text}» بلا جواب` };
-  const alts = (Array.isArray(raw.alts) ? raw.alts : []).map(answerOf).filter(Boolean).slice(0, 10);
+  const alts = (Array.isArray(raw.alts) ? raw.alts : []).map(clean).filter(Boolean);
   const taken = new Set([answer, ...alts].map(fibNormalize));
   const fakes = [];
-  for (const f of (Array.isArray(raw.fakes) ? raw.fakes : []).map(answerOf)) {
+  for (const f of (Array.isArray(raw.fakes) ? raw.fakes : []).map(clean)) {
     const key = fibNormalize(f);
     if (!key || taken.has(key)) continue;
     taken.add(key);
@@ -89,6 +88,8 @@ export function serializeFib({ icon, questions }) {
   for (const raw of questions || []) {
     const { question: q } = readQuestion(raw);
     if (!q) continue;
+    const issue = fibLengthIssue(q);
+    if (issue) throw new Error(`«${q.text}»: ${issue}`);
     const fakes = Array.from({ length: FIB_FAKES }, (_, i) => q.fakes[i] || "");
     out.push([q.text, q.answer, ...fakes, q.hard ? "صعب" : "", q.alts.map((a) => a.replace(/\//g, " ")).join("/")].join("\t"));
   }
@@ -136,6 +137,7 @@ export function buildFibDeck(activeIds = []) {
   const deck = new Map();
   for (const pack of ids.length ? ids : all) {
     for (const q of loadFib(pack).questions) {
+      if (fibLengthIssue(q)) continue;
       const id = fibNormalize(q.text);
       deck.set(id, { id, pack, ...q });
     }

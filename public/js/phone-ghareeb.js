@@ -1,4 +1,7 @@
 import { icon } from "./ds.js";
+import { GHAREEB_GUESS_MAX, validGhareebGuess } from "/shared/ghareeb.js";
+import { roleReady, deadlinePill } from "./role-ready.js";
+import { fitWhileTyping, keepTyping } from "./draw-view.js";
 import {
   el, nameOf, otherTeam, playerTag, teamPill, historyEntry, historyOf, oddBanners, ffaWinner,
 } from "./ghareeb-ui.js";
@@ -11,6 +14,7 @@ import {
 
 let phone = {};
 let hidden = true;
+let resetTyping;
 
 function withIcon(tag, cls, name, text) {
   const node = el(tag, cls);
@@ -57,15 +61,18 @@ function myTeam(state, g) {
   return teamFromState === "a" || teamFromState === "b" ? teamFromState : null;
 }
 
-function send(type, targetId) {
-  phone?.sendRaw?.({ t: type, targetId: targetId || "" });
+function submit(t, g, fields = {}) {
+  phone.sendRaw({ t, n: g.n, ballotId: g.ballotId, ...fields });
+}
+
+function send(type, targetId, g) {
+  submit(type, g, { targetId: targetId || "" });
   phone?.sfx?.play?.("click");
-  hidden = false;
-  renderGhareebPhone(phone?.getState?.());
 }
 
 function roster(state, team) {
-  return Object.values(state?.players || {}).filter((p) => p && p.team === team);
+  const ids = state.ghareeb.participants;
+  return Object.values(state?.players || {}).filter(p => p && (!team || p.team === team) && (!ids || ids.includes(p.id)));
 }
 
 function hasVoted(state, g, team) {
@@ -99,11 +106,12 @@ function ensureVoteDock() {
     if (holdTimer) return;
     label.textContent = "استمر بالضغط…";
     voteDock.setAttribute("aria-pressed", "true");
+    const round = phone.getState().ghareeb;
     holdTimer = setTimeout(() => {
       holdTimer = null;
       voteDock.removeAttribute("aria-pressed");
       label.textContent = "اطلب التصويت — اضغط مطوّلاً";
-      phone?.sendRaw?.({ t: "ghareebVoteRequest" });
+      submit("ghareebVoteRequest", round);
       phone?.sfx?.play?.("click");
       navigator.vibrate?.(40);
     }, HOLD_MS);
@@ -122,7 +130,9 @@ function ensureVoteDock() {
 }
 
 export function hideGhareebDock() {
-  if (voteDock) voteDock.hidden = true;
+  if (!voteDock) return;
+  if (holdTimer) voteDock.dispatchEvent(new Event("pointercancel"));
+  voteDock.hidden = true;
 }
 
 export function renderGhareebPhone(state) {
@@ -130,14 +140,27 @@ export function renderGhareebPhone(state) {
   if (!host) return;
   const g = state?.ghareeb;
   const dock = ensureVoteDock();
-  dock.hidden = !(g && g.phase === "turn" && g.n >= 3);
+  const watching = g?.participants && !g.participants.includes(myId());
+  if (g && !watching && !g.awaiting && !g.paused && g.phase === "turn" && g.n >= 3) dock.hidden = false;
+  else hideGhareebDock();
+  const previous = host.querySelector("input");
+  const typing = previous && previous === document.activeElement;
+  resetTyping ||= fitWhileTyping(host, ":scope > .ds-pill--sun");
+  resetTyping();
   host.replaceChildren();
   if (!g) return;
 
   const team = myTeam(state, g);
+  if (["setup", "rules", "over", "result"].includes(g.phase)) hidden = true;
+  if (state.session?.readiness?.game === "ghareeb") {
+    hidden = true;
+    host.appendChild(roleReady(state, phone));
+    if (g.phase !== "setup") return;
+  }
+  if (g.until) host.appendChild(deadlinePill(g.until, phone.now));
 
   if (g.phase === "setup" || g.phase === "rules") {
-    host.appendChild(banner("info", "timer", "انتظر الحكم…", "سيوزّع الكلمات بعد قليل."));
+    if (!state.session?.readiness) host.appendChild(banner("info", "timer", "انتظر الحكم…", "سيوزّع الكلمات بعد قليل."));
     const rules = el("div", "ds-card ds-stack ds-stack--tight");
     rules.appendChild(withIcon("h3", "ds-card-title", "scroll", " قوانين اللعبة"));
     for (const t of [
@@ -145,8 +168,7 @@ export function renderGhareebPhone(state) {
       "لا أحد يعرف من الغريب — ولا الغريب نفسه.",
       "نسأل بعضنا بالدور: المسؤول يضغط «أجبت» ثم السائل «سألت».",
       "من الدور الثالث يُفتح التصويت، ولا تُكشف الاختيارات حتى تُحسم الجولة.",
-      "الأغلبية نصف الفريق + واحد. التصويت الخطأ يحرق إحدى محاولتين.",
-      "من يكشف غريب الخصم يكسب النقطة.",
+      ...(g.mode === "ffa" ? ["صوّتوا لاكتشاف الغريب. إذا أخرجتم بريئاً يفوز الغريب."] : ["الأغلبية نصف الفريق + واحد. التصويت الخطأ يحرق إحدى محاولتين.", "من يكشف غريب الخصم يكسب النقطة."]),
     ]) rules.appendChild(el("p", "ds-text", t));
     host.appendChild(rules);
     return;
@@ -159,6 +181,10 @@ export function renderGhareebPhone(state) {
   }
 
   // كلمة اللاعب — تظهر له وحده
+  if (watching) {
+    host.appendChild(banner("info", "eye", "تابع المباراة على التلفاز", "يمكنك المشاركة في المباراة التالية"));
+    return;
+  }
   host.appendChild(renderWordCard(state, g, team));
 
   if (g.phase === "deal") {
@@ -183,13 +209,14 @@ export function renderGhareebPhone(state) {
     }
     const targets =
       g.mode === "ffa"
-        ? Object.values(state?.players || {}).filter((p) => p && p.id !== myId())
+        ? roster(state).filter(p => p.id !== myId())
         : roster(state, otherTeam(team));
     host.appendChild(renderTargets(state, g, targets, "ghareebVote"));
     return;
   }
 
   if (g.phase === "p2") {
+    if (g.voteReason) host.appendChild(el("p", "ds-text", g.voteReason));
     host.appendChild(
       banner("danger", "bolt", "المرحلة الثانية", "سمِّ الغريب الذي داخلكم — محاولة واحدة فقط، فاختاروا بحكمة."),
     );
@@ -205,6 +232,28 @@ export function renderGhareebPhone(state) {
   }
 
   if (g.phase === "guess") {
+    if (g.participants) {
+      if (!g.canGuess) return host.appendChild(banner("info", "eye", "الغريب نجا هذه الجولة", "بانتظار تخمينه من جواله…"));
+      const input = el("input", "ds-input");
+      input.placeholder = "ما الكلمة الأساسية؟";
+      input.maxLength = GHAREEB_GUESS_MAX;
+      input.value = previous?.value || "";
+      const sendGuess = btn("أرسل التخمين", "ds-btn--primary", () => {
+        if (validGhareebGuess(input.value)) submit("ghareebGuess", g, { word: input.value });
+      });
+      input.oninput = () => { sendGuess.disabled = !validGhareebGuess(input.value); };
+      input.oninput();
+      const form = el("form", "ds-stack ds-stack--tight");
+      keepTyping(input, sendGuess);
+      form.onsubmit = e => {
+        e.preventDefault();
+        sendGuess.click();
+      };
+      form.append(input, sendGuess);
+      host.append(banner("info", "eye", "أنت الغريب!", "لك محاولة واحدة"), form);
+      if (typing) input.focus();
+      return;
+    }
     host.appendChild(banner("info", "eye", "الغريب نجا هذه الجولة", "الحكم يسجّل تخمينه الآن."));
   }
 }
@@ -215,7 +264,7 @@ function renderTurnPhone(host, state, g) {
   const asker = nameOf(state, g.askerId);
   const target = nameOf(state, g.targetId);
   const act = (t) => {
-    phone?.sendRaw?.({ t });
+    submit(t, g);
     phone?.sfx?.play?.("click");
   };
   const bigBtn = (label, iconName, t, disabled = false) =>
@@ -247,7 +296,7 @@ function renderVoteStatus(state, g) {
     box.appendChild(el("span", "ds-hint", "طلب التصويت:"));
     box.appendChild(playerTag(g.calledBy.name, g.calledBy.team));
   }
-  const everyone = Object.values(state?.players || {}).filter((p) => p && !p.pseudo);
+  const everyone = g.participants || Object.values(state?.players || {}).filter((p) => p && !p.pseudo);
   const done = g.mode === "ffa" ? g.voted?.all?.length || 0 : (g.voted?.a?.length || 0) + (g.voted?.b?.length || 0);
   box.appendChild(pill("sun", "users", ` صوّت ${done} من ${everyone.length}`));
   return box;
@@ -256,7 +305,7 @@ function renderVoteStatus(state, g) {
 function renderRevealPhone(host, state, g) {
   const over = g.phase === "over";
   const r = g.lastResult || {};
-  if (!over) host.appendChild(banner(r.winner ? "success" : "info", r.winner ? "trophy" : "info", r.reason || "انتهت الجولة"));
+  if (!over || g.participants) host.appendChild(banner(r.winner ? "success" : "info", r.winner ? "trophy" : "info", r.reason || "انتهت الجولة"));
   host.appendChild(withIcon("h2", "ds-title ds-title--xs", "shapes", ` الكلمة كانت: ${g.word || "—"}`));
   host.appendChild(oddBanners(state, g));
 
@@ -268,7 +317,13 @@ function renderRevealPhone(host, state, g) {
     host.appendChild(score);
   }
 
-  for (const h of historyOf(g, over ? null : r.n)) host.appendChild(historyEntry(state, h));
+  const history = historyOf(g, over ? null : r.n);
+  if (g.participants && history.length) {
+    const details = el("details", "ds-card");
+    details.appendChild(el("summary", "ds-label", `تفاصيل التصويت (${history.length})`));
+    for (const h of history) details.appendChild(historyEntry(state, h));
+    host.appendChild(details);
+  } else for (const h of history) host.appendChild(historyEntry(state, h));
 }
 
 function renderWordCard(state, g, team) {
@@ -286,7 +341,7 @@ function renderWordCard(state, g, team) {
 }
 
 function renderTargets(state, g, targets, type) {
-  void g;
+  if (g.participants) targets = targets.filter(p => g.participants.includes(p.id));
   void state;
   const wrap = el("div", "ds-stack ds-stack--tight");
   if (!targets.length) {
@@ -295,9 +350,9 @@ function renderTargets(state, g, targets, type) {
   }
   for (const p of targets) {
     wrap.appendChild(
-      btn(` ${p.name || "لاعب"}`, `ds-btn--team ds-btn--block ds-team-${p.team}`, () => send(type, p.id), { iconName: "hand" }),
+      btn(` ${p.name || "لاعب"}`, `ds-btn--team ds-btn--block ds-team-${p.team}`, () => send(type, p.id, g), { iconName: "hand" }),
     );
   }
-  wrap.appendChild(btn(" تخطّي", "ds-btn--sm", () => send(type, ""), { iconName: "skip" }));
+  wrap.appendChild(btn(" تخطّي", "ds-btn--sm", () => send(type, "", g), { iconName: "skip" }));
   return wrap;
 }

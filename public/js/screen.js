@@ -7,13 +7,16 @@ import { drawQR, getRoutes } from "/js/qr.js";
 import { sfx } from "/js/sfx.js";
 import { applyGameColors } from "/shared/ds-theme.js";
 import { icon, replay, bump, confetti, ring, fitScale } from "/js/ds.js";
-import { initTabooScreen, renderTabooScreen } from "/js/screen-taboo.js";
+import { initTabooScreen, renderTabooScreen, hideTabooScreen } from "/js/screen-taboo.js";
 import { initDrawScreen, renderDrawScreen } from "/js/screen-draw.js";
-import { renderGhareebScreen } from "/js/screen-ghareeb.js";
+import { renderGhareebScreen, hideGhareebScreen } from "/js/screen-ghareeb.js";
 import { initFibScreen, renderFibScreen } from "/js/screen-fib.js";
 import { initCodenamesScreen, renderCodenamesScreen } from "/js/screen-codenames.js";
 import { initPhotosScreen, renderPhotosScreen } from "/js/screen-photos.js";
 import { PHOTO_GAMES } from "/shared/photos.js";
+import { instruction } from "./host-letters.js";
+import { pauseText } from "./role-ready.js";
+import { renderReview } from "./result-review.js";
 import { initTruthScreen, renderTruthScreen } from "/js/screen-truth.js";
 import { mountUpdate } from "/js/update.js";
 import { copyButton, openOnClick, openWindow } from "/js/links.js";
@@ -24,6 +27,7 @@ const $ = (id) => document.getElementById(id);
 
 const el = {
   stage: $("tvStage"),
+  returning: $("screenReturning"),
   huroof: $("huroofLayer"),
   hub: $("hubScreen"),
   taboo: $("tabooScreen"),
@@ -90,40 +94,35 @@ const buzzRing = ring(el.buzzBannerTimer);
 let buzzRingOn = false;
 
 // ---------------- ضبط حجم النص تلقائياً ----------------
-// يقلّص حجم الخط تدريجياً حتى يتّسع السؤال داخل لوحته (والجواب داخل عرض الشاشة)،
-// لمنع اقتطاع النص الطويل على شاشة التلفاز.
-function fitReadableText() {
-  const box = el.qText;
-  const panel = el.qPanel;
-  if (box && panel) {
-    box.style.fontSize = "";
-    if ((box.textContent || "").trim()) {
-      const base = parseFloat(getComputedStyle(box).fontSize) || 0;
-      let size = base;
-      let guard = 0;
-      while (base && guard < 90 && size > 26 && panel.scrollHeight > panel.clientHeight + 1) {
-        size = Math.max(26, size - 2);
-        box.style.fontSize = `${size}px`;
-        guard += 1;
-      }
-    }
+// نقيس الجواب أولاً لأنه يغيّر الحيّز المتاح للسؤال. البحث الثنائي يحدّ من إعادة التخطيط.
+function fitFont(text, fits) {
+  text.style.fontSize = "";
+  if (fits()) return;
+  let high = Math.floor(parseFloat(getComputedStyle(text).fontSize));
+  let low = Math.min(12, high);
+  while (low < high) {
+    const mid = Math.ceil((low + high) / 2);
+    text.style.fontSize = `${mid}px`;
+    if (fits()) low = mid;
+    else high = mid - 1;
   }
-  const card = el.qAnswerBox;
-  const val = el.qAnswerValue;
-  if (card && val) {
-    val.style.fontSize = "";
-    if (!card.parentElement || card.hidden) return;
-    const maxW = card.parentElement.clientWidth;
-    const base = parseFloat(getComputedStyle(val).fontSize) || 0;
-    let size = base;
-    let guard = 0;
-    while (base && guard < 90 && size > 18 && card.offsetWidth > maxW - 8) {
-      size = Math.max(18, size - 2);
-      val.style.fontSize = `${size}px`;
-      guard += 1;
-    }
-  }
+  text.style.fontSize = `${low}px`;
 }
+
+function fitReadableText() {
+  if (el.huroof.hidden || !el.qText.textContent) return;
+  const { qText, qPanel, qAnswerBox, qAnswerValue } = el;
+  if (!qAnswerBox.hidden) {
+    const maxHeight = el.stage.clientHeight * 0.12;
+    fitFont(qAnswerValue, () => qAnswerValue.offsetHeight <= maxHeight);
+  }
+  const style = getComputedStyle(qPanel);
+  const height = qPanel.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+  fitFont(qText, () => qText.offsetHeight <= height);
+}
+
+if ("ResizeObserver" in window) new ResizeObserver(fitReadableText).observe(el.qPanel);
+else window.addEventListener("resize", fitReadableText);
 
 // أعد الضبط بعد تحميل الخطوط لأن مقاييس النص تتغيّر عندها
 if (document.fonts && document.fonts.ready) {
@@ -237,8 +236,16 @@ $("lobbyPairPill").addEventListener("click", () => {
 
 transport.onStatus = (s) => {
   drawFeed?.status(s);
-  // بعد كل اتصال (أو إعادة اتصال) نُبلغ الخادم بحالة ملء الشاشة
-  if (s === "online") setTimeout(() => reportFullscreen(true), 300);
+  if (s === "offline") {
+    // لا يستمر كشف الصور أو عرض اقتراع قديم إلى أن تصل الحالة الجديدة.
+    el.stage.hidden = true;
+    if (state?.game === "taboo") hideTabooScreen();
+    if (state?.game === "ghareeb") hideGhareebScreen();
+    lastFullscreen = null;
+    el.returning.hidden = false;
+    renderReview(null, transport, true);
+    sfx.setMuted(true, { persist: false });
+  }
   setIcon(el.connBadgeDot, s === "online" ? "wifi" : "warning");
   if (s !== "online") {
     // انقطع الاتصال بالخادم: لا نعرض «الحكم متصل» وهمياً، ونُعيد الحساب عند أول حالة جديدة
@@ -256,6 +263,10 @@ mountUpdate($("updateSlot"));
 
 transport.onState = (msg) => {
   state = msg.state;
+  if (lastFullscreen === null) reportFullscreen();
+  el.stage.hidden = false;
+  el.returning.hidden = true;
+  renderReview(state.session?.review, transport, true);
 
   pairCode = msg.pairing?.code || "";
   showPairCode();
@@ -270,7 +281,6 @@ transport.onState = (msg) => {
   onlinePlayers = new Set(msg.peers?.players || []);
   applyGameColors(state);
   updateLobby(msg.peers);
-  applyScreenControls();
   render();
   renderTimer();
   screenSfx(state);
@@ -286,38 +296,40 @@ document.title = `${document.title} [${location.port || "80"}]`;
 // الصفحة لا تستطيع دخول ملء الشاشة وحدها بلا نقرة، فالخادم يضغط F11 على هذه النافذة.
 // هنا فقط نُبلغ الخادم بالحالة الحالية ليعرض الحكم الزر الصحيح.
 let lastFullscreen = null;
-function reportFullscreen(force = false) {
+function reportFullscreen() {
   const full =
     !!document.fullscreenElement ||
     (window.innerWidth >= screen.width - 2 && window.innerHeight >= screen.height - 2);
-  if (!force && full === lastFullscreen) return;
-  lastFullscreen = full;
-  transport.sendRaw({ t: "screenInfo", fullscreen: full });
+  if (full !== lastFullscreen && transport.sendRaw({ t: "screenInfo", fullscreen: full })) lastFullscreen = full;
 }
 window.addEventListener("resize", () => reportFullscreen());
 document.addEventListener("fullscreenchange", () => reportFullscreen());
 
 /* ---------------- قائمة البداية ورمز QR ---------------- */
 function updateLobby(peers) {
-  const connected = !!(peers && peers.referee > 0);
-  if (connected === refereeConnected) return;
+  const session = state?.session;
+  const host = session?.hostId;
+  const connected = host ? onlinePlayers.has(host) : !!(peers && peers.referee > 0);
+  const label = session?.mode === "host" ? "المضيف" : session?.mode === "referee" ? "الحكم" : "منظّم السهرة";
   refereeConnected = connected;
 
   if (el.connBadge) {
     el.connBadge.classList.toggle("ds-pill--mint", connected);
     el.connBadge.classList.toggle("ds-pill--dark", !connected);
-    el.connBadgeText.textContent = connected ? "الحكم متصل" : "بانتظار الحكم";
+    const name = state.players?.[host]?.name;
+    el.connBadgeText.textContent = session?.pausePending ? "سيتوقف اللعب عند الفاصل التالي" :
+      connected ? name ? `المضيف: ${name}` : `${label} متصل` : `بانتظار ${label}`;
   }
 
   if (el.lobbyStatus) {
     el.lobbyStatus.classList.toggle("ds-banner--success", connected);
     el.lobbyStatus.classList.toggle("ds-banner--info", !connected);
     setIcon(el.lobbyStatusIcon, connected ? "check" : "timer");
+    const name = state.players?.[host]?.name;
     el.lobbyStatusText.textContent = connected
-      ? "تم اتصال الحكم — اضغط «ابدأ اللعب» من جوال الحكم"
-      : spectator
-        ? "بانتظار الحكم…"
-        : "بانتظار مسح الرمز من جوال الحكم…";
+      ? host ? name ? `${name} يدير السهرة · انضموا من جوالاتكم` : "بانتظار انضمام المضيف لفريقه…"
+        : "تم اتصال الحكم — اضغط «ابدأ اللعب» من جوال الحكم"
+      : spectator ? `بانتظار ${label}…` : `امسح رمز الإدارة من جوال ${label}`;
   }
   applyScreenControls();
 }
@@ -330,12 +342,13 @@ function updateLobby(peers) {
  */
 function applyScreenControls() {
   const scr = state?.screen || {};
-  const showLobby = !refereeConnected || scr.lobby !== false;
+  const showLobby = (!refereeConnected && !state?.session?.hostId) || scr.lobby !== false;
   if (el.lobby) el.lobby.hidden = !showLobby;
+  renderJoinCode();
   applyRouteVisibility();
   sfx.setMuted(scr.sound === false, { persist: false });
 
-  renderLobbyPlayers();
+  if (showLobby) renderLobbyPlayers();
 }
 
 /** قائمة اللاعبين المنضمّين لكل فريق (تتحدّث لحظياً أثناء المسح). */
@@ -362,7 +375,8 @@ function renderLobbyPlayers() {
       chip.classList.toggle("is-offline", !onlinePlayers.has(pl.id));
       const av = document.createElement("span");
       av.className = "ds-avatar";
-      av.textContent = [...(pl.name || "؟")][0];
+      if (pl.avatar) av.append(icon(pl.avatar));
+      else av.textContent = [...(pl.name || "؟")][0];
       chip.append(av, document.createTextNode(pl.name));
       listEl.appendChild(chip);
     }
@@ -389,6 +403,10 @@ async function initLobby() {
       r = await getRoutes(room, path);
     } catch {
       continue;
+    }
+    if (prefix === "Play") {
+      playRoutes = r;
+      renderJoinCode();
     }
     for (const kind of ["net", "lan"]) {
       const id = `qr${prefix}${kind === "net" ? "Net" : "Lan"}`;
@@ -427,6 +445,24 @@ async function initLobby() {
   }
   await drawTvLinks();
   applyRouteVisibility();
+}
+
+let playRoutes;
+function renderJoinCode() {
+  const panel = $("readyCode");
+  const s = state?.session;
+  panel.hidden = !s?.showJoinCode || !s.readiness || !!s.request || !el.lobby.hidden;
+  el.stage.toggleAttribute("data-join-code", !panel.hidden);
+  if (panel.hidden) return;
+  const url = (playRoutes?.lan || playRoutes?.net)?.url;
+  const canvas = $("readyCodeImage");
+  canvas.parentElement.hidden = !url;
+  $("readyCodeLabel").textContent = s.locked ? "عودة المشاركين" : "دخول اللاعبين";
+  $("readyCodeRoute").textContent = !url ? "لا يوجد رابط متاح حالياً" : playRoutes.lan ? "نفس الواي فاي" : "عبر الإنترنت";
+  if (url && url !== canvas.dataset.url) {
+    drawQR(url, canvas);
+    canvas.dataset.url = url;
+  }
 }
 
 /** رابطا شاشة التلفاز: قصير على الواي فاي، وعبر الإنترنت لمن في بيت آخر. */
@@ -481,53 +517,33 @@ function launchConfetti(mainColor) {
   confetti(mainColor ? [mainColor, ...rest] : rest, 140);
 }
 
-drawFeed = initDrawScreen({
+// لا تحرّك العدادات وحلقات الرسم تحت رسالة الانقطاع. تعيد أول حالة حديثة تشغيلها.
+const screenContext = {
   sfx,
-  transport,
-  getState: () => state,
-  remainingMs: (t) => remainingMs(t, transport.serverOffset),
+  getState: () => el.stage.hidden ? null : state,
   now: () => Date.now() + transport.serverOffset,
-  confetti: (color) => launchConfetti(color),
-});
-
-initTabooScreen({
-  sfx,
-  getState: () => state,
   remainingMs: (t) => remainingMs(t, transport.serverOffset),
-  confetti: (color) => launchConfetti(color),
-});
-
-initCodenamesScreen({
-  sfx,
-  getState: () => state,
-  remainingMs: (t) => remainingMs(t, transport.serverOffset),
-  confetti: (color) => launchConfetti(color),
-});
-
+  confetti: launchConfetti,
+};
+drawFeed = initDrawScreen({ ...screenContext, transport });
+initTabooScreen(screenContext);
+initCodenamesScreen(screenContext);
 initPhotosScreen({
-  sfx,
-  getState: () => state,
-  now: () => Date.now() + transport.serverOffset,
-  confetti: (color) => launchConfetti(color),
+  ...screenContext,
+  send: msg => transport.sendRaw(msg),
+  visible: () => el.lobby.hidden && !document.hidden,
 });
-
-initTruthScreen({
-  sfx,
-  getState: () => state,
-  now: () => Date.now() + transport.serverOffset,
-  confetti: (color) => launchConfetti(color),
-});
-
-initFibScreen({
-  sfx,
-  getState: () => state,
-  remainingMs: (t) => remainingMs(t, transport.serverOffset),
-  confetti: (color) => launchConfetti(color),
-});
+initTruthScreen(screenContext);
+initFibScreen(screenContext);
 
 /* ---------------- العرض والتحديث ---------------- */
 /** شاشة قائمة الألعاب: نقاط السهرة للفريقين. */
 function renderHubScreen() {
+  const hosted = state.session?.mode === "host";
+  $("hubPrompt").textContent = hosted ? "المضيف يختار اللعبة من جواله…" : state.session?.mode ? "الحكم يختار اللعبة من جواله…" : "اختاروا نظام المضيف أو الحكم من جوال المنظّم…";
+  const row = el.hub.querySelector(".ds-game-row");
+  for (const tile of row.children) tile.hidden = hosted && !tile.dataset.hostGame;
+  row.style.setProperty("--cols", String(Math.min(5, row.querySelectorAll(":scope > :not([hidden])").length)));
   const box = $("hubNight");
   if (!box || !state) return;
   box.replaceChildren();
@@ -545,6 +561,8 @@ function render() {
   // اللعبة الحالية: حروف (اللوحة) / الكلمة الممنوعة / قائمة الألعاب
   const game = state.game || "none";
   if (document.body.dataset.game !== game) {
+    if (document.body.dataset.game === "taboo") hideTabooScreen();
+    if (document.body.dataset.game === "ghareeb") hideGhareebScreen();
     document.body.dataset.game = game;
     const layer = el[game] || el.hub;
     el.huroof.hidden = game !== "huroof";
@@ -562,12 +580,16 @@ function render() {
   if (game === "none") renderHubScreen();
   if (game === "taboo") renderTabooScreen(state);
   if (game === "draw") renderDrawScreen(state);
-  if (game === "ghareeb") renderGhareebScreen(state);
+  if (game === "ghareeb") renderGhareebScreen(state, () => Date.now() + transport.serverOffset);
   if (game === "fib") renderFibScreen(state);
   if (game === "codenames") renderCodenamesScreen(state);
   renderPhotosScreen(state);
   renderTruthScreen(state);
-  if (game !== "huroof") return;
+  if (game !== "huroof") {
+    lastWinner = null;
+    el.winnerOverlay.hidden = true;
+    return;
+  }
 
   // تحديث خلايا اللوحة الـ 25 (مع اكتشاف ما تغيّر لتشغيل الحركات المناسبة)
   const prevOwners = anim.owners;
@@ -631,6 +653,7 @@ function render() {
 
   // لافتة الأجراس: «اضغط الآن» أو إعلان الفريق الأسرع
   renderBuzz();
+  fitReadableText();
 
   // فحص الفائز
   if (state.winner && state.winner !== lastWinner) {
@@ -639,7 +662,7 @@ function render() {
     const w = state.winner;
     winWave(w);
     setTimeout(() => {
-      if (state?.winner === w) showWinner(w);
+      if (state?.game === "huroof" && state.winner === w) showWinner(w);
     }, reduceMotion ? 0 : 1300);
   } else if (!state.winner && lastWinner) {
     lastWinner = null;
@@ -673,7 +696,7 @@ function renderQuestion(activeCell) {
     }
     if (state.current.answerRevealed && q?.answer) {
       // بطاقة الجواب بلون الفريق الذي أخذ النقطة (أو محايدة إن لم يُجب أحد)
-      const vTeam = state.current.verdict?.team;
+      const vTeam = state.session?.mode === "host" ? state.current.turn : state.current.verdict?.team;
       if (vTeam) showAnswer("ds-answer--team", vTeam, "الجواب الصحيح", q.answer, "check");
       else if (state.current.missed) showAnswer("ds-answer--dark", null, "الجواب الصحيح", q.answer, "check");
       else showAnswer("", null, "الجواب الصحيح", q.answer, "check");
@@ -686,8 +709,6 @@ function renderQuestion(activeCell) {
     }
   }
 
-  // ضبط حجم السؤال والجواب تلقائياً حتى لا يُقتطع النص الطويل
-  fitReadableText();
 }
 
 /* ---------------- أجراس الجوال ---------------- */
@@ -732,6 +753,13 @@ function hideBanner() {
 function renderBuzz() {
   const b = state?.current?.buzz;
   if (!el.buzzBanner) return;
+  if (state.game === "huroof" && state.session?.mode === "host") {
+    const h = state.huroof;
+    const turn = state.current.turn;
+    // شارة المرحلة تعرض الوقت، وتفسح مكانها لعدّاد المراجعة عند التصويت.
+    return setBanner({ team: turn === "open" ? null : turn, iconName: h.paused ? "pause" : h.phase === "ring" ? "bell" : "timer", text: instruction(state),
+      sub: h.paused ? pauseText(state) : h.phase === "ring" ? h.note : "" });
+  }
 
   if (!b || !b.enabled) return hideBanner();
 
@@ -796,7 +824,7 @@ function renderBuzz() {
 const scSfx = { round: -1, revealed: false, open: false, winner: null, verdictAt: 0, over: false, sec: -1 };
 
 function screenSfx(st) {
-  if (!st) return;
+  if (st?.game !== "huroof" || st.current.timer.remaining != null || st.current.buzz.elapsed != null) return;
   const c = st.current || {};
   const b = c.buzz || {};
   const round = c.round ?? 0;
@@ -849,10 +877,20 @@ function screenSfx(st) {
 }
 
 function renderTimer() {
-  if (!state || !el.timerOverlay) return;
+  if (!state || el.stage.hidden || !el.timerOverlay) return;
+  const request = state.session?.request;
+  if (request && refereeConnected !== null) {
+    const seconds = Math.max(0, Math.ceil((request.until - Date.now() - transport.serverOffset) / 1000));
+    const text = `طلب ${request.label} · صوّتوا على الجوال · ${seconds} ث`;
+    if (el.connBadgeText.textContent !== text) el.connBadgeText.textContent = text;
+  } else if (state.session?.transferAt && refereeConnected === false) {
+    const seconds = Math.ceil((state.session.transferAt - Date.now() - transport.serverOffset) / 1000);
+    const text = seconds > 0 ? `انقطع المضيف · نقل الإدارة خلال ${seconds} ث` : "بانتظار لاعب متصل لإدارة السهرة";
+    if (el.connBadgeText.textContent !== text) el.connBadgeText.textContent = text;
+  }
   const t = state.current.timer;
   const rem = remainingMs(t, transport.serverOffset);
-  if (t.running && rem > 0) {
+  if (state.game === "huroof" && !state.session?.review?.active && t.running && rem > 0) {
     el.timerOverlay.hidden = false;
     el.timerNum.textContent = Math.ceil(rem / 1000);
     if (buzzRingOn) buzzRing.set(rem / 1000, Math.max(1, t.total || 1));
@@ -861,7 +899,7 @@ function renderTimer() {
     if (secs !== scSfx.sec) {
       scSfx.sec = secs;
       if (secs > 0) sfx.play(secs <= 3 ? "tickUrgent" : "tick");
-      renderBuzz(); // يُبقي العدّاد الحيّ على لافتة الأجراس محدَّثاً كل ثانية
+      if (state.session?.mode !== "host") renderBuzz();
     }
 
     // بلا أسماء فرق: الدور يُعرَّف بلون الفريق المختار من لوحة الحكم
@@ -872,7 +910,9 @@ function renderTimer() {
     badge.classList.toggle("ds-team-b", turn === "b");
     badge.classList.toggle("ds-pill--sun", turn !== "a" && turn !== "b");
     badge.classList.remove("ds-pill--dark");
-    el.timerTurn.textContent = turn === "open" ? "الفرصة للجميع" : "الدور";
+    el.timerTurn.textContent = state.session?.mode === "host" ? {
+      ring: "الجرس", first: "الإجابة", other: "الخصم", open: "للجميع", result: "الحل", select: "الاختيار",
+    }[state.huroof.phase] : turn === "open" ? "الفرصة للجميع" : "الدور";
   } else {
     el.timerOverlay.hidden = true;
     scSfx.sec = -1;

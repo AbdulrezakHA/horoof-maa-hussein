@@ -2,7 +2,7 @@
  * مجموعات الأسئلة (Presets)
  * -------------------------
  * كل مجموعة = ملف TSV واحد داخل مجلد `presets/` باسم المجموعة.
- * الأعمدة: سؤال | جواب | حرف | نقاط | ثواني | تلميح | فئة
+ * الأعمدة: سؤال | جواب | حرف | نقاط | ثواني | تلميح | فئة | بدائل | صيغ قريبة
  *
  * العمود «حرف» اختياري: إن تُرك فارغاً يُستنتج من أول حرف في الجواب.
  * الأعمدة الإضافية (نقاط/ثواني/تلميح/فئة) تُحفظ وتُنقل كما هي،
@@ -13,6 +13,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { BASE_LETTERS, letterOfAnswer, dedupKey, toBaseLetter, cleanText } from "../shared/letters.js";
+import { variants, hasLongForm, HUROOF_ANSWER_LENGTH } from "../shared/answers.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const ROOT_DIR = path.resolve(HERE, "..");
@@ -22,7 +23,7 @@ export const DEFAULT_PRESET_NAME = "الأساسي";
 export const SHEET_EXT = ".tsv";
 
 const HEADER_CELLS = ["سؤال", "السؤال", "question", "q", "جواب", "الجواب", "answer"];
-const COLUMNS = ["سؤال", "جواب", "حرف", "نقاط", "ثواني", "تلميح", "فئة"];
+const COLUMNS = ["سؤال", "جواب", "حرف", "نقاط", "ثواني", "تلميح", "فئة", "بدائل", "صيغ قريبة"];
 
 /* ------------------------------------------------------------------ */
 /*  أدوات عامة                                                         */
@@ -179,6 +180,8 @@ export function parseSheet(text) {
     if (hint) row.hint = hint;
     const category = String(cells[6] ?? "").trim();
     if (category) row.category = category;
+    if (cells[7]) row.aliases = variants(cells[7]);
+    if (cells[8]) row.near = variants(cells[8]);
 
     rows.push(row);
   }
@@ -203,9 +206,13 @@ function cleanCell(v) {
 }
 
 /** إنتاج نص TSV من الصفوف (بـ BOM كي يفتحه Excel بالعربية بشكل صحيح). */
-export function serializeSheet(rows) {
+export function serializeSheet(rows, { exporting = false } = {}) {
   const out = [COLUMNS.join("\t")];
   for (const r of rows || []) {
+    // يظل تصدير المجموعات القديمة كاملاً حتى إذا تجاوزت صيغة فيها سعة الجوال.
+    if (!exporting && hasLongForm({ ...r, answer: cleanCell(r.answer) }, HUROOF_ANSWER_LENGTH)) {
+      throw new Error(`السطر ${out.length + 1}: الحد الأقصى لكل صيغة ${HUROOF_ANSWER_LENGTH} حرفاً`);
+    }
     const auto = letterOfAnswer(r.answer);
     // نكتب الحرف صراحةً فقط عندما يختلف عن المستنتج تلقائياً،
     // وبذلك يبقى الملف نظيفاً ويظل "التلقائي" تلقائياً بعد أي تعديل.
@@ -219,6 +226,8 @@ export function serializeSheet(rows) {
         r.seconds ?? "",
         cleanCell(r.hint),
         cleanCell(r.category),
+        cleanCell(variants(r.aliases).join("، ")),
+        cleanCell(variants(r.near).join("، ")),
       ].join("\t")
     );
   }
@@ -346,6 +355,8 @@ export function buildBankFromPresets(ids) {
       if (row.seconds) item.seconds = row.seconds;
       if (row.hint) item.hint = row.hint;
       if (row.category) item.category = row.category;
+      if (row.aliases) item.aliases = row.aliases;
+      if (row.near) item.near = row.near;
       bucket.push(item);
     }
   }

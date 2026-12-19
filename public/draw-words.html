@@ -17,6 +17,8 @@
         <h1 class="ds-title ds-title--sm"><span data-i="brush"></span> كلمات «خربشة»</h1>
         <a class="ds-btn ds-btn--sm" id="backBtn" href="/"><span data-i="arrow"></span><span id="backLabel">رجوع</span></a>
       </header>
+      <details class="ds-card" id="suggestions" data-bank="draw" hidden></details>
+      <script type="module" src="/js/answer-suggestions.js"></script>
 
       <details class="ds-card ds-collapse">
         <summary class="ds-card-title"><span data-i="info"></span> كيف تُكتب الكلمات؟</summary>
@@ -63,7 +65,7 @@
         </div>
         <div class="ds-table-wrap">
           <table class="ds-table">
-            <thead><tr><th>#</th><th>الكلمة (يرسمها اللاعب)</th><th>الدرجة</th><th>صيغ مقبولة</th><th></th></tr></thead>
+            <thead><tr><th>#</th><th>الكلمة (يرسمها اللاعب)</th><th>الدرجة</th><th>صيغ مقبولة</th><th>صيغ قريبة</th><th></th></tr></thead>
             <tbody id="tbody"></tbody>
           </table>
         </div>
@@ -96,9 +98,11 @@
 
     <script type="module">
       import { initWordPacks } from "/js/word-packs.js";
+      import { answerTest, previewPool } from "/js/answer-test.js";
+      import { variants, DRAW_ANSWER_LENGTH, hasLongForm } from "/shared/answers.js";
+      const card = r => ({ word: r[0].trim(), level: Number(r[1]), alts: variants(r[2]), near: variants(r[3]) });
       import { DRAW_LEVELS, drawAnswerKey } from "/shared/draw.js";
       const levels = Object.entries(DRAW_LEVELS).map(([value, l]) => [value, l.name]);
-      const splitAlts = (text) => String(text || "").split(/[،,]/).map((c) => c.trim()).filter(Boolean);
       // الدرجة كما قد تُلصق: رقم عربي أو لاتيني، أو اسمها
       const levelOf = (text) => {
         const t = String(text || "").trim().replace(/[١٢٣]/, (d) => "١٢٣".indexOf(d) + 1);
@@ -108,15 +112,23 @@
         api: "/api/draw",
         noun: "موضوع",
         unit: "كلمة",
-        columns: ["الكلمة", "الدرجة", "صيغ مقبولة"],
+        columns: ["الكلمة", "الدرجة", "صيغ مقبولة", "صيغ قريبة"],
         options: { 1: levels },
         keyOf: drawAnswerKey,
-        toRows: (data) => data.cards.map((c) => [c.word, String(c.level), c.alts.join("، ")]),
-        toBody: (rows) => ({ cards: rows.map((r) => ({ word: r[0], level: Number(r[1]), alts: splitAlts(r[2]) })) }),
-        fromCells: (cells) => [cells[0] || "", levelOf(cells[1]), cells.slice(2).flatMap(splitAlts).join("، ")],
+        toRows: (data) => data.cards.map((c) => [c.word, String(c.level), c.alts.join("، "), (c.near || []).join("، ")]),
+        toBody: (rows) => ({ cards: rows.map(card) }),
+        test: (r, rows, others, name) => answerTest(() => card(r), current => {
+          const file = name() + ".tsv";
+          const key = c => [1, 2, 3].includes(c.level) && drawAnswerKey(c.word);
+          return previewPool(others(), rows.map(x => x === r ? current : card(x)), current,
+            key, key, c => c.topic + ".tsv" < file);
+        }, DRAW_ANSWER_LENGTH),
+        exportRow: r => [r[0], r[1], r[2], r[3] ? `~${r[3]}` : ""],
+        fromCells: (cells) => [cells[0] || "", levelOf(cells[1]), cells[2] || "", (cells[3] || "").replace(/^~/, "")],
         check(row) {
           if (!drawAnswerKey(row[0])) return { error: "كلمة بلا حروف" };
           if (!row[1]) return { error: "اختر الدرجة" };
+          if (hasLongForm(card(row), DRAW_ANSWER_LENGTH)) return { error: `الحد الأقصى لكل صيغة ${DRAW_ANSWER_LENGTH} حرفاً` };
           return row[0].trim().split(/\s+/).length > 5 ? { warn: "طويلة على الرسم" } : {};
         },
         stats: (rows) => levels.map(([value, name]) => ({ text: `${name}: ${rows.filter((r) => r[1] === value).length}`, icon: "target" })),

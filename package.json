@@ -1,9 +1,9 @@
 {
   "name": "horoof-maa-hussein",
-  "version": "1.5.9",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
-  "description": "حروف مع حسين - لعبة حروف تنافسية بين فريقين مع حكم",
+  "description": "حروف مع حسين - عشر ألعاب جماعية بمضيف مشارك أو حكم مستقل",
   "scripts": {
     "start": "node server/index.js",
     "release": "node scripts/release.mjs",

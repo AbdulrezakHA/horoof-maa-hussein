@@ -79,6 +79,8 @@ export function createDrawPad({ transport, feed }) {
   let ops = [];
   let out = null; // مرسل الدور الحالي
   let locked = false;
+  let paused = false;
+  let syncing = true;
   let live = null; // العملية الجارية تحت الإصبع
   const choice = { tool: "brush", shape: "circle", size: DRAW_SIZES[1], color: 1 };
 
@@ -101,7 +103,7 @@ export function createDrawPad({ transport, feed }) {
   inks.addEventListener("click", (e) => {
     const b = e.target.closest("button[data-value]");
     if (!b) return;
-    if (b === custom) picker.open();
+    if (b === custom) { if (!locked) picker.open(); }
     else useColor(Number(b.dataset.value), b);
   });
 
@@ -133,6 +135,19 @@ export function createDrawPad({ transport, feed }) {
     }
     live = null;
     eraser.hide();
+  }
+  function updateLock() {
+    const on = paused || syncing;
+    note.lastChild.textContent = paused ? "متوقف مؤقتاً" : "جارٍ استعادة الرسم…";
+    if (locked === on) return;
+    locked = on;
+    view.endGesture();
+    note.hidden = !on;
+    if (on) {
+      abandon();
+      closeConfirm();
+      pickerBox.classList.remove("is-open");
+    }
   }
   const view = zoomable(paper, canvas, {
     onPinch() {
@@ -198,7 +213,8 @@ export function createDrawPad({ transport, feed }) {
     const batch = e.getCoalescedEvents?.() || [];
     for (const ev of batch.length ? batch : [e]) {
       const [x, y] = point(ev);
-      if (x !== op.pts.at(-2) || y !== op.pts.at(-1)) op.pts.push(x, y);
+      const n = op.pts.length;
+      if (x !== op.pts[n - 2] || y !== op.pts[n - 1]) op.pts.push(x, y);
     }
     painter.strokeFrom(op, from);
     if (op.pts.length > from * 2) out.points(op.pts.slice(from * 2));
@@ -262,11 +278,18 @@ export function createDrawPad({ transport, feed }) {
       view.reset();
       pick("brush");
       pop.hidden = true;
+      syncing = true;
+      updateLock();
       out = drawSender(transport, {
-        history: () => ops,
+        waiting() {
+          syncing = true;
+          updateLock();
+        },
         adopt(list) {
           ops = list;
           painter.redraw(ops);
+          syncing = false;
+          updateLock();
         },
       });
       feed.use(out.receive, out.offline);
@@ -276,14 +299,9 @@ export function createDrawPad({ transport, feed }) {
       if (out) feed.use(out.receive, out.offline);
     },
     lock(on) {
-      if (on === locked) return;
-      locked = on;
-      note.hidden = !on;
-      if (on) {
-        abandon();
-        confirmBox.classList.remove("is-open");
-        pickerBox.classList.remove("is-open");
-      }
+      if (on === paused) return;
+      paused = on;
+      updateLock();
     },
   };
 }

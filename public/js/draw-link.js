@@ -14,18 +14,20 @@ export function createDrawFeed(transport) {
   let watching = false;
   const tick = () => {
     if (!receive || watching || transport.ws?.readyState !== WebSocket.OPEN) return;
-    watching = true;
-    transport.sendRaw({ t: "drawWatch" });
+    watching = transport.sendRaw({ t: "drawWatch" });
   };
   return {
     use(next, onOffline = null) {
       if (next === receive) return;
+      if (!next && watching && transport.ws?.readyState === WebSocket.OPEN) transport.sendRaw({ t: "drawWatch", on: false });
+      offline?.();
       receive = next;
       offline = onOffline;
       watching = false;
     },
     /** يطلب الرسمة من جديد (بعد استئناف دور متوقف مثلاً). */
     rewatch() {
+      offline?.();
       watching = false;
       tick();
     },
@@ -42,13 +44,10 @@ export function createDrawFeed(transport) {
 }
 
 /**
- * مرسل الرسّام. transport كائن Transport. history() يعيد عمليات الرسمة المحلية،
- * و adopt(ops) يتبنّى ما في الخادم (بعد إعادة تحميل الصفحة).
- * ما لا يُرسل أثناء الانقطاع لا يُخزَّن: تُعاد الرسمة كلها عند العودة.
+ * لا تُفتح الورقة قبل وصول سجل الخادم، بما فيه آخر خط ثبّته عند غياب الرسّام.
  */
-export function drawSender(transport, { history, adopt }) {
+export function drawSender(transport, { adopt, waiting }) {
   let synced = false; // لا يُرسل شيء قبل وصول «sync»
-  let dirty = false; // رسم هذا الجهاز شيئاً: هو المرجع من الآن
   let points = []; // نقاط تنتظر الدفعة
   let preview = null;
   let timer = null;
@@ -66,7 +65,6 @@ export function drawSender(transport, { history, adopt }) {
   }
   const later = () => (timer ??= setTimeout(flush, BATCH_MS));
   const now = (m) => {
-    dirty = true;
     flush();
     post(m);
   };
@@ -83,12 +81,12 @@ export function drawSender(transport, { history, adopt }) {
       if (m.k !== "sync") return;
       synced = true;
       drop();
-      if (!dirty && !history().length) return adopt(m.ops);
-      post({ k: "reset" });
-      for (const op of history()) post({ k: "op", op });
+      adopt(m.ops);
     },
     offline() {
       synced = false;
+      drop();
+      waiting();
     },
     begin: (op) => now({ k: "begin", c: op.c, w: op.w, pts: [...op.pts] }),
     points(list) {
@@ -96,7 +94,6 @@ export function drawSender(transport, { history, adopt }) {
       later();
     },
     preview(op) {
-      dirty = true;
       preview = { ...op, a: [...op.a] };
       later();
     },
@@ -110,10 +107,6 @@ export function drawSender(transport, { history, adopt }) {
       now({ k: "op", op });
     },
     undo: () => now({ k: "undo" }),
-    reset() {
-      drop();
-      now({ k: "reset" });
-    },
   };
 }
 

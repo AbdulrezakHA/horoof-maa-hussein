@@ -12,6 +12,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { ROOT_DIR, safeId } from "./presets.js";
+import { ghareebPairIssue } from "../shared/ghareeb.js";
 
 export const GHAREEB_DIR = path.join(ROOT_DIR, "presets", "في_بينا_غريب");
 const EXT = ".tsv";
@@ -89,6 +90,8 @@ export function serializeGhareeb({ icon, pairs }) {
     const base = clean(p.base);
     const stranger = clean(p.stranger);
     if (!base || !stranger) continue;
+    const issue = ghareebPairIssue(base, stranger);
+    if (issue) throw new Error(`«${base}»: ${issue}`);
     out.push([base, stranger].join("\t"));
   }
   return out.join("\n") + "\n";
@@ -134,9 +137,10 @@ export function buildGhareebPairs(activeIds = []) {
   const all = [];
   for (const id of ids) {
     const { icon, pairs } = loadGhareeb(id);
-    pairs.forEach((p, i) =>
-      all.push({ id: `${id}#${i}`, base: p.base, stranger: p.stranger, field: id, icon: icon || DEFAULT_ICON }),
-    );
+    pairs.forEach((p, i) => {
+      if (ghareebPairIssue(p.base, p.stranger)) return;
+      all.push({ id: `${id}#${i}`, base: p.base, stranger: p.stranger, field: id, icon: icon || DEFAULT_ICON });
+    });
   }
   return all;
 }

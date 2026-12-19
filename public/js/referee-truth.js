@@ -4,7 +4,7 @@
    والإعدادات (الأقسام، المستوى، مدة الدور) في تبويبها (#truthSettings).
    الحكم وحده يرى جواب المعلومة الحالية وسببها، واللاعبون يجيبون من جوالاتهم.
    ================================================================== */
-import { TRUTH_LEVELS, TRUTH_LIMITS, TRUTH_RULES, TRUTH_ACTIVE } from "/shared/truth.js";
+import { TRUTH_LEVELS, TRUTH_LIMITS, truthRules, TRUTH_ACTIVE } from "/shared/truth.js";
 import { $, withIcon, btn, banner, cluster } from "/js/draw-view.js";
 
 let ctx = null; // { act, toast, getState, now }
@@ -124,6 +124,8 @@ function renderSettings(st) {
   const play = $("section", "ds-section");
   play.append(
     head("sliders", "المباراة"),
+    $("span", "ds-label", "طريقة الإجابة"),
+    seg([["phone", "من الجوال", "phone"], ["spoken", "شفهي", "megaphone"]], cfg.input, input => set({ input }), locked),
     $("span", "ds-label", "المستوى"),
     seg(
       [["mix", "خليط", "dice"], ...Object.entries(TRUTH_LEVELS).map(([k, ar]) => [k, ar, LEVEL_ICONS[k]])],
@@ -155,7 +157,7 @@ export function renderTruth() {
   }
   renderSettings(st);
   const t = st.truth;
-  const key = JSON.stringify([t.phase, t.n, t.score, t.turn, !!t.pausedAt, st.teams.a.name, st.teams.b.name, packs.loaded]);
+  const key = JSON.stringify([t.phase, t.n, t.score, t.turn, !!t.pausedAt, st.teams.a.name, st.teams.b.name, packs.loaded, t.config.input]);
   if (key !== cardKey) {
     cardKey = key;
     live = build(card, st);
@@ -179,8 +181,9 @@ function scoreboard(st, t) {
   for (const k of ["a", "b"]) {
     const box = $("div", `ds-team ds-team--stack ds-team-${k}`);
     if (TRUTH_ACTIVE.includes(t.phase)) {
-      box.classList.toggle("is-turn", t.turn === k);
-      box.classList.toggle("is-waiting", t.turn !== k);
+      const turn = t.phase === "handoff" ? "b" : t.turn;
+      box.classList.toggle("is-turn", turn === k);
+      box.classList.toggle("is-waiting", turn !== k);
     }
     box.append($("div", "ds-team-name", tName(st)(k)), $("div", "ds-score", String(t.score[k])));
     if (t.phase !== "setup") {
@@ -232,7 +235,7 @@ function build(card, st) {
 
   if (t.phase === "setup") {
     const list = $("div", "ds-list");
-    for (const r of TRUTH_RULES) list.appendChild($("div", "ds-list-item", r));
+    for (const r of truthRules(t)) list.appendChild($("div", "ds-list-item", r));
     add(
       banner("info", "scroll", "القوانين على الشاشة", "الأقسام والمستوى والمدة في تبويب «الإعدادات»"),
       list,
@@ -278,7 +281,7 @@ function build(card, st) {
     add(box);
   }
   add(
-    $("p", "ds-hint", "اللاعبون يجيبون من جوالاتهم. إن تعطّل جوال الفريق أجب نيابةً عنهم:"),
+    $("p", "ds-hint", t.config.input === "spoken" ? "اضغط الإجابة التي قالها فريق الدور:" : "اللاعبون يجيبون من جوالاتهم. إن تعطّل جوال الفريق أجب نيابةً عنهم:"),
     cluster("",
       btn("حقيقة", "ds-btn--success", () => ctx.act("truthAnswer", { pick: true, n }), { icon: "check", disabled: !!t.pausedAt }),
       btn("كذبة", "ds-btn--danger", () => ctx.act("truthAnswer", { pick: false, n }), { icon: "close", disabled: !!t.pausedAt }),

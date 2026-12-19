@@ -22,6 +22,8 @@
           <svg class="ds-icon" aria-hidden="true"><use href="/icons.svg#volume" /></svg>
         </button>
       </header>
+      <details class="ds-card" id="suggestions" data-bank="huroof" hidden></details>
+      <script type="module" src="/js/answer-suggestions.js"></script>
 
       <!-- اختيار المجموعة وأدواتها -->
       <section class="ds-card ds-stack">
@@ -65,6 +67,8 @@
                 <th class="pst-extra" hidden>ثواني</th>
                 <th class="pst-extra" hidden>تلميح</th>
                 <th class="pst-extra" hidden>فئة</th>
+                <th class="pst-extra" hidden>بدائل مقبولة</th>
+                <th class="pst-extra" hidden>صيغ قريبة</th>
                 <th></th>
               </tr>
             </thead>
@@ -85,6 +89,7 @@
           <div class="ds-hex ds-letter-badge is-selected"><div class="ds-hex-in"><div class="ds-hex-face"><span class="ds-hex-letter" id="previewLetter">؟</span></div></div></div>
           <div class="ds-qpanel-text">
             <div id="previewQ"></div>
+            <div id="answerTest"></div>
             <div><span class="ds-answer" id="previewA" hidden><span data-i="check"></span><span id="previewAText"></span></span></div>
           </div>
         </div>

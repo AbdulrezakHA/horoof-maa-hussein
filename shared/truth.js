@@ -2,7 +2,7 @@
  * «كذبة ولا حقيقة؟» — منطق خالص (pure) مشترك بين الخادم والمتصفح.
  *
  *  - لكل فريق دور بوقت واحد. تظهر معلومة، وأي لاعب من فريق الدور يختار من جواله: حقيقة أم كذبة.
- *  - اللعبة تحكم فوراً: صح = +1، خطأ = −1 (قد تنزل النقاط تحت الصفر)، ولا تخطّي.
+ *  - اللعبة تحكم فوراً: صح = +1، خطأ = −1 (لا تنزل النقاط تحت الصفر)، ولا تخطّي.
  *  - يد الفريق الثاني مختلفة بالعدد نفسه، والمعلومة رقم N عند الفريقين بالمستوى نفسه.
  *  - الأعلى بعد الدورين يأخذ نقطة السهرة. التعادل ممكن.
  *
@@ -25,16 +25,24 @@ export const TRUTH_RULES = [
   "الأكثر نقاطاً يفوز",
 ];
 
+export function truthRules(t, hosted = false) {
+  if (t.config.input !== "spoken") return TRUTH_RULES;
+  const who = hosted ? "لاعب من فريقه" : "الحكم";
+  return TRUTH_RULES.map((rule, i) => i === 2 ? `فريق الدور يجيب شفهياً، ويسجّل ${who} اختياره` : rule);
+}
+
 const other = (t) => (t === "a" ? "b" : "a");
 const LEVEL_KEYS = Object.keys(TRUTH_LEVELS);
 
 export function createTruth() {
   return {
-    config: { seconds: 60, level: "mix", packs: [] }, // packs فارغة = كل الأقسام
+    config: { seconds: 60, level: "mix", packs: [], input: "phone" }, // packs فارغة = كل الأقسام
     phase: "setup", // setup | turn | handoff | end
     score: { a: 0, b: 0 },
     stats: { a: { right: 0, wrong: 0 }, b: { right: 0, wrong: 0 } },
     turn: "a",
+    participants: null, // تُثبّت عند بدء مباراة المضيف فقط، لا عند تسليم الدور أو استئنافه
+    recorder: null, // يسجّل اختيار فريقه الشفهي فقط، من دون الاطّلاع على الحل
     queue: [], // معلومات الفريق الحالي الباقية (للحكم فقط): { id, text, truth, why, level }
     second: [], // يد الفريق الثاني
     total: 0, // طول يد كل فريق
@@ -101,6 +109,7 @@ function showNext(t) {
 }
 
 function finish(t) {
+  t.recorder = null;
   t.phase = "end";
   t.item = null;
   t.pausedAt = 0;
@@ -111,6 +120,7 @@ function finish(t) {
 
 /** نهاية دور فريق: الوقت انتهى أو نفدت يده. */
 function turnDone(t) {
+  t.recorder = null;
   t.item = null;
   t.n += 1;
   if (t.turn === "a") {
@@ -143,6 +153,7 @@ export function applyTruth(st, type, p = {}) {
       if (t.phase !== "setup" && t.phase !== "end") return null;
       if (Array.isArray(p.packs)) t.config.packs = p.packs.filter((x) => typeof x === "string" && x.trim()).map((x) => x.trim());
       if (p.level === "mix" || LEVEL_KEYS.includes(p.level)) t.config.level = p.level;
+      if (["phone", "spoken"].includes(p.input)) t.config.input = p.input;
       if (p.seconds != null && Number.isFinite(Number(p.seconds))) {
         const [min, max, step] = TRUTH_LIMITS.seconds;
         t.config.seconds = Math.max(min, Math.min(max, Math.round(Number(p.seconds) / step) * step));
@@ -162,6 +173,8 @@ export function applyTruth(st, type, p = {}) {
       x.second = second;
       x.total = queue.length;
       x.phase = "turn";
+      x.participants = p.participants || null;
+      x.recorder = p.recorder || null;
       x.turnMs = x.config.seconds * 1000;
       x.until = now + x.turnMs;
       showNext(x);
@@ -174,7 +187,8 @@ export function applyTruth(st, type, p = {}) {
       if (p.n == null || Number(p.n) !== t.n) return null;
       if (now && now >= t.until) return null; // انتهى الوقت: الخادم ينهي الدور
       const pl = p.playerId ? st.players?.[p.playerId] : null;
-      if (p.playerId && (!pl || pl.team !== t.turn)) return null;
+      if (t.participants && !t.participants.includes(p.playerId)) return null;
+      if (p.playerId && (!pl || pl.team !== t.turn || (t.config.input === "spoken" && t.recorder !== p.playerId))) return null;
       if (typeof p.pick !== "boolean") return null;
       const item = t.item;
       const ok = p.pick === item.truth;
@@ -195,6 +209,7 @@ export function applyTruth(st, type, p = {}) {
     case "truthNext": {
       if (t.phase !== "handoff") return null;
       t.turn = "b";
+      t.recorder = p.recorder || null;
       t.queue = t.second;
       t.second = [];
       t.played = 0;
@@ -228,6 +243,7 @@ export function applyTruth(st, type, p = {}) {
       // العودة إلى اللعبة لا تلغي إيقافاً اختاره الحكم
       if (!t.pausedAt || (p.quiet && !t.autoPause)) return null;
       const delta = Math.max(0, now - t.pausedAt);
+      if (p.recorder) t.recorder = p.recorder;
       Object.assign(t, shiftTruth(t, delta), { pausedAt: 0, autoPause: false });
       return p.quiet ? null : { text: "استؤنفت «كذبة ولا حقيقة؟»", tone: "info", icon: "play" };
     }

@@ -616,6 +616,7 @@
           <button class="ds-btn ds-btn--sm" type="button" id="toastBtn"><span data-i="chat"></span>رسالة قصيرة</button>
           <button class="ds-btn ds-btn--danger ds-btn--sm" type="button" id="shakeBtn"><span data-i="ban"></span>هزّة المخالفة</button>
           <button class="ds-btn ds-btn--info ds-btn--sm" type="button" id="modalBtn"><span data-i="info"></span>نافذة منبثقة</button>
+          <button class="ds-btn ds-btn--sm" type="button" id="updateDemoBtn"><span data-i="gift"></span>نافذة التحديث</button>
         </div>
       </section>
 
@@ -879,10 +880,19 @@
               <button class="ds-btn ds-btn--sm" type="button" id="sheetBtn"><span data-i="qr"></span>افتح الورقة السفلية</button>
               <p class="dz-p dz-dim">الورقة تنزل من الأسفل على الجوال، وتتوسّط على الشاشات العريضة.</p>
             </div>
-            <div class="dz-phone-cap">ds-sheet</div>
+            <div class="dz-phone-cap">ds-sheet · ds-sheet--scroll</div>
           </div>
         </div>
-        <div class="ds-modal ds-sheet" id="demoSheet" role="dialog" aria-modal="true"><div class="ds-card ds-stack"><div class="ds-card-title">رمز اللاعبين</div><div class="ds-qr"><div class="ds-qr-frame"><canvas id="qrBigDemo"></canvas></div></div><button class="ds-btn ds-btn--block" type="button" id="sheetClose">إغلاق</button></div></div>
+        <div class="ds-modal ds-sheet ds-sheet--scroll" id="demoSheet" role="dialog" aria-modal="true">
+          <div class="ds-card ds-stack">
+            <div class="ds-card-title">رمز اللاعبين</div>
+            <section class="ds-stack">
+              <div class="ds-qr"><div class="ds-qr-frame"><canvas id="qrBigDemo"></canvas></div></div>
+              <p class="ds-hint">مرّر المحتوى داخل اللوحة على الشاشات الصغيرة.</p>
+            </section>
+            <button class="ds-btn ds-btn--block" type="button" id="sheetClose">إغلاق</button>
+          </div>
+        </div>
 
         <span class="dz-label">جوال اللاعب</span>
         <div class="dz-phones">
@@ -941,6 +951,10 @@
           <div class="dz-tv-in ds-stack">
             <div class="ds-fit">
               <div class="ds-qpanel ds-qpanel--center" id="optQuestion"><span class="ds-qpanel-text">ما هي الدولة التي تُعرف بأنها موطن الشوكولاتة؟</span></div>
+              <div class="ds-cluster ds-cluster--timer">
+                <span class="ds-pill ds-pill--dark"><span data-i="timer"></span>١٢ ث</span>
+                <div class="ds-timebar" style="--p: 0.6"><div class="ds-timebar-fill"></div></div>
+              </div>
               <div class="ds-options" id="optTv"></div>
             </div>
           </div>
@@ -1562,8 +1576,18 @@
             <div class="ds-tvbody">
               <span class="ds-badge-icon ds-badge-icon--lg ds-float"><span data-i="question"></span></span>
               <div class="ds-word">من الغريب؟</div>
-              <div class="ds-banner ds-banner--info"><span class="ds-banner-icon"><span data-i="users"></span></span><span class="ds-banner-text"><span>اسألوا بعضكم بالدور</span><span class="ds-banner-sub">الحكم يفتح التصويت</span></span></div>
+              <div class="ds-banner ds-banner--info"><span class="ds-banner-icon"><span data-i="users"></span></span><span class="ds-banner-text"><span>استعدوا من الجوال</span><span class="ds-banner-sub">بانتظار بقية اللاعبين</span></span></div>
             </div>
+            <aside class="ds-tvfloat ds-tvjoin ds-card ds-center"><strong>دخول اللاعبين</strong><div class="ds-qr-frame"><canvas id="qrTvDemo"></canvas></div><span class="ds-hint">نفس الواي فاي</span></aside>
+          </div>
+        </div>
+
+        <span class="dz-label">طبقة الاستقبال على التلفاز <bdi>ds-tvlayer--qr</bdi></span>
+        <div class="dz-tv ds-stage ds-scaled">
+          <div class="ds-tvlayer ds-tvlayer--qr">
+            <h3 class="ds-title ds-title--sm">دخول اللاعبين</h3>
+            <div class="ds-qr is-pending"><div class="ds-qr-frame"><canvas></canvas><div class="ds-qr-wait">جارٍ تجهيز الرابط…</div></div></div>
+            <span class="ds-hint">نفس الواي فاي</span>
           </div>
         </div>
 
@@ -1673,6 +1697,20 @@
       </section>
 
       <p class="dz-foot">الملفات: <code>/css/ds.css</code> للأشكال والمتغيّرات، و<code>/icons.svg</code> للرموز، و<code>/js/ds.js</code> للحركات.</p>
+      <div class="ds-letter-grid"><button class="ds-btn">ب</button><button class="ds-btn ds-team-a ds-btn--team" disabled>ج</button></div>
+      <section class="ds-stack ds-center ds-photo-result" aria-label="نتيجة جرس الصور">
+        <span class="ds-answer ds-answer--team ds-team-a"><span data-i="check"></span><span class="ds-answer-label">الجواب</span><span>برج بيزا المائل</span></span>
+        <div class="ds-cluster ds-cluster--center">
+          <span class="ds-pill ds-pill--team ds-team-a">سارة · نقطة للفريق الأول</span>
+          <span class="ds-pill ds-pill--dark"><span data-i="timer"></span>٤ ث</span>
+        </div>
+      </section>
+      <section class="ds-photo-judge">
+        <span class="ds-pill ds-pill--sun">الوقت المتبقي: ٣٤ ث</span><span class="ds-label">الأول ٢ · الثاني ٣</span>
+        <svg class="ds-phone-picture" viewBox="0 0 100 100"><use href="/icons.svg#shapes" width="100" height="100"/></svg>
+        <strong class="ds-label">أشكال</strong><div class="ds-text">أشكال هندسية</div>
+        <div class="ds-grid ds-grid--2"><button class="ds-btn ds-btn--success">صحيحة</button><button class="ds-btn">تخطّي</button></div>
+      </section>
     </main>
 
     <div class="ds-modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
@@ -1682,6 +1720,18 @@
         <div class="ds-cluster">
           <button class="ds-btn ds-btn--primary" type="button" data-close><span data-i="check"></span>نعم، ابدأ</button>
           <button class="ds-btn" type="button" data-close>إلغاء</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- نافذة التحديث: تُمرَّر الملاحظات الطويلة ويبقى زرّا القرار ظاهرين -->
+    <div class="ds-modal ds-update" id="updateDemo" role="dialog" aria-modal="true" aria-labelledby="updateDemoTitle">
+      <div class="ds-card ds-stack ds-center">
+        <div class="ds-card-title" id="updateDemoTitle"><span data-i="gift"></span> تحديث اللعبة إلى 2.0.0؟</div>
+        <p class="ds-text ds-text--soft ds-update-body">ملاحظات الإصدار الطويلة تُمرَّر هنا.</p>
+        <div class="ds-cluster ds-cluster--center">
+          <button class="ds-btn ds-btn--success" type="button" data-close><span data-i="check"></span>نعم، حدّث</button>
+          <button class="ds-btn" type="button" data-close><span data-i="close"></span>لاحقاً</button>
         </div>
       </div>
     </div>
@@ -1895,10 +1945,13 @@
       $("shakeBtn").onclick = () => replay($("foulBanner"), "ds-shake");
       $("modalBtn").onclick = () => $("modal").classList.add("is-open");
       $("galleryDemo").onclick = () => $("galleryDialog").showModal();
-      $("modal").addEventListener("click", (e) => {
-        if (e.target === $("modal") || e.target.closest("[data-close]")) $("modal").classList.remove("is-open");
+      $("updateDemoBtn").onclick = () => $("updateDemo").classList.add("is-open");
+      for (const id of ["modal", "updateDemo"]) $(id).addEventListener("click", (e) => {
+        if (e.target === $(id) || e.target.closest("[data-close]")) $(id).classList.remove("is-open");
       });
-      document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("modal").classList.remove("is-open"); });
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") for (const id of ["modal", "updateDemo"]) $(id).classList.remove("is-open");
+      });
 
       // اللاعبون
       [["سامر", "a"], ["ليلى", "b"], ["أحمد", "a"], ["نور", "b"], ["يوسف", "a", true]].forEach(([n, t, off], i) => {
@@ -1930,6 +1983,7 @@
       drawQR(`${location.origin}/play?room=main&lan=1`, $("qrLan"));
       drawQR(`${location.origin}/play?room=main`, $("qrSmDemo"));
       drawQR(`${location.origin}/play?room=main`, $("qrBigDemo"));
+      drawQR(`${location.origin}/play?room=main`, $("qrTvDemo"));
       for (const bar of document.querySelectorAll("[data-demo-tabs]")) {
         bar.addEventListener("click", (e) => {
           const t = e.target.closest(".ds-tab");

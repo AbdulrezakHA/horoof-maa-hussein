@@ -8,6 +8,8 @@
    ================================================================== */
 import { CODENAMES_RULES, codenamesLeft, codenamesMaxGuesses, codenamesClueError, isCodenamesSpy } from "/shared/codenames.js";
 import { icon, confetti } from "/js/ds.js";
+import { roleReady } from "/js/role-ready.js";
+import { fitWhileTyping, keepTyping } from "/js/draw-view.js";
 import { createSpyGrid, createNotice, votersByCard, createHistory } from "/js/codenames-ui.js";
 
 let ctx = null; // { me, myTeam, sendRaw, sfx, remainingMs, getState }
@@ -16,6 +18,7 @@ let lastKey = "";
 let tick = null;
 let lastSec = -1;
 let clockNum = null;
+let resetTyping;
 const seen = { phase: null, turnKey: null, winner: null, clue: null };
 
 // الشبكة وإشعارها يبقيان عبر إعادة الرسم
@@ -76,6 +79,7 @@ function clueEl(c) {
 export function initCodenamesPhone(context) {
   ctx = context;
   root = document.getElementById("codenamesPhone");
+  resetTyping = fitWhileTyping(root, ":scope > .ds-cluster");
   wrap = $("div", "ds-spywrap");
   notice = createNotice(wrap, { small: true, onEnd: () => updateGrid(ctx.getState()) });
 }
@@ -86,8 +90,12 @@ function viewOf(st) {
   const team = ctx.myTeam();
   const spy = isCodenamesSpy(st, ctx.me);
   if (spy && c.phase !== "over") return "key";
-  if (c.phase === "guess" && team === c.turnTeam) return "pick";
+  if (c.phase === "guess" && team === c.turnTeam && (!c.participants || c.participants.includes(ctx.me))) return "pick";
   return "view";
+}
+
+function submit(c, t, data = {}) {
+  ctx.sendRaw({ t, turn: c.turn, n: c.reveals, ...data });
 }
 
 function ensureGrid(st) {
@@ -99,7 +107,7 @@ function ensureGrid(st) {
   wrap.prepend(gridEl);
   grid = createSpyGrid(gridEl, {
     mode: mode === "key" ? "key" : "view",
-    onPick: mode === "pick" ? (i) => ctx.sendRaw({ t: "codenamesVote", i }) : null,
+    onPick: mode === "pick" ? (i) => submit(ctx.getState().codenames, "codenamesVote", { i }) : null,
   });
 }
 
@@ -119,6 +127,16 @@ function updateGrid(st) {
 export function renderCodenamesPhone(st) {
   if (!root || !st) return;
   const c = st.codenames;
+  if (st.session?.readiness?.game === "codenames") {
+    resetTyping();
+    if (c.phase === "setup") clueTurn = -1;
+    notice.sync(c.reveals);
+    lastKey = "";
+    clockNum = null;
+    root.replaceChildren(roleReady(st, ctx));
+    if (c.phase === "setup") root.append(...CODENAMES_RULES.map(rule => $("p", "ds-text", rule)));
+    return;
+  }
   const fresh = notice.check(c, tName(st));
   sounds(st, fresh);
   const spy = isCodenamesSpy(st, ctx.me);
@@ -158,7 +176,7 @@ function clueForm(st) {
   }
   const max = Math.max(1, codenamesLeft(c)[c.turnTeam]);
   clueCount = Math.min(Math.max(1, clueCount), max);
-  const box = $("div", "ds-stack ds-stack--tight");
+  const box = $("form", "ds-stack ds-stack--tight");
   const label = $("label", "ds-label", "التلميح (كلمة واحدة)");
   label.htmlFor = "cnPhoneClue";
   const input = $("input", "ds-input");
@@ -176,15 +194,16 @@ function clueForm(st) {
   const step = $("div", "ds-stepper");
   step.style.justifyContent = "center";
   step.append(minus, value, plus);
-  const send = button("أرسل التلميح", `ds-btn--team ds-team-${c.turnTeam} ds-btn--block`, "megaphone", () => {
-    const e = codenamesClueError(c, input.value);
+  const spoken = c.clueMode === "voice";
+  const send = button(spoken ? "سجّل العدد" : "أرسل التلميح", `ds-btn--team ds-team-${c.turnTeam} ds-btn--block`, "megaphone", () => {
+    const e = !spoken && codenamesClueError(c, input.value);
     if (e) {
       err.textContent = e;
       ctx.sfx.play("wrong");
       ctx.sfx.vibrate(80);
       return;
     }
-    ctx.sendRaw({ t: "codenamesClue", word: input.value.trim(), count: clueCount });
+    submit(c, "codenamesClue", { word: spoken ? "" : input.value.trim(), count: clueCount });
     input.blur();
     send.disabled = true;
   });
@@ -201,13 +220,19 @@ function clueForm(st) {
     clueWord = input.value;
     err.textContent = input.value.trim() ? codenamesClueError(c, input.value) : "";
   });
-  input.addEventListener("keydown", (e) => e.key === "Enter" && send.click());
-  box.append(label, input, err, $("span", "ds-label", "كم كلمة يقصد؟"), step, send);
+  box.onsubmit = e => {
+    e.preventDefault();
+    send.click();
+  };
+  for (const control of [send, minus, plus]) keepTyping(input, control);
+  if (!spoken) box.append(label, input, err);
+  box.append($("span", "ds-label", spoken ? "قل التلميح بصوت عالٍ ثم سجّل العدد" : "كم كلمة يقصد؟"), step, send);
   return box;
 }
 
 let histOpen = false;
 function draw(st) {
+  resetTyping();
   root.replaceChildren();
   drawBody(st);
   // سجل الأدوار أسفل كل الحالات بعد بدء الخريطة
@@ -254,11 +279,15 @@ function drawBody(st) {
       scorePills(st),
       banner(won ? "success" : "danger", won ? "trophy" : "close", won ? "فزتم!" : `فاز ${name(c.winner)}`, c.winReason === "black" ? "كُشفت البطاقة السوداء" : "كُشفت كل كلماته"),
       wrap,
-      $("p", "ds-hint", "هذا المفتاح كاملاً. انتظروا خريطة جديدة من الحكم."),
+      $("p", "ds-hint", "هذا المفتاح كاملاً. انتهت الخريطة."),
     );
     return;
   }
 
+  if (c.participants && !c.participants.includes(ctx.me)) {
+    add(scorePills(st), banner("info", "eye", `دور ${name(c.turnTeam)}`, "أنت تتابع هذه المباراة"), c.clue ? center(clueEl(c)) : null, wrap);
+    return;
+  }
   // الجاسوس
   if (spy) {
     const head = $("div", "ds-cluster ds-cluster--between");
@@ -266,7 +295,7 @@ function drawBody(st) {
     add(head);
     if (c.phase === "clue" && myTurn) {
       add(wrap);
-      if (c.clueMode === "typed") add(clueForm(st));
+      if (c.clueMode === "typed" || c.participants) add(clueForm(st));
       else add(banner("info", "megaphone", "قل التلميح بصوت عالٍ", "كلمة واحدة وعدداً، والحكم يسجّله"));
       return;
     }
@@ -289,11 +318,11 @@ function drawBody(st) {
       mine != null
         ? button(`اكشف «${c.cards[mine]?.word || ""}»`, "ds-btn--success ds-btn--block", "check", (e) => {
           e.currentTarget.disabled = true;
-          ctx.sendRaw({ t: "codenamesConfirm", i: mine, n: c.reveals });
+          submit(c, "codenamesConfirm", { i: mine });
         })
         : button("اختر بطاقة", "ds-btn--success ds-btn--block", "check", () => {}, true),
       button("نكتفي هذا الدور", "ds-btn--ghost ds-btn--sm ds-btn--block", "hand", () => {
-        if (confirm("إنهاء دوركم الآن؟")) ctx.sendRaw({ t: "codenamesPass" });
+        if (confirm("إنهاء دوركم الآن؟")) submit(c, "codenamesPass");
       }, c.guesses < 1),
     );
     return;
@@ -359,6 +388,8 @@ function sounds(st, fresh) {
     }
     if (c.phase === "over" && c.winner && c.winner !== seen.winner) {
       setTimeout(() => {
+        const current = ctx.getState();
+        if (current?.game !== "codenames" || current.codenames.phase !== "over" || current.codenames.turn !== c.turn || current.codenames.winner !== c.winner) return;
         const won = c.winner === team;
         ctx.sfx.play(won ? "celebrate" : "wrong");
         ctx.sfx.vibrate(won ? [60, 60, 160] : 200);

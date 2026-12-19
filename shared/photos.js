@@ -16,6 +16,8 @@
 /** مفتاح اللعبة في السهرة ← طريقة اللعب. */
 export const PHOTO_GAMES = { photoName: "rapid", photoBlur: "blur", photoPieces: "pieces" };
 export const PHOTO_MODES = ["rapid", "blur", "pieces"];
+// العناوين الأصلية لبعض اللوحات أطول من مئة حرف. نفس الحد في الجوال والخادم.
+export const PHOTO_ANSWER_LENGTH = 160;
 export const PHOTO_TITLES = { rapid: "سمّيها", blur: "مين شافها أول؟", pieces: "قطعة قطعة" };
 export const PHOTO_AUDIENCES = { general: "عادية", enthusiast: "متمرسة" };
 
@@ -61,7 +63,7 @@ const other = (t) => (t === "a" ? "b" : "a");
 
 function defaults(mode) {
   const base = { audience: "general", packs: [], prompts: true }; // packs فارغة = كل الأقسام، prompts = السؤال على التلفاز
-  if (mode === "rapid") return { ...base, rapid: 60 };
+  if (mode === "rapid") return { ...base, rapid: 60, input: "typing" };
   const common = { ...base, rounds: 10, answer: 5, penalty: 6, final: 5 };
   return mode === "pieces" ? { ...common, piece: 2, grid: 4 } : { ...common, blur: 20 };
 }
@@ -71,6 +73,7 @@ export function createPhotoGame(mode) {
     mode,
     config: defaults(mode),
     phase: "setup", // setup | rapid | handoff | reveal | answer | result | end
+    participants: null, corrector: null, attempts: [], decisions: [], nextAt: 0, retried: false,
     score: { a: 0, b: 0 },
     turn: "a", // «سمّيها»: الفريق صاحب الدور
     queue: [], // أرقام الأجوبة الباقية (للحكم فقط)
@@ -103,6 +106,7 @@ function cloneOne(g, mode) {
   return {
     ...createPhotoGame(mode),
     ...x,
+    attempts: [...(x.attempts || [])], decisions: [...(x.decisions || [])],
     config: { ...defaults(mode), ...(x.config || {}), packs: [...(x.config?.packs || [])] },
     score: { a: 0, b: 0, ...(x.score || {}) },
     queue: [...(x.queue || [])],
@@ -124,7 +128,8 @@ export function clonePhotos(p) {
 export function photoRevealMs(g) {
   const t = g.timing || g.config;
   if (g.mode === "blur") return (t.blur || 0) * 1000;
-  if (g.mode === "pieces") return Math.max(0, g.tiles.length - 1) * (t.piece || 0) * 1000;
+  // عند التوقف وعلى الجوال نعرف حجم الشبكة من دون ترتيب الكشف الخاص بالتلفاز.
+  if (g.mode === "pieces") return Math.max(0, (g.tiles.length || t.grid ** 2) - 1) * (t.piece || 0) * 1000;
   return 0;
 }
 
@@ -137,6 +142,7 @@ export function photoElapsed(g, now) {
 /** موعد الحدث التالي الذي يحتاج تدخّل الخادم (0 = لا شيء). */
 export function photoDeadline(g) {
   if (g.pausedAt) return 0;
+  if (g.phase === "result") return g.nextAt || 0;
   if (g.phase === "answer" || g.phase === "rapid") return g.until;
   if (g.phase === "reveal") {
     const t = g.timing || g.config;
@@ -169,11 +175,14 @@ function validPhoto(g, photo) {
 
 function showPhoto(g, p) {
   const now = Number(p.now) || 0;
+  g.attempts = [];
+  g.nextAt = 0;
   g.queue.shift();
   g.photo = {
     id: p.photo.id,
     answer: p.photo.answer,
     aliases: [...(p.photo.aliases || [])].map(String),
+    near: [...(p.photo.near || [])],
     prompt: String(p.photo.prompt || ""),
     src: p.photo.src,
     focus: p.photo.focus,
@@ -213,9 +222,15 @@ function matchResult(g, name, title) {
 }
 
 /** نهاية دور فريق في «سمّيها». */
-function rapidDone(g) {
+function rapidDone(g, now) {
   g.photo = null;
   g.n += 1;
+  g.corrector = null;
+  if (g.participants) {
+    g.phase = "result";
+    g.nextAt = now + 6000;
+    return;
+  }
   if (g.turn === "a") {
     g.phase = "handoff";
     g.pausedAt = 0;
@@ -261,6 +276,7 @@ export function applyPhotos(st, type, p = {}) {
       // «سمّيها» أثناء اللعب: اليدان والمدة ثابتة كي يتساوى الفريقان
       const fixed = playing && mode === "rapid";
       if (!fixed) {
+        if (mode === "rapid" && ["typing", "spoken"].includes(p.input)) g.config.input = p.input;
         if (p.audience && PHOTO_AUDIENCES[p.audience]) g.config.audience = p.audience;
         if (Array.isArray(p.packs)) g.config.packs = p.packs.filter((x) => typeof x === "string" && x.trim()).map((x) => x.trim());
         if (mode !== "rapid" && Number.isFinite(Number(p.rounds))) {
@@ -292,6 +308,8 @@ export function applyPhotos(st, type, p = {}) {
       const keep = { config: g.config, n: g.n };
       st.photos[mode] = { ...createPhotoGame(mode), ...keep };
       const x = st.photos[mode];
+      x.participants = p.participants || null;
+      x.corrector = p.corrector || null;
       x.queue = queue;
       x.second = second;
       x.total = queue.length;
@@ -306,11 +324,21 @@ export function applyPhotos(st, type, p = {}) {
       return { text: `بدأت «${title}» · ${x.total} صورة`, tone: "info", icon: "play" };
     }
 
+    case "photosAttempt": {
+      if (!g.participants || stale || g.pausedAt || now >= g.until || !["rapid", "answer"].includes(g.phase)) return null;
+      const pl = st.players[p.playerId];
+      g.attempts.push({ playerId: pl.id, team: pl.team, name: pl.name, text: p.text, at: now, status: p.status, n: g.n });
+      if (p.status === "correct") return applyPhotos(st, "photosRight", p);
+      if (g.phase === "rapid") return null;
+      if (p.status === "near" && !g.retried) { g.retried = true; return null; }
+      return applyPhotos(st, "photosWrong", p);
+    }
     case "photosRing": {
       const pl = p.playerId ? st.players?.[p.playerId] : null;
       if (!pl || (pl.team !== "a" && pl.team !== "b")) return null;
       if (mode === "rapid" || g.phase !== "reveal" || g.pausedAt || now < (g.locks[pl.team] || 0)) return null;
       g.elapsed = photoElapsed(g, now);
+      g.retried = false;
       g.buzz = { id: pl.id, name: pl.name || "لاعب", team: pl.team };
       g.phase = "answer";
       g.until = now + (g.timing?.answer || 5) * 1000;
@@ -327,10 +355,11 @@ export function applyPhotos(st, type, p = {}) {
       if (g.phase === "rapid") {
         if (type === "photosWrong") return null;
         const answer = g.photo?.answer || "";
+        if (g.participants) g.decisions.push({ answer, id: g.photo.id, src: g.photo.src, n: g.n, attempts: g.attempts, right: type === "photosRight", team: g.turn });
         if (type === "photosRight") g.score[g.turn] += 1;
         g.last = { kind: type === "photosRight" ? "right" : "skip", team: g.turn, name: "", n: g.n };
         if (g.queue.length && validPhoto(g, p.photo)) showPhoto(g, p);
-        else rapidDone(g);
+        else rapidDone(g, now);
         return type === "photosRight"
           ? { text: `«${answer}» صح · نقطة لـ ${name(g.last.team)}`, tone: g.last.team, icon: "check" }
           : { text: `تخطّي «${answer}»${p.by ? ` (${String(p.by).slice(0, 30)})` : ""}`, tone: "info", icon: "skip" };
@@ -353,6 +382,7 @@ export function applyPhotos(st, type, p = {}) {
         g.score[b.team] += 1;
         g.last = { kind: "right", team: b.team, name: b.name, n: g.n };
         g.phase = "result";
+        if (g.participants) g.nextAt = now + 5000;
         g.buzz = null;
         g.pausedAt = 0;
         g.autoPause = false;
@@ -382,6 +412,8 @@ export function applyPhotos(st, type, p = {}) {
       if (g.phase === "handoff") {
         if (!p.photo || p.photo.id !== g.second[0]) return null;
         g.turn = "b";
+        g.corrector = p.corrector || null;
+        g.decisions = [];
         g.queue = g.second;
         g.second = [];
         g.played = 0;
@@ -392,6 +424,12 @@ export function applyPhotos(st, type, p = {}) {
         return { text: `«${title}»: دور ${name("b")}`, tone: "b", icon: "play" };
       }
       if (g.phase !== "result") return null;
+      if (mode === "rapid" && g.participants) {
+        g.nextAt = 0;
+        if (g.turn === "a") g.phase = "handoff";
+        else finishMatch(g);
+        return null;
+      }
       if (g.queue.length && validPhoto(g, p.photo)) {
         showPhoto(g, p);
         return null;
@@ -410,7 +448,8 @@ export function applyPhotos(st, type, p = {}) {
       }
       if (g.phase === "rapid" && now >= g.until) {
         const team = g.turn;
-        rapidDone(g);
+        if (g.participants && g.photo) g.decisions.push({ answer: g.photo.answer, id: g.photo.id, src: g.photo.src, n: g.n, attempts: g.attempts, right: false, team });
+        rapidDone(g, now);
         if (g.phase === "end") return matchResult(g, name, title);
         return { text: `انتهى دور ${name(team)} · ${g.score[team]} نقطة`, tone: team, icon: "timer" };
       }
@@ -418,6 +457,7 @@ export function applyPhotos(st, type, p = {}) {
         const t = g.timing || g.config;
         if (photoElapsed(g, now) >= photoRevealMs(g) + (t.final || 0) * 1000) {
           g.phase = "result";
+          if (g.participants) g.nextAt = now + 5000;
           g.last = { kind: "none", team: null, name: "", n: g.n };
           g.n += 1;
           return { text: `«${g.photo.answer}» بلا نقطة · لم يضغط أحد`, tone: "info", icon: "eye" };

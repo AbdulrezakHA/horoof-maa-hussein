@@ -26,26 +26,32 @@ import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 import { WsServer } from "./ws.js";
+import { createHosting } from "./hosting.js";
+import { createResultReview } from "./result-review.js";
+import { createSuggestions } from "./suggestions.js";
+import { newHuroof, runHuroof, letterView } from "./host-huroof.js";
 import { createDrawChannel } from "./draw-channel.js";
-import { pickDescriber } from "../shared/taboo.js";
+import { pickDescriber, tabooVerdict, skipsLeft } from "../shared/taboo.js";
 import { pickDrawPlayer, DRAW_ACTIVE } from "../shared/draw.js";
-import { createDrawDealer, listDrawPacks, loadDrawPack, saveDrawPack, deleteDrawPack, parseDrawWords } from "./draw-words.js";
-import { listCodenamesPacks, loadCodenamesPack, saveCodenamesPack, deleteCodenamesPack, parseCodenamesWords, dealCodenames } from "./codenames-words.js";
-import { isCodenamesSpy, codenamesLeft } from "../shared/codenames.js";
-import { PHOTO_MODES, PHOTO_GAMES, photoDeadline, photoTiles, shiftPhotoGame, clonePhotos } from "../shared/photos.js";
+import { createDrawDealer, listDrawPacks, loadDrawPack, saveDrawPack, deleteDrawPack, parseDrawWords, loadDrawWords } from "./draw-words.js";
+import { answerIndex, matchAnswer, answerKey, DRAW_ANSWER_LENGTH } from "../shared/answers.js";
+import { listCodenamesPacks, loadCodenamesPack, saveCodenamesPack, deleteCodenamesPack, parseCodenamesWords, dealCodenames, loadCodenamesWords } from "./codenames-words.js";
+import { isCodenamesSpy, codenamesLeft, CODENAMES_SIZE } from "../shared/codenames.js";
+import { PHOTO_MODES, PHOTO_GAMES, PHOTO_ANSWER_LENGTH, photoDeadline, photoTiles, shiftPhotoGame, clonePhotos } from "../shared/photos.js";
 import { createPhotosAdmin } from "./photos-admin.js";
-import { PHOTOS_DIR, PHOTOS_IMAGES, photoPacks, photoPool, photoQueue, photoPick, photoSelection, photoTileOrder, photoCredits } from "./photos-bank.js";
+import { PHOTOS_DIR, PHOTOS_IMAGES, photoAnswers, photoPacks, photoPool, photoQueue, photoPick, photoSelection, photoTileOrder, photoCredits } from "./photos-bank.js";
 import { startTunnel } from "./tunnel.js";
 import { UPDATE_EXIT, currentVersion, checkLatest, download as downloadUpdate, lastResult } from "./updater.js";
 import { listTabooPacks, loadTaboo, saveTaboo, deleteTaboo, buildTabooDeck, parseTaboo } from "./taboo-packs.js";
 import { listGhareebFields, loadGhareeb, saveGhareeb, deleteGhareeb, buildGhareebPairs, parseGhareeb } from "./ghareeb-words.js";
-import { createGhareeb, ghareebPickTurn } from "../shared/ghareeb.js";
+import { createGhareeb, ghareebPickTurn, validGhareebGuess } from "../shared/ghareeb.js";
 import { listFibPacks, loadFib, saveFib, deleteFib, buildFibDeck, parseFib } from "./fib-questions.js";
-import { fibDoubleOdds } from "../shared/fib.js";
+import { fibDoubleOdds, FIB_ANSWER_MAX } from "../shared/fib.js";
 import { listTruthPacks, loadTruth, saveTruth, deleteTruth, parseTruth, truthHands, buildTruthDeck } from "./truth-statements.js";
 import { truthDeadline, shiftTruth, cloneTruth } from "../shared/truth.js";
 import {
   createState,
+  holdRefereeClock,
   applyAction,
   pickQuestion,
   hasQuestionsFor,
@@ -56,6 +62,7 @@ import {
 } from "../shared/engine.js";
 import {
   listPresets,
+  listPresetIds,
   loadPreset,
   savePreset,
   createPreset,
@@ -89,6 +96,7 @@ const HOST = getArg("host", process.env.HOST || "0.0.0.0");
 const OPEN_SCREEN = args.includes("--open-screen");
 // --no-save: لا يحفظ اللعبة على القرص (للاختبارات — حتى لا تُكتب فوق لعبتك الحقيقية)
 const SAVE_STATE = !args.includes("--no-save");
+const READ_ONLY_BANKS = args.includes("--read-only-banks");
 // وضع الأونلاين (خادم خارجي مثل Render): كل سهرة في غرفتها برمز، ولا «main» مشتركة
 const ONLINE = args.includes("--online") || process.env.ONLINE === "1" || Boolean(process.env.RENDER);
 // كلمة سر صفحات الإدارة أونلاين (تعديل الأسئلة والكلمات)
@@ -102,6 +110,7 @@ let TUNNEL = { status: USE_TUNNEL ? "starting" : "off", url: null, error: null }
 // المنفذ الفعلي بعد الاستماع — يختلف عن PORT إذا كان مشغولاً
 // (لازم نستخدمه في /api/network وإلا توجّه رموز QR إلى منفذ خاطئ)
 let ACTIVE_PORT = PORT;
+let serverStarted = false;
 
 // المنفذ القصير (80): يكتب صاحب التلفاز رقم عنوان الكمبيوتر وحده، فيُحوَّل إلى منفذ اللعبة.
 // إن كان مشغولاً ببرنامج آخر يبقى الرابط الأطول (…:3000/tv).
@@ -150,6 +159,7 @@ const MIME = {
   ".svg": "image/svg+xml",
   ".png": "image/png",
   ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
   ".webp": "image/webp",
   ".ico": "image/x-icon",
   ".woff2": "font/woff2",
@@ -185,8 +195,10 @@ const BANK = readJson("data/questions.json", {});
 
 // نُهاجر الملف القديم إلى presets/ مرة واحدة (إن لم توجد مجموعات بعد)
 try {
-  const mig = migrateLegacy();
-  if (mig.migrated) console.log(`[مجموعات] تم تحويل data/questions.json إلى presets/${mig.id}.tsv (${mig.total} سؤال)`);
+  if (!READ_ONLY_BANKS) {
+    const mig = migrateLegacy();
+    if (mig.migrated) console.log(`[مجموعات] تم تحويل data/questions.json إلى presets/${mig.id}.tsv (${mig.total} سؤال)`);
+  }
 } catch (err) {
   console.error("[تحذير] تعذّر ترحيل الأسئلة القديمة:", err.message);
 }
@@ -203,23 +215,62 @@ const rooms = new Map();
 const STATE_FILE = path.resolve(
   getArg("state-file", path.join(path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."), "data", "state.json"))
 );
+const RECOVERY_FILES = [STATE_FILE + ".pending.tmp", STATE_FILE + ".pending2.tmp"];
+const fileBusy = err => ["EPERM", "EBUSY", "EACCES"].includes(err.code);
 let saveTimer = null;
+let saveRetry = null;
+let shuttingDown = false;
 
 // كلمات «خربشة» التي رُسمت (مع ملف الحالة، ولا تُكتب مع --no-save)
 const drawDealer = createDrawDealer({ file: SAVE_STATE ? path.join(path.dirname(STATE_FILE), "draw-used.json") : null });
 
 function saveStateSoon(room) {
-  if (!SAVE_STATE || room.id !== "main") return;
-  clearTimeout(saveTimer);
+  // نجمع التغييرات من أول خط مكتمل، فلا يؤخّر الرسم المتواصل الحفظ إلى نهاية الدور.
+  if (!SAVE_STATE || shuttingDown || room.id !== "main" || saveTimer) return;
+  clearTimeout(saveRetry);
   saveTimer = setTimeout(() => saveState(room), 250);
 }
 
-function saveState(room) {
+function saveState(room, retry = 0) {
+  saveTimer = null;
+  clearTimeout(saveRetry);
   try {
-    fs.writeFileSync(STATE_FILE + ".tmp", JSON.stringify({ savedAt: Date.now(), state: room.state }));
-    fs.renameSync(STATE_FILE + ".tmp", STATE_FILE);
-    if (room.photosSeen) fs.writeFileSync(PHOTOS_SEEN_FILE, JSON.stringify([...room.photosSeen]));
-    if (room.truthSeen) fs.writeFileSync(TRUTH_SEEN_FILE, JSON.stringify([...room.truthSeen]));
+    const d = room.state.draw;
+    const drawing = d.card && d.phase !== "over" && d.turn === room.drawTurn ? room.drawChannel.log.ops : undefined;
+    fs.writeFileSync(STATE_FILE + ".tmp", JSON.stringify({ savedAt: room.recoveryAt || Date.now(), mode: room.mode, state: room.state,
+      review: room.recoveryAt ? room.savedReview : room.review.snapshot(), drawing, rotation: room.hosting.rotation() }));
+    // قد يحجز ويندوز ملف الحالة وملف الاسترداد أثناء قراءتهما معاً.
+    // جرّب اسماً آخر للّقطة المكتملة بدلاً من فقد آخر قرار عند الإغلاق.
+    let saved;
+    for (const target of [STATE_FILE, ...RECOVERY_FILES]) {
+      try {
+        fs.renameSync(STATE_FILE + ".tmp", target);
+        saved = target;
+        break;
+      } catch (err) {
+        if (!fileBusy(err) || target === RECOVERY_FILES.at(-1)) throw err;
+      }
+    }
+    if (saved !== STATE_FILE) {
+      if (!shuttingDown && retry < 5) saveRetry = setTimeout(() => saveState(room, retry + 1), 40 * 2 ** retry);
+      else console.warn("حُفظت الجلسة في ملف الاسترداد لحين إتاحة ملف الحالة.");
+    } else {
+      for (const file of RECOVERY_FILES) {
+        if (!fs.existsSync(file)) continue;
+        try { fs.unlinkSync(file); } catch (err) {
+          if (err.code !== "ENOENT" && !fileBusy(err)) console.warn("تعذّر تنظيف ملف الاسترداد:", err.message);
+        }
+      }
+    }
+    // لا نعيد كتابة سجلّي الصور والمعلومات مع كل دفعة من خطوط الرسم.
+    if (room.photosSeenChanged) {
+      fs.writeFileSync(PHOTOS_SEEN_FILE, JSON.stringify([...room.photosSeen]));
+      room.photosSeenChanged = false;
+    }
+    if (room.truthSeenChanged) {
+      fs.writeFileSync(TRUTH_SEEN_FILE, JSON.stringify([...room.truthSeen]));
+      room.truthSeenChanged = false;
+    }
   } catch (err) {
     console.log("  [!]  تعذّر حفظ اللعبة:", err.message);
   }
@@ -247,30 +298,47 @@ function loadTruthSeen() {
   }
 }
 
-/** يحفظ حالاً (قبل الخروج للتحديث). */
+/** ثبّت آخر تغييرات الجلسة والوقت المتبقي قبل الإغلاق العادي أو التحديث. */
 function flushState() {
   clearTimeout(saveTimer);
-  if (SAVE_STATE && rooms.has("main")) saveState(rooms.get("main"));
+  const room = rooms.get("main");
+  if (!SAVE_STATE || !room) return;
+  if (shuttingDown && room.drawChannel.log.live) room.drawChannel.settle();
+  saveState(room);
+}
+
+// خزّن الحالة مرة واحدة قبل أن تتحول مغادرة الأجهزة عند الإغلاق إلى أحداث لعب.
+function finishSession() {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  flushState();
 }
 
 /** يقرأ آخر لعبة محفوظة (إن وُجدت) ويجهّزها للاستئناف بأمان. */
 function loadSavedState(board) {
   if (!SAVE_STATE) return null;
   try {
-    const saved = JSON.parse(fs.readFileSync(STATE_FILE, "utf8"))?.state;
-    if (!saved?.cells || !saved?.teams) return null;
-    // لا بد أن تطابق خلايا اللوحة المحفوظة خلايا اللوحة الحالية
-    if (!board.cells.every((c) => saved.cells[c.id])) return null;
+    const read = file => {
+      try {
+        const data = JSON.parse(fs.readFileSync(file, "utf8"));
+        if (data?.state?.teams && board.cells.every(c => data.state.cells?.[c.id])) return data;
+      } catch { /* ملف غائب أو غير مكتمل: جرّب اللقطة الأخرى */ }
+      return null;
+    };
+    let snapshot = read(STATE_FILE);
+    for (const file of RECOVERY_FILES) {
+      const pending = fs.existsSync(file) && read(file);
+      if (pending && (!snapshot || Number(pending.savedAt) > (Number(snapshot.savedAt) || 0))) snapshot = pending;
+    }
+    if (!snapshot) return null;
+    const savedAt = Number(snapshot?.savedAt) || Date.now();
+    const saved = snapshot?.state;
     const fresh = createState(board);
     const st = { ...fresh, ...saved, current: { ...fresh.current, ...saved.current } };
-    // المؤقّتات والأجراس لا تُستأنف (الوقت مضى) — نبدأ السؤال الحالي بأجراس مغلقة
-    st.current.timer = { running: false, total: 0, endsAt: 0, stage: null };
-    st.current.buzz = {
-      ...fresh.current.buzz,
-      ...(saved.current?.buzz || {}),
-      open: false, winner: null, at: 0, stage: 0, phase: "idle", allowed: "all",
-      player: null, wrong: [], history: [], openedAt: 0,
-    };
+    st.current.timer = { ...fresh.current.timer, ...saved.current?.timer };
+    st.current.buzz = { ...fresh.current.buzz, ...saved.current?.buzz };
+    // ساعة المضيف مستقلة (huroof.until). في نظام الحكم نجمّد الدور حتى الرجوع للّوحة.
+    if (snapshot.mode !== "host") holdRefereeClock(st.current, savedAt);
     st.screen = { ...fresh.screen, ...(saved.screen || {}), lobby: true };
     st.players = saved.players || {};
     st.night = { a: 0, b: 0, ...(saved.night || {}) };
@@ -283,12 +351,11 @@ function loadSavedState(board) {
     st.truth = cloneTruth(saved.truth);
     // دور «كذبة ولا حقيقة؟» كان جارياً: يُستأنف موقوفاً
     if (st.truth.phase === "turn" && !st.truth.pausedAt) {
-      st.truth.pausedAt = Number(JSON.parse(fs.readFileSync(STATE_FILE, "utf8"))?.savedAt) || Date.now();
+      st.truth.pausedAt = savedAt;
       st.truth.autoPause = false;
     }
     // مباراة صور كانت تجري: تُستأنف موقوفة (الحكم يضغط «استئناف»)
     {
-      const savedAt = Number(JSON.parse(fs.readFileSync(STATE_FILE, "utf8"))?.savedAt) || Date.now();
       for (const m of PHOTO_MODES) {
         const g = st.photos[m];
         if (!g.pausedAt && ["rapid", "reveal", "answer"].includes(g.phase)) g.pausedAt = savedAt;
@@ -296,30 +363,37 @@ function loadSavedState(board) {
     }
     // وقت جاسوس «الأسماء السرّية» كان يجري: يُستأنف موقوفاً بما تبقّى منه
     if (st.codenames.timer?.running) {
-      const savedAt = Number(JSON.parse(fs.readFileSync(STATE_FILE, "utf8"))?.savedAt) || Date.now();
-      st.codenames.timer = { running: false, total: st.codenames.timer.total, endsAt: 0, remaining: Math.max(1000, st.codenames.timer.endsAt - savedAt) };
+      st.codenames.timer = { running: false, total: st.codenames.timer.total, endsAt: 0, remaining: Math.max(st.codenames.participants ? 0 : 1000, st.codenames.timer.endsAt - savedAt) };
+    }
+    if (snapshot.mode === "host") {
+      for (const game of [st.codenames, st.ghareeb]) {
+        // الاستعداد فاصل محفوظ أصلاً، لا تحوّله إلى إيقاف يحجب نتيجة الدور السابق.
+        if (!game.participants || game.phase === "over" || game.paused || game.awaiting || game === st.codenames && snapshot.review?.ballot) continue;
+        game.paused = true;
+        if (game.until) {
+          game.remaining = Math.max(0, game.until - savedAt);
+          game.until = 0;
+        }
+      }
     }
     // دور «خربشة» كان جارياً: يُستأنف موقوفاً بما تبقّى من وقته
     if (st.draw.timer?.running) {
-      const savedAt = Number(JSON.parse(fs.readFileSync(STATE_FILE, "utf8"))?.savedAt) || Date.now();
-      st.draw.timer = { running: false, total: st.draw.timer.total, endsAt: 0, remaining: Math.max(1000, st.draw.timer.endsAt - savedAt) };
+      st.draw.timer = { running: false, total: st.draw.timer.total, endsAt: 0, remaining: Math.max(st.draw.participants ? 0 : 1000, st.draw.timer.endsAt - savedAt) };
       st.draw.pausedFrom = st.draw.phase;
       st.draw.phase = "paused";
     }
     // سؤال «الجواب المخادع» كان جارياً: يُستأنف موقوفاً بما تبقّى من وقته
     if (st.fib.timer?.running) {
-      const savedAt = Number(JSON.parse(fs.readFileSync(STATE_FILE, "utf8"))?.savedAt) || Date.now();
-      st.fib.timer = { running: false, total: st.fib.timer.total, endsAt: 0, remaining: Math.max(1000, st.fib.timer.endsAt - savedAt) };
+      st.fib.timer = { running: false, total: st.fib.timer.total, endsAt: 0, remaining: Math.max(snapshot.mode === "host" ? 0 : 1000, st.fib.timer.endsAt - savedAt) };
       st.fib.paused = true;
     }
     // دور «الكلمة الممنوعة» كان جارياً: يُستأنف موقوفاً بما تبقّى من وقته
     if (st.taboo.phase === "turn" && st.taboo.timer?.endsAt) {
-      const savedAt = Number(JSON.parse(fs.readFileSync(STATE_FILE, "utf8"))?.savedAt) || Date.now();
-      const remaining = Math.max(1000, st.taboo.timer.endsAt - savedAt);
+      const remaining = Math.max(st.taboo.participants ? 0 : 1000, st.taboo.timer.endsAt - savedAt);
       st.taboo.timer = { running: false, total: st.taboo.timer.total, endsAt: 0, remaining };
       st.taboo.phase = "paused";
     }
-    return st;
+    return { state: st, savedAt, mode: snapshot.mode === "host" ? "host" : null, review: snapshot.review, drawing: snapshot.drawing, rotation: snapshot.rotation };
   } catch {
     return null;
   }
@@ -329,7 +403,8 @@ function getRoom(id = "main") {
   if (!rooms.has(id)) {
     // كل غرفة تبدأ بلوحة عشوائية: ٢٥ حرفاً من الحروف الأساسية الـ٢٨ (بلا تكرار) في مواقع عشوائية.
     const board = randomBoardLetters(normalizeBoardLetters(structuredClone(DEFAULT_BOARD)));
-    const saved = id === "main" ? loadSavedState(board) : null;
+    const snapshot = id === "main" ? loadSavedState(board) : null;
+    const saved = snapshot?.state;
     if (saved) console.log("  [OK] استُؤنفت آخر لعبة محفوظة (اللوحة والنقاط واللاعبون).");
     rooms.set(id, {
       id,
@@ -338,7 +413,9 @@ function getRoom(id = "main") {
       bankKey: JSON.stringify(saved?.presets?.active || []),
       pools: {},
       state: saved || createState(board),
-      drawChannel: createDrawChannel(),
+      mode: snapshot?.mode || null,
+      hostId: null,
+      drawChannel: createDrawChannel(() => saveStateSoon(room)),
       drawTurn: saved?.draw?.turn || 0, // آخر دور فُتحت له ورقة
       clients: new Set(),
       playerKeys: new Map(), // سرّ كل جوال لاعب، كي لا ينتحل أحد هويته
@@ -351,8 +428,75 @@ function getRoom(id = "main") {
       photosSeen: id === "main" ? loadPhotosSeen() : new Set(),
       truthSeen: id === "main" ? loadTruthSeen() : new Set(),
     });
+    const room = rooms.get(id);
+    if (saved?.draw?.card && saved.draw.phase !== "over" && Array.isArray(snapshot.drawing)) room.drawChannel.log.ops = snapshot.drawing;
+    if (room.mode === "host") {
+      room.recoveryAt = snapshot.savedAt;
+      room.savedReview = snapshot.review;
+    }
+    room.state.huroof ||= newHuroof();
+    if (room.mode === "host" && room.state.game === "huroof" && room.state.huroof.phase !== "result" && room.state.huroof.until && !room.state.huroof.paused) {
+      room.state.huroof.paused = snapshot.savedAt || Date.now();
+    }
+    room.hosting = createHosting(room, {
+      rotation: snapshot?.rotation,
+      recover() {
+        if (!room.recoveryAt) return;
+        const delta = Math.max(0, Date.now() - room.recoveryAt);
+        const st = room.state;
+        const g = st.photos[PHOTO_GAMES[st.game]] || st[st.game];
+        if (g?.nextAt) g.nextAt += delta;
+        if (st.game === "taboo" && g.trial) g.trial.until += delta;
+        if (st.game === "huroof" && g.phase === "result" && !g.paused) g.until += delta;
+        room.recoveryAt = 0;
+        room.review.restore(room.savedReview, delta);
+        room.savedReview = null;
+      },
+      onlineIds: onlinePlayerIds, apply: handleAction, checkContent,
+      publish(r) { broadcast(r); saveStateSoon(r); },
+      rotatePairCode(r) { r.pairCode = String(crypto.randomInt(100000, 1000000)); },
+    });
+    room.review = createResultReview(room, {
+      online: onlinePlayerIds,
+      update() {
+        // قد يبدأ تصويت النتيجة بينما طلب إداري معلّق. لا يُستأنف طلب قديم بأصوات سابقة.
+        if (room.review.active()) room.hosting.clearConsent();
+        // عند رفض الاعتراض يبقى التخمين في الدور نفسه، وقد غاب كل المخمّنين أثناء الاقتراع.
+        if (!room.review.active() && room.state.game === "codenames") room.hosting.presence();
+        scheduleTimer(room);
+        broadcast(room);
+        saveStateSoon(room);
+      },
+      pass() { handleAction(room, { type: "codenamesPass", payload: { disputed: true } }); },
+      suggest(item) { if (!ONLINE) suggestions.add(item); },
+    });
+    room.review.sync();
   }
   return rooms.get(id);
+}
+
+// لا نسحب بطاقة أو نسجّل استعمالها عند فحص الجاهزية.
+function checkContent(game, t) {
+  if (game === "draw") {
+    const levels = new Set(loadDrawWords(t.packs).map(c => c.level));
+    const missing = [1, 2, 3].filter(level => !levels.has(level));
+    if (missing.length) return `تنقص كلمات رسم للدرجات: ${missing.join("، ")}`;
+  }
+  if (game === "taboo" && distinctTabooCards(buildTabooDeck(t.packs)).length < 2) return "أضيفوا كلمتين مختلفتين على الأقل لتوفير بديل عند تعادل المحاكمة";
+  if (game === "ghareeb" && !buildGhareebPairs(t.fields).length) return "أضيفوا زوج كلمات للغريب";
+  if (game === "codenames" && loadCodenamesWords().length < CODENAMES_SIZE) return `تحتاج الخريطة إلى ${CODENAMES_SIZE} كلمة مختلفة`;
+  if (game === "fib" && !buildFibDeck(t.packs).length) return "أضيفوا أسئلة للجواب المخادع";
+  if (game === "truth" && buildTruthDeck(t.config.packs).length < 4) return "يلزم توفر أربع معلومات على الأقل";
+  const mode = PHOTO_GAMES[game];
+  if (mode === "rapid" && t.phase === "handoff") {
+    // اليد الثانية مقرّرة من بداية المباراة. لا تُستبدل بصور اليد الأولى عند غياب ملف.
+    const available = photoSelection(mode, t.config.packs, t.config.audience);
+    return t.second.every(id => available.has(id)) ? "" : "تعذّر تحميل صورة من دور الفريق الثاني · أعيدوا الملفات المفقودة ثم استعدّوا من جديد";
+  }
+  if (mode && photoPool(mode, t.config.packs, t.config.audience).length < (mode === "rapid" ? 2 : 1)) {
+    return mode === "rapid" ? "يلزم توفر إجابتين مختلفتين لهما صور" : "لا توجد صور متاحة للعب";
+  }
+  return "";
 }
 
 /** الغرفة المطلوبة. محلياً تُنشأ عند الطلب؛ أونلاين لا توجد إلا ما أُنشئ من شاشة البداية. */
@@ -382,6 +526,13 @@ function sweepRooms(idleMs = ROOM_IDLE_MS) {
     clearTimeout(room.timerHandle);
     clearTimeout(room.tabooHandle);
     clearTimeout(room.drawHandle);
+    clearTimeout(room.ghareebHandle);
+    clearTimeout(room.codenamesHandle);
+    clearTimeout(room.fibHandle);
+    room.hosting.cancel();
+    room.review.clear();
+    clearTimeout(room.photosHandle);
+    clearTimeout(room.truthHandle);
     rooms.delete(id);
   }
 }
@@ -434,8 +585,13 @@ function isHostComputer(req) {
 /** صفحات الإدارة أونلاين: كلمة سر (يطلبها المتصفح بنفسه). القوائم بلا محتوى تبقى للحكم. */
 const OPEN_ADMIN_LISTS = new Set(["/api/presets", "/api/taboo/packs", "/api/ghareeb/packs", "/api/fib/packs", "/api/draw/packs", "/api/codenames/packs", "/api/truth/packs"]);
 function adminAllowed(req, res, pathname) {
-  if (!ONLINE) return true;
   if (req.method === "GET" && OPEN_ADMIN_LISTS.has(pathname)) return true;
+  // بنك المعلومات مشترك على الخادم. لا نعرض الحلول أو نعدّلها أثناء مباراة مضيف.
+  if ([...rooms.values()].some(r => r.hosting.locked() && pathname.startsWith(`/api/${PHOTO_GAMES[r.state.game] ? "photos" : r.state.game === "huroof" ? "presets" : r.state.game}/`))) {
+    json(res, 403, { ok: false, error: "تتاح إدارة المعلومات بعد انتهاء المباراة." });
+    return false;
+  }
+  if (!ONLINE) return true;
   if (!ADMIN_PASSWORD) {
     json(res, 403, { ok: false, error: "الإدارة مقفلة: لم تُضبط ADMIN_PASSWORD على الخادم" });
     return false;
@@ -475,17 +631,27 @@ function onlinePlayerIds(room) {
  * والكلمات الممنوعة (بلا الكلمة) تصل للفريق الآخر فقط، وفريق الشارح والشاشة لا يرون إلا الموضوع.
  */
 function tabooFor(st, client) {
-  const t = st.taboo;
+  let t = st.taboo;
+  if (t?.participants) {
+    const id = client?.meta?.playerId;
+    const q = t.trial;
+    const trial = q ? { reason: q.reason, until: q.until, count: Object.keys(q.votes).length, total: q.eligible.length,
+      canVote: q.eligible.includes(id) && !Object.hasOwn(q.votes, id) } : null;
+    const failures = t.failures[id] || 0;
+    t = { ...t, trial, failures: undefined, myFailures: failures, canChallenge: t.phase === "turn" && !t.challenged &&
+      t.participants.includes(id) && t.describer?.id !== id && failures < 3 };
+    if (["paused", "trial", "ready"].includes(t.phase)) return { ...t, card: null };
+  }
   if (!t?.card || client?.meta?.role === "referee") return t;
   if (t.phase === "ready") return { ...t, card: null }; // بطاقة الدور القادم: للحكم فقط
   if (!["turn", "paused"].includes(t.phase)) return t; // بعد انتهاء الدور: الكلمات مكشوفة للجميع
-  const topicOnly = { id: t.card.id, topic: t.card.topic, icon: t.card.icon };
+  const topicOnly = { id: t.participants ? t.cardNo : t.card.id, topic: t.card.topic, icon: t.card.icon };
   let card = topicOnly;
   if (client?.meta?.role === "player") {
     const me = client.meta.playerId;
     const myTeam = st.players?.[me]?.team;
     if (me && me === t.describer?.id) card = t.card;
-    else if (myTeam && myTeam !== t.turnTeam) card = { ...topicOnly, forbidden: t.card.forbidden };
+    else if (myTeam && myTeam !== t.turnTeam && (!t.participants || t.participants.includes(me))) card = { ...topicOnly, forbidden: t.card.forbidden };
   }
   return { ...t, card };
 }
@@ -512,7 +678,7 @@ function ghareebFor(st, client) {
   // كلمة كل لاعب على حدة: الغريب يرى كلمته المختلفة ويظنّها هي الكلمة المشتركة،
   // ولا أحد — ولا الغريب نفسه — يعرف أنه الغريب؛ الحكم وحده يرى ذلك.
   let myWord = "";
-  if (me && g.word) {
+  if (me && g.word && !g.paused && !g.awaiting && (!g.participants || g.participants.includes(pid))) {
     const oddId = g.mode === "ffa" ? g.odd?.a : team ? g.odd?.[team] : null;
     const oddWord = g.mode === "ffa" ? g.oddWord?.a : team ? g.oddWord?.[team] : "";
     myWord = oddId && oddId === pid && oddWord ? oddWord : g.word;
@@ -523,6 +689,11 @@ function ghareebFor(st, client) {
     (team ? g.ballots?.[team]?.[pid] || "" : "");
 
   if (reveal) return { ...g, requestsBy: {}, myWord, myTeam: team };
+
+  // الانتقال التلقائي يطوي آخر نتيجة. أعلن السبب وحده، دون السجل أو أهداف الأصوات.
+  const ballot = g.history?.at(-1);
+  const announce = g.participants && !g.paused && ballot && !ballot.p2 && (
+    (g.phase === "turn" && g.awaiting && ballot.turn === g.n - 1) || (g.phase === "p2" && ballot.turn === g.n));
 
   return {
     ...g,
@@ -538,10 +709,13 @@ function ghareebFor(st, client) {
     },
     rounds: (g.rounds || []).map((r) => ({ n: r.n, winner: r.winner, reason: r.reason })),
     history: [],
+    voteReason: announce ? ballot.reason : "",
+    bag: null,
+    canGuess: !g.paused && !g.awaiting && g.phase === "guess" && g.guessOpen && g.until > Date.now() && g.odd.a === pid,
     requestsBy: {},
     myWord,
     myTeam: team,
-    myVote,
+    myVote: g.paused ? "" : myVote,
     lastResult: g.lastResult
       ? { ...g.lastResult, word: "", odd: { a: null, b: null }, oddWord: { a: "", b: "" } }
       : null,
@@ -554,10 +728,14 @@ function ghareebFor(st, client) {
  *  - أثناء الكتابة: يُعرف من قدّم لا ما كتب. من وجد الصحيح يعرف ذلك وحده.
  *  - أثناء الاختيار: الأجوبة بلا أصحابها، ويُعرف من اختار لا ماذا اختار.
  */
-function fibFor(st, client) {
+function fibFor(st, client, hosted) {
   const f = st.fib;
   if (!f || client?.meta?.role === "referee") return f;
   const me = client?.meta?.role === "player" ? client.meta.playerId : null;
+  if (hosted && f.paused) return {
+    ...f, used: [], packs: [], question: null, writes: {}, found: {}, rejected: {}, options: [], votes: {},
+    submitted: [], voted: [], myText: "", myVote: "", myFound: false, gains: {}, winners: [],
+  };
   const reveal = ["reveal", "score", "over"].includes(f.phase);
   const q = f.question;
   return {
@@ -568,6 +746,8 @@ function fibFor(st, client) {
     writes: {},
     submitted: Object.keys(f.writes),
     found: {},
+    rejected: {},
+    myRejected: me && f.phase === "write" && !f.paused ? f.rejected?.[me] || "" : "",
     myText: (me && f.writes[me]?.text) || "",
     myFound: !!(me && f.found[me]),
     options: reveal ? f.options : f.phase === "vote" ? f.options.map((o) => ({ id: o.id, text: o.text })) : [],
@@ -582,7 +762,12 @@ function fibFor(st, client) {
  * غيرهم يرى درجة الكلمة المختارة، وما كُشف من تلميحات.
  */
 function drawFor(st, client) {
-  const d = st.draw;
+  let d = st.draw;
+  if (d?.participants) {
+    const mine = d.guesses.filter(g => g.playerId === client?.meta?.playerId);
+    d = { ...d, guesses: mine.slice(-8), retried: d.answerer?.id === client?.meta?.playerId && d.retried };
+    if (d.phase === "paused") return { ...d, guesses: [], hints: [], choices: [], card: null };
+  }
   if (!d || !DRAW_ACTIVE.includes(d.phase) || client?.meta?.role === "referee") return d;
   if (client?.meta?.role === "player" && client.meta.playerId === d.drawer?.id) return d;
   return { ...d, choices: [], card: d.card ? { level: d.card.level } : null };
@@ -594,24 +779,75 @@ function drawFor(st, client) {
  */
 function codenamesFor(st, client) {
   const c = st.codenames;
+  if (c?.participants && (c.paused || c.awaiting)) {
+    const previous = c.history?.at(-1);
+    let turnResult = null;
+    if (c.awaiting && !c.paused && c.phase === "clue" && previous?.turn === c.turn - 1) {
+      // آخر بطاقة مكشوفة فقط، ولا تُرسل كلمة التلميح أو بقية الخريطة.
+      const pick = previous.picks.at(-1);
+      turnResult = { team: previous.team, end: previous.end, pick: previous.end ? null : pick };
+    }
+    return { ...c, cards: [], votes: {}, history: [], clue: null, last: null, left: codenamesLeft(c), turnResult };
+  }
   if (!c?.cards?.length || c.phase === "over" || client?.meta?.role === "referee") return c;
   if (client?.meta?.role === "player" && isCodenamesSpy(st, client.meta.playerId)) return c;
   // عدد الكلمات الباقية لكل فريق معلن (يُرى على البطاقات المطبوعة أيضاً)، والمواقع سرّية
   return { ...c, left: codenamesLeft(c), cards: c.cards.map((k) => (k.open ? k : { word: k.word, kind: null, open: false, by: null })) };
 }
 
-/**
- * سرّية ألعاب الصور: الجواب وأسماؤه البديلة للحكم وحده حتى تُكشف الصورة (مرحلة النتيجة).
- * وفي «قطعة قطعة» لا تُرسل الصورة نفسها قبل الكشف إلا للحكم والتلفاز (الجوال لا يعرضها).
- * طابورا الأجوبة لا يُرسلان لغير الحكم.
- */
-function photosFor(st, client) {
+// تأكيد العرض يخصّ هذه الصورة فقط، وليس جزءاً من الحفظ أو من صلاحية المضيف اللاعب.
+function rapidShown(room, g) {
+  return room.rapidShown?.n === g.n && room.rapidShown.since === g.since;
+}
+
+// لا نحتفظ إلا بآخر مصغّرة معروضة، ولا نحفظها ضمن حالة المباراة.
+function currentPicture(room, frame) {
+  const mode = PHOTO_GAMES[room.state.game];
+  const g = room.state.photos[mode];
+  return g && mode !== "rapid" && mode === frame.mode && !g.pausedAt &&
+    ["answer", "reveal", "result"].includes(g.phase) && g.n === frame.n && g.since === frame.since;
+}
+
+function sendPicture(room, client) {
+  const frame = room.pictureFrame;
+  if (!frame || !client.open || client.meta.role !== "player" || client.meta.picture !== frame.mode || client.picturePending) return;
+  if (client.socket.writableLength < 65536) return client.send(frame.text);
+  // عند بطء الجوال ننتظر تفريغ الإرسال مرة واحدة، ثم نأخذ أحدث لقطة لا المتأخرة.
+  client.picturePending = true;
+  client.socket.once("drain", () => {
+    client.picturePending = false;
+    sendPicture(room, client);
+  });
+}
+
+/** الجوال يتلقى لقطات الكشف من التلفاز. في سمّيها ينتظر تأكيد العرض حتى المصحّح. */
+function photosFor(st, client, room) {
   const p = st.photos;
   if (!p || client?.meta?.role === "referee") return p;
   const hide = (g) => {
     const open = g.phase === "result" || g.phase === "end";
-    const photo = g.photo && !open ? { ...g.photo, answer: "", aliases: [] } : g.photo;
-    return { ...g, queue: [], second: [], left: g.queue?.length || 0, photo };
+    const id = client?.meta?.playerId;
+    const phone = client?.meta?.role === "player";
+    const judge = phone && g.corrector === id;
+    const active = PHOTO_GAMES[st.game] === g.mode;
+    const rapid = g.phase === "rapid";
+    const shown = rapid && active && !g.pausedAt && rapidShown(room, g);
+    const screen = client?.meta?.role === "screen";
+    const relay = active && !!g.photo && !g.pausedAt && screen && client.meta.host &&
+      !shown && (!!g.corrector || [...room.clients].some(c => c.meta.role === "player" && c.meta.picture === g.mode));
+    // في لعبتي الكشف يظل ترتيب القطع وملف الصورة للشاشة حتى عند عرض النتيجة.
+    // جوال المصحّح يحتاج البدائل الصحيحة فقط، ولا يحتاج بيانات البنك أو الصيغ القريبة.
+    let photo = g.pausedAt && g.participants ? null : g.photo;
+    if (photo && !(screen && open)) {
+      const correct = shown && judge;
+      const source = screen || shown && phone && (judge || client.meta.picture === g.mode);
+      photo = { prompt: photo.prompt, answer: open || correct ? photo.answer : "", aliases: correct ? photo.aliases : [],
+        ...(source ? { src: photo.src } : {}) };
+    }
+    const mine = g.attempts?.filter(a => a.playerId === id).at(-1);
+    return { ...g, relay, tiles: screen && photo ? g.tiles : [], attempts: [], decisions: [], retried: false,
+      feedback: !g.pausedAt && mine?.n === g.n ? mine.status : null,
+      queue: [], second: [], left: g.queue?.length || 0, photo };
   };
   return Object.fromEntries(PHOTO_MODES.map((m) => [m, p[m] ? hide(p[m]) : p[m]]));
 }
@@ -628,19 +864,23 @@ function truthFor(st, client) {
     queue: [],
     second: [],
     left: t.queue?.length || 0,
-    item: t.item ? { id: t.item.id, text: t.item.text, level: t.item.level } : null,
+    item: t.item && !t.pausedAt ? { text: t.item.text, level: t.item.level } : null,
   };
 }
 
 /** نسخة الحالة المرسلة لجهاز معيّن (بحسب دوره). */
 function stateFor(room, client) {
-  const st0 = room.state;
+  let st0 = room.state;
+  if (room.mode === "host") {
+    if (st0.game === "huroof") st0 = letterView(st0, client);
+    else if (client?.meta?.role !== "screen") st0 = { ...st0, cells: {} };
+  }
   const taboo = tabooFor(st0, client);
   const ghareeb = ghareebFor(st0, client);
-  const fib = fibFor(st0, client);
+  const fib = fibFor(st0, client, room.mode === "host");
   const draw = drawFor(st0, client);
   const codenames = codenamesFor(st0, client);
-  const photos = photosFor(st0, client);
+  const photos = photosFor(st0, client, room);
   const truth = truthFor(st0, client);
   if (taboo !== st0.taboo || ghareeb !== st0.ghareeb || fib !== st0.fib || draw !== st0.draw || codenames !== st0.codenames || photos !== st0.photos || truth !== st0.truth) {
     return stateForHuroof({ ...st0, taboo, ghareeb, fib, draw, codenames, photos, truth }, client);
@@ -652,6 +892,10 @@ function stateForHuroof(st, client) {
   // الجواب لجهاز الحكم وحده؛ غيره (جوال، شاشة، طلب بلا اتصال) لا يرى إلا ما كُشف على الشاشة الكبيرة
   if (client?.meta?.role === "referee") return st;
   const c = st.current;
+  // عند استعادة دور الحكم لا تعرض السؤال على الجوالات قبل أن يعود إلى اللوحة.
+  if (c.timer.remaining != null || c.buzz.elapsed != null) {
+    return { ...st, current: { ...c, question: null, revealed: false, answerRevealed: false, hintRevealed: false }, log: [] };
+  }
   const q = c.question;
   return {
     ...st,
@@ -670,12 +914,18 @@ function stateForHuroof(st, client) {
   };
 }
 
-function roomSnapshot(room, client = null) {
+function roomSnapshot(room, client = null, session = room.hosting.view()) {
+  // الاستعداد للتخمين الأخير لا يعلن هوية الغريب حتى على التلفاز.
+  const r = session.readiness;
+  if (r?.game === "ghareeb" && r.phase === "guess") {
+    const own = id => id === client?.meta?.playerId;
+    session = { ...session, readiness: { ...r, eligible: r.eligible.filter(own), waiting: r.waiting.filter(own), absent: [] } };
+  }
   return {
     t: "state",
     room: room.id,
-    state: stateFor(room, client),
-    board: room.board,
+    state: { ...stateFor(room, client), session: { ...session, review: room.review.view(client?.meta?.playerId), request: room.hosting.consentFor(client?.meta?.playerId) } },
+    board: room.mode === "host" && client?.meta?.role !== "screen" ? null : room.board,
     serverTime: Date.now(),
     peers: {
       screen: [...room.clients].filter((c) => c.meta.role === "screen").length,
@@ -691,14 +941,16 @@ function roomSnapshot(room, client = null) {
     // رمز الحكم لشاشة المشغِّل وحدها: محلياً شاشة هذا الكمبيوتر، وأونلاين شاشة منشئ الغرفة.
     // غيرها (تلفاز على الشبكة، أو من بيت آخر) شاشة مشاهدة.
     pairing: client?.meta?.role === "screen"
-      ? client.meta.host ? { code: room.pairCode } : { spectator: true }
+      ? client.meta.host && !room.hostId ? { code: room.pairCode } : { spectator: true }
       : { required: true, verified: !!client?.meta?.verified },
   };
 }
 
 function broadcast(room) {
+  if (room.pictureFrame && !currentPicture(room, room.pictureFrame)) room.pictureFrame = null;
+  const session = room.hosting.view();
   for (const c of room.clients) {
-    if (c.open) c.send(JSON.stringify(roomSnapshot(room, c)));
+    if (c.open) c.send(JSON.stringify(roomSnapshot(room, c, session)));
   }
 }
 
@@ -707,16 +959,29 @@ function broadcast(room) {
 /* ------------------------------------------------------------------ */
 
 function scheduleTimer(room) {
+  if (room.recoveryAt) return;
+  if (room.review.active()) {
+    for (const timer of [room.timerHandle, room.drawHandle, room.photosHandle]) clearTimeout(timer);
+    return;
+  }
   scheduleTabooTimer(room);
   scheduleFibTimer(room);
   scheduleDrawTimer(room);
   scheduleCodenamesTimer(room);
+  scheduleGhareebTimer(room);
   schedulePhotosTimer(room);
   scheduleTruthTimer(room);
   if (room.timerHandle) {
     clearTimeout(room.timerHandle);
     room.timerHandle = null;
   }
+  if (room.mode === "host" && room.state.game === "huroof") {
+    const h = room.state.huroof;
+    if (h.until && !h.paused) room.timerHandle = setTimeout(() => handleAction(room, { type: "huroofTick" }), Math.max(0, h.until - Date.now()) + 2);
+    return;
+  }
+  // بعض جلسات الحكم القديمة تستخدم الأجراس قبل اختيار لعبة صراحةً.
+  if (room.state.game && room.state.game !== "huroof") return;
   const timer = room.state.current.timer;
   if (!timer.running || !timer.endsAt) return;
 
@@ -757,6 +1022,10 @@ function scheduleTruthTimer(room) {
 /** يجهّز «كذبة ولا حقيقة؟»: الوقت، واليدان عند البداية، وتسجيل ما ظهر كي لا يتكرر. */
 function prepareTruth(room, type, payload) {
   const clean = { ...payload, now: Date.now() };
+  if (room.mode !== "host") {
+    delete clean.participants;
+    delete clean.recorder;
+  }
   delete clean.queue;
   delete clean.second;
   const t = room.state.truth;
@@ -769,6 +1038,7 @@ function prepareTruth(room, type, payload) {
       room.truthSeen.delete(x.id);
       room.truthSeen.add(x.id);
     }
+    room.truthSeenChanged = true;
     return { ...clean, ...hands };
   }
   return clean;
@@ -784,14 +1054,14 @@ function schedulePhotosTimer(room) {
   if (!at) return;
   room.photosHandle = setTimeout(() => {
     room.photosHandle = null;
-    handleAction(room, { type: "photosTick", payload: { mode } });
+    handleAction(room, { type: g.phase === "result" ? "photosNext" : "photosTick", payload: { mode } });
   }, Math.max(0, at - Date.now()) + 40);
 }
 
 /** يجهّز ألعاب الصور: الوقت، والطابور، والصورة التالية وترتيب قطعها. */
 function preparePhotos(room, type, payload) {
   const mode = PHOTO_MODES.includes(payload.mode) ? payload.mode : PHOTO_GAMES[room.state.game];
-  const clean = { ...payload, mode, now: Date.now() };
+  const clean = { ...payload, mode, now: room.mode === "host" && payload.now != null ? payload.now : Date.now() };
   for (const k of ["queue", "second", "photo", "tiles", "poolSize"]) delete clean[k];
   const g = mode && room.state.photos?.[mode];
   if (!g) return clean;
@@ -805,6 +1075,7 @@ function preparePhotos(room, type, payload) {
     if (!photo) return {};
     room.photosSeen.delete(id); // يعود لآخر الترتيب: أحدث ما عُرض
     room.photosSeen.add(id);
+    room.photosSeenChanged = true;
     room.photosMatch[mode].add(id);
     const tiles = mode === "pieces" ? photoTiles(photo.focus, cfg.grid, photoTileOrder(cfg.grid)) : undefined;
     return { photo, tiles };
@@ -838,10 +1109,16 @@ function preparePhotos(room, type, payload) {
       return out;
     }
     case "photosStart": {
+      room.photoIndex = null;
       const cfg = g.config;
       const q = photoQueue(mode, cfg.packs, { rounds: cfg.rounds, seen: room.photosSeen, audience: cfg.audience });
       if (!q?.queue.length) return clean;
       return { ...clean, ...q, ...pick(q.queue[0], cfg) };
+    }
+    case "photosAttempt": {
+      room.photoIndex ||= answerIndex(photoAnswers());
+      clean.status = matchAnswer(g.photo, clean.text, { index: room.photoIndex }).status;
+      return clean.status === "correct" && mode === "rapid" && g.queue.length ? { ...clean, ...pick(g.queue[0], g.config) } : clean;
     }
     case "photosRight":
     case "photosSkip":
@@ -850,6 +1127,7 @@ function preparePhotos(room, type, payload) {
       // و«تخطٍّ» من الحكم تنقل للتالية مباشرة
       if (type === "photosRight" && g.phase !== "rapid") return clean;
       if (type === "photosSkip" && !["rapid", "reveal", "answer"].includes(g.phase)) return clean;
+      if (g.phase === "result" && mode === "rapid") return clean;
       const next = g.phase === "handoff" ? g.second[0] : g.queue[0];
       return next ? { ...clean, ...pick(next, g.config) } : clean;
     }
@@ -862,6 +1140,7 @@ function preparePhotos(room, type, payload) {
 function scheduleCodenamesTimer(room) {
   clearTimeout(room.codenamesHandle);
   room.codenamesHandle = null;
+  if (room.state.game !== "codenames") return;
   const t = room.state.codenames?.timer;
   if (!t?.running || !t.endsAt) return;
   room.codenamesHandle = setTimeout(() => {
@@ -875,9 +1154,19 @@ function scheduleCodenamesTimer(room) {
 function prepareCodenames(room, type, payload) {
   const st = room.state;
   const clean = { ...payload };
-  for (const k of ["cards", "startTeam", "spy"]) delete clean[k];
+  for (const k of ["cards", "startTeam", "spy", "spies"]) delete clean[k];
+  if (room.mode !== "host") delete clean.participants;
   switch (type) {
     case "codenamesNew":
+      if (room.mode === "host") {
+        clean.spies = {};
+        for (const team of ["a", "b"]) {
+          const ids = clean.participants.filter(id => st.players[id].team === team);
+          const pool = ids.filter(id => id !== st.codenames.spies[team]?.id);
+          const id = pool[crypto.randomInt(pool.length)];
+          clean.spies[team] = { id, name: st.players[id].name, team };
+        }
+      }
       // ذاكرة السهرة: لا تتكرر كلمة حتى تنفد كلمات المجموعات المفعّلة
       room.codenamesSeen ||= new Set();
       return { ...clean, ...(dealCodenames(st.codenames.packs, { linked: st.codenames.linked !== false, seen: room.codenamesSeen }) || {}) };
@@ -902,6 +1191,14 @@ function prepareCodenames(room, type, payload) {
 function scheduleDrawTimer(room) {
   clearTimeout(room.drawHandle);
   room.drawHandle = null;
+  if (room.state.game !== "draw") return;
+  const d = room.state.draw;
+  if (d.participants && d.nextAt && d.phase === "turnEnd") {
+    room.drawHandle = setTimeout(() => {
+      if (room.state.draw === d) handleAction(room, { type: "drawNextTurn" });
+    }, Math.max(0, d.nextAt - Date.now()));
+    return;
+  }
   const t = room.state.draw?.timer;
   if (!t?.running || !t.endsAt) return;
   room.drawHandle = setTimeout(() => {
@@ -915,7 +1212,8 @@ function scheduleDrawTimer(room) {
 function syncDraw(room) {
   const d = room.state.draw;
   if (!d) return;
-  if (d.turn !== room.drawTurn) {
+  const log = room.drawChannel.log;
+  if (d.turn !== room.drawTurn || ((!d.card || d.phase === "over") && (log.live || log.ops.length))) {
     room.drawTurn = d.turn;
     room.drawChannel.clear();
   } else if (d.phase !== "turn" && room.drawChannel.log.live) {
@@ -928,17 +1226,23 @@ function syncDraw(room) {
 function prepareDraw(room, type, payload) {
   const st = room.state;
   const d = st.draw;
-  const online = onlinePlayerIds(room);
+  const online = onlinePlayerIds(room).filter(id => !d.participants || d.participants.includes(id));
   const opposite = (t) => (t === "a" ? "b" : "a");
   const person = (team, list) => pickDrawPlayer(st, team, online, list);
   // ما يجهّزه الخادم لا يُؤخذ من المرسل
   const clean = { ...payload };
   for (const k of ["drawer", "answerer", "choices", "rand", "now"]) delete clean[k];
+  // سجّل لحظة وصول التخمين قبل تجهيز فهرس الكلمات، لا لحظة انتهاء المطابقة.
+  if (room.mode === "host" && (type === "drawGuess" || type === "drawHint")) clean.now = payload.now;
   switch (type) {
     case "drawNew":
       return { ...clean, startTeam: crypto.randomInt(2) === 0 ? "a" : "b" };
     case "drawBegin":
+      room.drawIndex = null;
       return { ...clean, drawer: person(d.startTeam || "a", "drawn") };
+    case "drawGuess":
+      if (room.mode === "host") clean.indexBank = room.drawIndex ||= answerIndex(loadDrawWords(d.packs));
+      return clean;
     case "drawPick":
       return { ...clean, drawer: person(d.turnTeam || "a", "drawn") };
     case "drawNextTurn":
@@ -964,7 +1268,17 @@ function scheduleTabooTimer(room) {
     clearTimeout(room.tabooHandle);
     room.tabooHandle = null;
   }
-  const t = room.state.taboo?.timer;
+  if (room.state.game !== "taboo") return;
+  const game = room.state.taboo;
+  if (room.mode === "host" && (game.trial || game.nextAt)) {
+    const at = game.trial?.until || game.nextAt;
+    room.tabooHandle = setTimeout(() => {
+      if (game !== room.state.taboo) return;
+      handleAction(room, { type: game.trial ? "tabooDecision" : "tabooNextTurn" });
+    }, Math.max(0, at - Date.now()) + 5);
+    return;
+  }
+  const t = game?.timer;
   if (!t?.running || !t.endsAt) return;
   room.tabooHandle = setTimeout(() => {
     room.tabooHandle = null;
@@ -979,6 +1293,7 @@ function scheduleFibTimer(room) {
     clearTimeout(room.fibHandle);
     room.fibHandle = null;
   }
+  if (room.state.game !== "fib") return;
   const t = room.state.fib?.timer;
   if (!t?.running || !t.endsAt) return;
   room.fibHandle = setTimeout(() => {
@@ -1078,15 +1393,34 @@ async function handleTruthApi(req, res, pathname, url) {
   }
 }
 
+// تختار القرعة نسخة واحدة من الكلمة في كل دورة حتى لو اختلف التشكيل أو الموضوع.
+function distinctTabooCards(cards) {
+  const words = new Map();
+  for (const card of cards) {
+    const word = answerKey(card.word);
+    if (word) words.set(word, card);
+  }
+  return [...words.values()];
+}
+
 /** البطاقة التالية: كل بطاقات المواضيع المفعّلة مخلوطة، ولا تتكرّر حتى تنتهي كلها. */
 function nextTabooCard(room) {
   const active = room.state.taboo?.packs || [];
-  const key = JSON.stringify(active);
+  const hosted = room.mode === "host";
+  const key = JSON.stringify([hosted, active]);
   if (!room.tabooDeck || room.tabooDeck.key !== key || room.tabooDeck.pos >= room.tabooDeck.cards.length) {
-    const cards = buildTabooDeck(active);
+    let cards = buildTabooDeck(active);
     for (let i = cards.length - 1; i > 0; i--) {
       const j = crypto.randomInt(i + 1);
       [cards[i], cards[j]] = [cards[j], cards[i]];
+    }
+    if (hosted) {
+      cards = distinctTabooCards(cards);
+      const previous = room.state.taboo.card;
+      if (cards.length > 1 && previous && answerKey(cards[0].word) === answerKey(previous.word)) {
+        const j = crypto.randomInt(1, cards.length);
+        [cards[0], cards[j]] = [cards[j], cards[0]];
+      }
     }
     room.tabooDeck = { key, cards, pos: 0 };
   }
@@ -1103,7 +1437,11 @@ function returnTabooCard(room, card) {
 function prepareTaboo(room, type, payload) {
   const st = room.state;
   const t = st.taboo || {};
-  const online = onlinePlayerIds(room);
+  const online = onlinePlayerIds(room).filter(id => !t.participants || t.participants.includes(id));
+  if (type === "tabooDecision") {
+    const now = Date.now();
+    return { now, card: t.trial && tabooVerdict(t.trial, now) === "tie" ? nextTabooCard(room) : null };
+  }
   const randomTeam = () => (crypto.randomInt(2) === 0 ? "a" : "b");
   switch (type) {
     case "setGame":
@@ -1135,6 +1473,7 @@ function prepareTaboo(room, type, payload) {
 
 /** يجهّز الإجراء (الأسئلة العشوائية) ثم يطبّقه ويبثّ النتيجة. */
 function handleAction(room, action) {
+  const previous = room.state;
   const type = action?.type;
   const payload = action?.payload || {};
 
@@ -1190,7 +1529,7 @@ function handleAction(room, action) {
     saveStateSoon(room);
     return;
   }
-  if (UNDOABLE.has(type) || (type === "setGame" && payload.end)) {
+  if (room.mode === "referee" && (UNDOABLE.has(type) || (type === "setGame" && payload.end))) {
     room.undo.push(room.state);
     room.undoAt.set(room.state, Date.now());
     if (room.undo.length > 30) room.undo.shift();
@@ -1237,7 +1576,9 @@ function handleAction(room, action) {
     action = { ...action, payload: { ...payload, online: onlinePlayerIds(room) } };
   }
 
-  if (type === "select") {
+  if (room.mode === "host" && type?.startsWith("huroof")) {
+    room.state = runHuroof(room, type, payload);
+  } else if (type === "select") {
     const cell = room.state.cells[payload.cellId];
     if (!cell) return;
     const sameCell = room.state.current.cellId === payload.cellId;
@@ -1260,7 +1601,24 @@ function handleAction(room, action) {
     room.state = applyAction(room.state, room.board, action);
   }
 
-  syncBank(room, type === "presets" || type === "reset" || type === "loadBoard" || (type === "setGame" && payload.end));
+  if (!room.state.huroof || type === "setGame" && (previous.game === "huroof" || room.state.game === "huroof")) room.state.huroof = newHuroof(previous.huroof);
+  if (room.mode === "host" && room.state.game === "taboo") {
+    const q = room.state.taboo.trial;
+    if (q && !room.recoveryAt && tabooVerdict(q, Date.now())) {
+      room.state = applyAction(room.state, room.board, { type: "tabooDecision", payload: prepareTaboo(room, "tabooDecision", {}) });
+    }
+  }
+  if (room.mode === "host" && room.state.game === "ghareeb") {
+    const g = room.state.ghareeb;
+    const next = g.phase === "deal" ? "ghareebBegin" : g.phase === "result" ? "ghareebEnd" :
+      g.phase === "turn" && previous.ghareeb.phase === "vote" ? "ghareebNextTurn" : null;
+    if (next) room.state = applyAction(room.state, room.board, { type: next, payload: prepareGhareeb(room, next) });
+  }
+  room.hosting.afterAction(type, previous, applyAction);
+  if (type === "setGame" || room.state.photos.rapid.pausedAt) room.rapidShown = null;
+  room.review.sync();
+  // لا نقرأ آلاف أسئلة حروف عند مغادرة كل لعبة أخرى. المحرّر يحدّث البنك عند الحفظ.
+  syncBank(room, type === "presets" || type === "reset" || type === "loadBoard" || (type === "setGame" && payload.end && previous.game === "huroof"));
   syncDraw(room);
   scheduleTimer(room);
   broadcast(room);
@@ -1349,6 +1707,16 @@ async function handleCodenamesApi(req, res, pathname, url) {
 
 /** بنك ألعاب الصور (/photos-bank): الأجوبة ولقطاتها. */
 const photosAdmin = createPhotosAdmin(PHOTOS_DIR);
+const suggestions = createSuggestions(SAVE_STATE && !ONLINE ? path.join(path.dirname(STATE_FILE), "answer-suggestions.json") : null, photosAdmin, refreshPresetBanks);
+async function handleSuggestions(req, res) {
+  try {
+    if (ONLINE || !isHostComputer(req)) return json(res, 403, { error: "المراجعة على جهاز التشغيل المحلي" });
+    const body = req.method === "POST" ? await bodyJson(req) : null;
+    if ([...rooms.values()].some(r => r.hosting.locked())) return json(res, 403, { error: "المراجعة بعد المباراة" });
+    if (body) suggestions.decide(body.id, body.accept);
+    return json(res, 200, { ok: true, items: suggestions.list() });
+  } catch (err) { return json(res, 400, { ok: false, error: err.message }); }
+}
 async function handlePhotosAdminApi(req, res, pathname) {
   try {
     if (pathname === "/api/photos/bank" && req.method === "GET") {
@@ -1379,7 +1747,10 @@ async function handleDrawApi(req, res, pathname, url) {
       return json(res, 200, { ok: true, packs: listDrawPacks() });
     }
     if (pathname === "/api/draw/get" && req.method === "GET") {
-      return json(res, 200, { ok: true, ...loadDrawPack(url.searchParams.get("id") || "") });
+      const id = url.searchParams.get("id");
+      const pack = id ? loadDrawPack(id) : { id: "", cards: [], icon: "" };
+      const others = url.searchParams.has("context") ? loadDrawWords([], id).map(({ topic, word, level, alts, near }) => ({ topic, word, level, alts, near })) : undefined;
+      return json(res, 200, { ok: true, ...pack, others });
     }
     if (req.method !== "POST") return json(res, 405, { ok: false, error: "POST فقط" });
     const body = JSON.parse((await readBody(req)) || "{}");
@@ -1425,6 +1796,17 @@ async function handleTabooApi(req, res, pathname, url) {
 }
 
 /** يجهّز عشوائية «في بينا غريب»: زوج الكلمات، هوية الغريب، والدور التالي (عادل وغير مكشوف). */
+function scheduleGhareebTimer(room) {
+  clearTimeout(room.ghareebHandle);
+  const g = room.state.ghareeb;
+  if (room.mode !== "host" || room.state.game !== "ghareeb" || !g.until || g.paused || g.awaiting) return;
+  const type = { vote: "ghareebVoteClose", p2: "ghareebP2Close", guess: "ghareebGuess" }[g.phase];
+  if (!type) return;
+  room.ghareebHandle = setTimeout(() => {
+    if (room.state.ghareeb === g) handleAction(room, { type });
+  }, Math.max(0, g.until - Date.now()));
+}
+
 function prepareGhareeb(room, type, payload = {}) {
   const st = room.state;
   const g = st.ghareeb;
@@ -1432,14 +1814,15 @@ function prepareGhareeb(room, type, payload = {}) {
 
   if (type === "ghareebDeal") {
     // تُبنى المجموعة من المجالات المختارة حالياً (وتُصفَّر عند تغيير الإعدادات)
-    if (!room.ghareebPairs || room.ghareebPairsFields !== (g.fields || []).join(",")) {
+    if (!room.ghareebPairs?.length || room.ghareebPairsFields !== (g.fields || []).join(",")) {
       room.ghareebPairs = buildGhareebPairs(g.fields);
       room.ghareebPairsFields = (g.fields || []).join(",");
     }
     const pairs = room.ghareebPairs;
     if (!pairs.length) return payload;
     const pick = pairs[Math.floor(Math.random() * pairs.length)];
-    const players = Object.values(st.players || {}).filter((p) => !p.pseudo);
+    if (room.mode === "host") pairs.splice(pairs.indexOf(pick), 1);
+    const players = Object.values(st.players || {}).filter((p) => !p.pseudo && (!payload.participants || payload.participants.includes(p.id)));
     if (!players.length) return payload;
     const rnd = (arr) => (arr.length ? arr[Math.floor(Math.random() * arr.length)] : null);
 
@@ -1567,17 +1950,26 @@ async function handlePresetsApi(req, res, pathname, url) {
 
     if (pathname === "/api/presets/get" && req.method === "GET") {
       const p = loadPreset(url.searchParams.get("id") || "");
-      return json(res, 200, { ok: true, ...p });
+      let others;
+      if (url.searchParams.has("context")) {
+        // أزل المجموعة قبل دمج المتكررات، حتى يظهر البديل من مجموعة لاحقة إذا حُذف صفّه هنا.
+        const ids = listPresetIds().filter(id => id !== p.id);
+        const bank = ids.length ? buildBankFromPresets(ids) : {};
+        others = Object.entries(bank).flatMap(([letter, rows]) => rows.map(({ preset, text, answer, aliases, near }) =>
+          ({ before: preset.localeCompare(p.id, "ar") < 0, text, letter, answer, aliases, near })));
+      }
+      return json(res, 200, { ok: true, ...p, others });
     }
 
     if (pathname === "/api/presets/export" && req.method === "GET") {
       const p = loadPreset(url.searchParams.get("id") || "");
+      const text = serializeSheet(p.rows, { exporting: true });
       res.writeHead(200, {
         "Content-Type": "text/tab-separated-values; charset=utf-8",
         "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(p.name + ".tsv")}`,
         "Cache-Control": "no-cache",
       });
-      return res.end(serializeSheet(p.rows));
+      return res.end(text);
     }
 
     if (req.method !== "POST") return json(res, 405, { ok: false, error: "طريقة غير مدعومة" });
@@ -1746,6 +2138,21 @@ const server = http.createServer((req, res) => {
     return res.end(JSON.stringify(board));
   }
 
+  if (req.method === "POST" && /^\/api\/(presets|taboo|ghareeb|fib|draw|codenames|truth|photos\/bank|suggestions)\b/.test(pathname)) {
+    if (READ_ONLY_BANKS) return json(res, 403, { ok: false, error: "البنوك للقراءة فقط أثناء اختبار الأجهزة." });
+    res.once("finish", () => {
+      if (res.statusCode !== 200) return;
+      for (const room of rooms.values()) {
+        const game = room.state.game;
+        if (room.mode !== "host" || !game || room.hosting.locked()) continue;
+        const bank = PHOTO_GAMES[game] ? "photos" : game === "huroof" ? "presets" : game;
+        if (!pathname.startsWith(`/api/${bank}/`) && pathname !== "/api/suggestions") continue;
+        room.hosting.contentChanged();
+        broadcast(room);
+      }
+    });
+  }
+  if (pathname === "/api/suggestions") return handleSuggestions(req, res);
   if (pathname === "/api/letters") {
     const room = findRoom(new URL(req.url, "http://x").searchParams.get("room") || "main");
     return json(res, 200, countsFromBank(room?.bank || buildBankFromPresets([])));
@@ -1905,19 +2312,37 @@ wss.onconnection = (conn, req) => {
 
     // لا يُقبل شيء غير «hello» والنبض قبل نجاح التعريف
     if (msg.t !== "hello" && msg.t !== "ping" && !conn.meta.verified) return;
+    if (room?.recoveryAt && !["hello", "ping", "chooseMode", "pictureWatch"].includes(msg.t)) return;
+    if (room?.mode === "host" && typeof msg.t === "string" && msg.t.startsWith("ghareeb")) {
+      const g = room.state.ghareeb;
+      const id = conn.meta.playerId;
+      if (room.state.game !== "ghareeb" || conn.meta.role !== "player" || !g.participants?.includes(id) || g.awaiting || g.paused ||
+          msg.n !== g.n || msg.ballotId !== g.ballotId || (g.until && Date.now() >= g.until)) return;
+      if (msg.t === "ghareebVote" || msg.t === "ghareebP2Vote") {
+        const team = room.state.players[id].team;
+        const votes = g.mode === "ffa" ? g.ballots.all : g.ballots[team];
+        if (Object.hasOwn(votes, id)) return;
+        if (msg.targetId) {
+          if (!g.participants.includes(msg.targetId) || id === msg.targetId) return;
+          if (g.mode === "teams" && (room.state.players[msg.targetId].team === team) !== g.p2) return;
+        }
+      }
+    }
 
     switch (msg.t) {
       case "hello": {
         // كل «hello» يبدأ من الصفر: لا يرث الاتصال تحقّقاً سابقاً
         room?.clients.delete(conn);
         room?.drawChannel.leave(conn);
+        room?.hosting.presence();
+        if (!["player", "referee", "screen", "buzzer"].includes(msg.role || "screen")) return conn.close(1008, "invalid role");
         conn.meta = { role: msg.role || "screen", room: String(msg.room || "main") };
         // جرس فريق: 'a' أو 'b' — لا يحتاج رمز اقتران، وظيفته الضغط فقط
         if (conn.meta.role === "buzzer") conn.meta.team = msg.team === "b" ? "b" : "a";
         // لاعب (صفحة /play): هويته معرّف ثابت محفوظ في جواله
         if (conn.meta.role === "player") {
           const pid = String(msg.playerId || "");
-          if (!/^[A-Za-z0-9_-]{6,40}$/.test(pid)) return conn.close(1008, "bad player id");
+          if (!/^[A-Za-z0-9_-]{6,40}$/.test(pid) || pid in Object.prototype) return conn.close(1008, "bad player id");
           conn.meta.playerId = pid;
         }
 
@@ -1941,6 +2366,10 @@ wss.onconnection = (conn, req) => {
           ? sameSecret(msg.hostKey, room.hostKey)
           : conn.meta.role === "screen" && isHostComputer(req || conn.req);
 
+        if (conn.meta.role === "referee" && room.hostId) {
+          conn.send(JSON.stringify({ t: "openPlayer" }));
+          return;
+        }
         if (conn.meta.role === "referee" && !conn.meta.host) {
           const guesses = [`pair:${ip}`, `pair-room:${room.id}`];
           const locked = tooMany(guesses[0], 12) || tooMany(guesses[1], 60);
@@ -1954,15 +2383,29 @@ wss.onconnection = (conn, req) => {
           }
         }
 
+        // الاقتران وحده لا يمنح حق الاطّلاع على حالة الحكم قبل اختيار النظام.
+        if (conn.meta.role === "referee" && room.mode !== "referee") conn.meta.role = "organizer";
         conn.meta.verified = true;
         room.clients.add(conn);
-        conn.send(JSON.stringify(roomSnapshot(room, conn)));
+        room.hosting.presence();
         broadcast(room); // لتحديث عدّاد المتصلين
         break;
       }
 
+      case "chooseMode": room.hosting.choose(conn, msg); break;
+      case "hostCommand": room.hosting.command(conn, msg); break;
+      case "playerReady": room.hosting.playerReady(conn, msg); break;
+      case "matchVote": room.hosting.vote(conn, msg); break;
+      case "reviewRequest":
+      case "reviewVote": {
+        if (conn.meta.role !== "player" || room.mode !== "host") return;
+        if (msg.t === "reviewRequest") room.review.request(conn.meta.playerId, msg);
+        else room.review.vote(conn.meta.playerId, msg);
+        break;
+      }
+
       case "action": {
-        if (conn.meta.role !== "referee") return; // الشاشة للعرض فقط
+        if (conn.meta.role !== "referee" || room.mode !== "referee") return;
         handleAction(room, msg.action);
         break;
       }
@@ -1971,9 +2414,14 @@ wss.onconnection = (conn, req) => {
       // لاعب يكتب اسمه ويختار فريقه (أو يغيّرهما لاحقاً)
       case "join": {
         if (conn.meta.role !== "player" || !room) return;
+        if (room.hosting.locked() && !room.state.players[conn.meta.playerId]) {
+          conn.send(JSON.stringify({ t: "hostNotice", text: "يمكنك الانضمام بعد نهاية المباراة الحالية." }));
+          return;
+        }
+        if (room.hosting.locked()) return;
         // لاعب دخل من الطريق الآخر (الإنترنت والشبكة المحلية) فصار له جوال «جديد»:
         // إن وُجد لاعب غير متصل بنفس الاسم نعيده إليه (اسمه وفريقه ونقاطه) بدل إنشاء «أحمد 2».
-        if (!room.state.players?.[conn.meta.playerId]) {
+        if (room.mode !== "host" && !room.state.players?.[conn.meta.playerId]) {
           const norm = (x) => String(x || "").trim().replace(/\s+/g, " ").toLowerCase();
           const online = new Set(onlinePlayerIds(room));
           const twin = Object.values(room.state.players || {}).find(
@@ -1987,13 +2435,22 @@ wss.onconnection = (conn, req) => {
         }
         handleAction(room, {
           type: "playerJoin",
-          payload: { id: conn.meta.playerId, name: msg.name, team: msg.team },
+          payload: { id: conn.meta.playerId, name: msg.name, team: msg.team, avatar: msg.avatar },
         });
+        room.hosting.presence();
         break;
       }
 
       // ضغطة جرس — من لاعب (/play) أو من جرس فريق قديم (/buzzer?team=a)
+      case "huroofRing":
+      case "huroofAnswer":
+      case "huroofCell": {
+        if (room.mode !== "host" || room.state.game !== "huroof" || conn.meta.role !== "player") return;
+        handleAction(room, { type: msg.t, payload: { id: conn.meta.playerId, n: msg.n, text: msg.text, cellId: msg.cellId } });
+        break;
+      }
       case "buzz": {
+        if (room?.mode === "host") return;
         if (!room || (conn.meta.role !== "buzzer" && conn.meta.role !== "player")) return;
         const id = conn.meta.role === "player" ? conn.meta.playerId : `team:${conn.meta.team || "a"}`;
         const team = conn.meta.role === "player" ? room.state.players?.[id]?.team : conn.meta.team || "a";
@@ -2020,13 +2477,27 @@ wss.onconnection = (conn, req) => {
 
       case "ping": {
         conn.send(JSON.stringify({ t: "pong", serverTime: Date.now() }));
+        if (conn.meta.role === "screen" && conn.meta.host && conn.meta.verified && !room.recoveryAt) room.hosting.refreshPhotos();
         break;
       }
 
       // «خربشة»: متابعة الورقة (التلفاز، الحكم، الجوالات)
+      case "drawRight":
+      case "drawWrong": {
+        const d = room?.state.draw;
+        if (!d || room.mode !== "host" || room.state.game !== "draw" || conn.meta.role !== "player" || d.mode !== "voice" ||
+            d.drawer?.id !== conn.meta.playerId || msg.turn !== d.turn || msg.phase !== d.phase || !d.timer.running || Date.now() >= d.timer.endsAt ||
+            !(d.phase === "steal" || d.phase === "turn" && msg.t === "drawRight")) return;
+        handleAction(room, { type: msg.t });
+        break;
+      }
       case "drawWatch": {
         if (!room) return;
-        room.drawChannel.join(conn);
+        if (msg.on === false) return room.drawChannel.leave(conn);
+        if (room.mode === "host" && (room.state.game !== "draw" || room.state.draw.phase === "paused")) return;
+        const d = room.state.draw;
+        const writer = conn.meta.role === "player" && room.state.game === "draw" && d.phase === "turn" && d.drawer?.id === conn.meta.playerId;
+        room.drawChannel.join(conn, writer);
         break;
       }
 
@@ -2034,8 +2505,8 @@ wss.onconnection = (conn, req) => {
       case "draw": {
         const d = room?.state.draw;
         if (!d || conn.meta.role !== "player" || room.state.game !== "draw" || d.phase !== "turn" || d.drawer?.id !== conn.meta.playerId) return;
-        room.drawChannel.claim(conn);
-        room.drawChannel.handle(conn, msg.m, text.length);
+        if (!d.timer.running || Date.now() >= d.timer.endsAt) return;
+        if (room.drawChannel.write(conn, msg.m, text.length) && ["end", "op", "undo", "reset"].includes(msg.m.k)) saveStateSoon(room);
         break;
       }
 
@@ -2044,6 +2515,7 @@ wss.onconnection = (conn, req) => {
       case "drawSwap": {
         if (!room || conn.meta.role !== "player" || room.state.game !== "draw") return;
         if (room.state.draw.drawer?.id !== conn.meta.playerId) return;
+        if (room.mode === "host" && (msg.turn !== room.state.draw.turn || Date.now() >= room.state.draw.timer.endsAt)) return;
         handleAction(room, { type: msg.t, payload: { level: Number(msg.level) } });
         break;
       }
@@ -2052,26 +2524,78 @@ wss.onconnection = (conn, req) => {
       case "drawHint":
       case "drawGuess": {
         if (!room || conn.meta.role !== "player" || room.state.game !== "draw") return;
+        const d = room.state.draw;
+        const now = Date.now();
+        if (room.mode === "host" && (msg.turn !== d.turn || msg.phase !== d.phase || !d.participants?.includes(conn.meta.playerId) || !d.timer.running || now >= d.timer.endsAt)) return;
         if (!room.state.players?.[conn.meta.playerId]) return;
+        const guess = String(msg.text || "").trim();
         if (msg.t === "drawGuess") {
-          if (Date.now() - (conn.drawGuessAt || 0) < 400) return;
-          conn.drawGuessAt = Date.now();
+          if (guess.length > DRAW_ANSWER_LENGTH || (room.mode !== "host" && now - (conn.drawGuessAt || 0) < 400)) return;
+          conn.drawGuessAt = now;
         }
         handleAction(room, {
           type: msg.t,
-          payload: { playerId: conn.meta.playerId, index: Number(msg.index) || 0, text: String(msg.text || "").slice(0, 100) },
+          payload: { playerId: conn.meta.playerId, index: Number(msg.index) || 0, text: guess, now },
         });
         break;
       }
 
+      // سمّيها: يكفي تأكيد واحد من شاشة التشغيل بعد رسم الصورة الكاملة.
+      case "pictureShown": {
+        const g = room.state.photos.rapid;
+        if (conn.meta.role !== "screen" || !conn.meta.host || room.state.game !== "photoName" || g.phase !== "rapid" ||
+            g.pausedAt || msg.n !== g.n || msg.since !== g.since || rapidShown(room, g)) return;
+        room.rapidShown = { n: g.n, since: g.since };
+        broadcast(room);
+        break;
+      }
+      // التلفاز يرسل نسخة مصغّرة مما رُسم فعلاً، من دون ملف الصورة أو طبقاتها المخفية.
+      case "pictureWatch": {
+        if (conn.meta.role !== "player" || !PHOTO_MODES.includes(msg.mode)) return;
+        conn.meta.picture = msg.on ? msg.mode : null;
+        broadcast(room);
+        if (msg.on) sendPicture(room, conn);
+        break;
+      }
+      case "pictureFrame": {
+        if (conn.meta.role !== "screen" || !conn.meta.host || !currentPicture(room, msg) ||
+            typeof msg.src !== "string" || msg.src.length > 130000 || !/^data:image\/(jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(msg.src)) return;
+        const { t, mode, n, since, src } = msg;
+        const text = JSON.stringify({ t, mode, n, since, src });
+        if (room.pictureFrame?.text === text) return;
+        room.pictureFrame = { mode, n, since, text };
+        for (const c of room.clients) sendPicture(room, c);
+        break;
+      }
+      case "photosAttempt":
+      case "photosRight": {
+        const mode = PHOTO_GAMES[room.state.game];
+        const g = room.state.photos[mode];
+        const id = conn.meta.playerId;
+        const now = Date.now();
+        if (conn.meta.role !== "player" || room.mode !== "host" || !g?.participants?.includes(id) || g.pausedAt || g.n !== msg.n || now >= g.until) return;
+        if (msg.t === "photosRight") {
+          if (g.phase === "rapid" && g.corrector === id && rapidShown(room, g)) handleAction(room, { type: msg.t, payload: { mode, n: g.n, now } });
+          return;
+        }
+        if (!(g.phase === "rapid" && !g.corrector && room.state.players[id].team === g.turn || g.phase === "answer" && g.buzz?.id === id)) return;
+        const guess = String(msg.text || "").trim();
+        if (guess.length > PHOTO_ANSWER_LENGTH || !answerKey(guess)) return;
+        handleAction(room, { type: msg.t, payload: { mode, playerId: id, n: g.n, text: guess, now } });
+        break;
+      }
       // ألعاب الصور: جرس لاعب (المحرّك يحسم أول ضغطة وقفل الفريق)
       case "photosRing": {
         if (!room || conn.meta.role !== "player") return;
         const mode = PHOTO_GAMES[room.state.game];
         if (!mode || !room.state.players?.[conn.meta.playerId]) return;
-        if (Date.now() - (conn.photosAt || 0) < 250) return;
-        conn.photosAt = Date.now();
-        handleAction(room, { type: "photosRing", payload: { mode, playerId: conn.meta.playerId } });
+        const g = room.state.photos[mode];
+        const now = Date.now();
+        if (room.mode === "host") {
+          if (g.phase !== "reveal" || msg.n !== g.n || !g.participants?.includes(conn.meta.playerId) || now >= photoDeadline(g)) return;
+        } else if (now - (conn.photosAt || 0) < 250) return;
+        conn.photosAt = now;
+        handleAction(room, { type: "photosRing", payload: { mode, playerId: conn.meta.playerId, now } });
         break;
       }
 
@@ -2080,10 +2604,12 @@ wss.onconnection = (conn, req) => {
         if (!room || conn.meta.role !== "player" || PHOTO_GAMES[room.state.game] !== "rapid") return;
         const g = room.state.photos?.rapid;
         const pl = room.state.players?.[conn.meta.playerId];
-        if (!g || !pl || g.phase !== "rapid" || g.pausedAt || pl.team !== g.turn) return;
-        if (Number(msg.n) !== g.n || Date.now() - (conn.photosAt || 0) < 400) return;
-        conn.photosAt = Date.now();
-        handleAction(room, { type: "photosSkip", payload: { mode: "rapid", n: g.n, by: pl.name } });
+        if (!g || !pl || g.phase !== "rapid" || g.pausedAt || (g.corrector ? g.corrector !== pl.id || !rapidShown(room, g) : pl.team !== g.turn)) return;
+        const now = Date.now();
+        if (room.mode === "host" && (!g.participants?.includes(pl.id) || now >= g.until)) return;
+        if (Number(msg.n) !== g.n || (!g.participants && now - (conn.photosAt || 0) < 400)) return;
+        conn.photosAt = now;
+        handleAction(room, { type: "photosSkip", payload: { mode: "rapid", n: g.n, by: pl.name, now } });
         break;
       }
 
@@ -2092,7 +2618,7 @@ wss.onconnection = (conn, req) => {
         if (!room || conn.meta.role !== "player" || room.state.game !== "truth") return;
         if (!room.state.players?.[conn.meta.playerId]) return;
         if (typeof msg.pick !== "boolean") return;
-        if (Date.now() - (conn.truthAt || 0) < 250) return;
+        if (room.mode !== "host" && Date.now() - (conn.truthAt || 0) < 250) return;
         conn.truthAt = Date.now();
         handleAction(room, { type: "truthAnswer", payload: { playerId: conn.meta.playerId, pick: msg.pick, n: Number(msg.n) } });
         break;
@@ -2104,9 +2630,13 @@ wss.onconnection = (conn, req) => {
       case "codenamesVote":
       case "codenamesConfirm":
       case "codenamesPass": {
+        if (room?.review.active()) return;
         if (!room || conn.meta.role !== "player" || room.state.game !== "codenames") return;
         if (!room.state.players?.[conn.meta.playerId]) return;
-        if (Date.now() - (conn.codenamesAt || 0) < 150) return;
+        const c = room.state.codenames;
+        if (room.mode === "host") {
+          if (msg.turn !== c.turn || msg.n !== c.reveals || !c.participants?.includes(conn.meta.playerId) || c.awaiting || c.paused) return;
+        } else if (Date.now() - (conn.codenamesAt || 0) < 150) return;
         conn.codenamesAt = Date.now();
         handleAction(room, {
           type: msg.t,
@@ -2122,8 +2652,30 @@ wss.onconnection = (conn, req) => {
       }
 
       // ⏭ الشارح يتخطّى الكلمة من جواله (فقط الشارح الحالي)
+      case "tabooChallenge":
+      case "tabooVote":
+      case "tabooRight":
       case "tabooSkip": {
         if (!room || conn.meta.role !== "player") return;
+        if (room.mode === "host") {
+          const t = room.state.taboo;
+          const id = conn.meta.playerId;
+          const now = Date.now();
+          if (room.state.game !== "taboo" || !t.participants?.includes(id) || t.turn !== msg.turn || t.cardNo !== msg.cardNo) return;
+          if (msg.t === "tabooVote") {
+            if (t.trial?.eligible.includes(id)) handleAction(room, { type: msg.t, payload: { id, now, foul: msg.foul } });
+            return;
+          }
+          if (t.phase !== "turn" || now >= t.timer.endsAt) return;
+          if (msg.t === "tabooChallenge") {
+            const online = onlinePlayerIds(room);
+            const eligible = t.participants.filter(pid => pid !== t.describer.id && online.includes(pid));
+            return handleAction(room, { type: msg.t, payload: { now, id, eligible, reason: String(msg.reason) } });
+          }
+          if (t.describer.id !== id || (msg.t === "tabooSkip" && !skipsLeft(t, t.turnTeam))) return;
+          return handleAction(room, { type: msg.t, payload: { now } });
+        }
+        if (msg.t !== "tabooSkip") return;
         if (room.state.game !== "taboo" || room.state.taboo?.describer?.id !== conn.meta.playerId) return;
         handleAction(room, { type: "tabooSkip" });
         break;
@@ -2135,14 +2687,24 @@ wss.onconnection = (conn, req) => {
       case "fibVote": {
         if (!room || conn.meta.role !== "player" || room.state.game !== "fib") return;
         if (!room.state.players?.[conn.meta.playerId]) return;
+        const f = room.state.fib;
+        if (msg.t === "fibSubmit" && (typeof msg.text !== "string" || msg.text.length > FIB_ANSWER_MAX)) return;
+        if (room.mode === "host" && (!f.participants?.includes(conn.meta.playerId) || msg.n !== f.n || !f.timer.running || Date.now() >= f.timer.endsAt)) return;
         handleAction(room, {
           type: msg.t,
-          payload: { playerId: conn.meta.playerId, text: String(msg.text || "").slice(0, 200), optionId: String(msg.optionId || "") },
+          payload: { playerId: conn.meta.playerId, text: msg.t === "fibSubmit" ? msg.text : "", optionId: String(msg.optionId || "") },
         });
         break;
       }
 
-      // 🗳 تصويت لاعب في «في بينا غريب» — سري تماماً: الخادم لا يبثّ اختيار أحد
+      // استوفى حارس رسائل الغريب أعلاه شروط المشاركة والدور والاقتراع والاستعداد.
+      case "ghareebGuess": {
+        if (room?.mode !== "host") return;
+        const g = room.state.ghareeb;
+        if (g.phase !== "guess" || !g.guessOpen || g.odd.a !== conn.meta.playerId || !(g.until > Date.now()) || !validGhareebGuess(msg.word)) return;
+        handleAction(room, { type: "ghareebGuess", payload: { word: msg.word } });
+        break;
+      }
       case "ghareebVote": {
         if (!room || conn.meta.role !== "player") return;
         if (room.state.game !== "ghareeb" || room.state.ghareeb?.phase !== "vote") return;
@@ -2210,6 +2772,8 @@ wss.onconnection = (conn, req) => {
     if (conn._wsCleanup) conn._wsCleanup();
     if (!room) return;
     room.clients.delete(conn);
+    if (shuttingDown) return;
+    room.hosting.presence();
     if (!room.clients.size) room.emptySince = Date.now();
     broadcast(room);
   };
@@ -2310,6 +2874,7 @@ function ROOT_DIR_FOR_PORT() {
   return path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 }
 function writePortFile(port) {
+  if (args.includes("--no-port-file")) return;
   try {
     fs.writeFileSync(PORT_FILE, String(port));
   } catch {
@@ -2317,6 +2882,7 @@ function writePortFile(port) {
   }
 }
 function clearPortFile() {
+  if (args.includes("--no-port-file")) return;
   try {
     if (fs.readFileSync(PORT_FILE, "utf8").trim() === String(ACTIVE_PORT)) fs.unlinkSync(PORT_FILE);
   } catch {
@@ -2362,14 +2928,23 @@ function toggleScreenFullscreen() {
   }
 }
 
+// يمنع فتح مشغّل الاختبار مرتين بحفظ واحد، ويحافظ على عنوان الجوال عند الاستعادة.
+function checkFixedPort(port) {
+  if (!args.includes("--fixed-port")) return;
+  console.error(`المنفذ ${port} مشغول. إن كانت نافذة الاختبار مفتوحة فاستخدمها، أو أغلق البرنامج الذي يشغل المنفذ أولاً.`);
+  process.exit(1);
+}
+
 async function startServer(port) {
   if (await localPortTaken(port)) {
+    checkFixedPort(port);
     console.log(`\x1b[33m[تنبيه] المنفذ ${port} مستخدم من برنامج آخر على هذا الكمبيوتر — ننتقل إلى ${port + 1}...\x1b[0m`);
     return startServer(port + 1);
   }
   server.removeAllListeners("error");
   server.on("error", (err) => {
     if (err.code === "EADDRINUSE") {
+      checkFixedPort(port);
       console.log(`\x1b[33m[تنبيه] المنفذ ${port} مشغول — يبدو أن نسخة أخرى من اللعبة تعمل.\x1b[0m`);
       console.log(`\x1b[33m        جارٍ المحاولة على المنفذ ${port + 1}...\x1b[0m`);
       console.log("\x1b[33m        أغلق نافذة الخادم القديمة، ولا تفتح الشاشة من الرابط القديم،\x1b[0m");
@@ -2381,6 +2956,7 @@ async function startServer(port) {
   });
 
   server.listen(port, HOST, () => {
+    serverStarted = true;
     ACTIVE_PORT = port;
     writePortFile(port);
     process.send?.({ ready: port });
@@ -2405,7 +2981,7 @@ async function startServer(port) {
     console.log("\x1b[35m║       حروف مع حسين — الخادم يعمل الآن      ║\x1b[0m");
     console.log("\x1b[35m╚══════════════════════════════════════════════╝\x1b[0m\n");
     console.log(`  [TV]  الشاشة الكبيرة : \x1b[36mhttp://127.0.0.1:${port}/screen\x1b[0m`);
-    console.log(`  [REF]  واجهة الحكم   : \x1b[36mhttp://127.0.0.1:${port}/referee\x1b[0m`);
+    console.log(`  [REF]  المضيف أو الحكم : \x1b[36mhttp://127.0.0.1:${port}/referee\x1b[0m`);
     console.log(`  [PLAY]  جوال اللاعب    : \x1b[36mhttp://127.0.0.1:${port}/play\x1b[0m`);
     console.log(`  [HOME]  الصفحة الرئيسية: \x1b[36mhttp://127.0.0.1:${port}/\x1b[0m`);
 
@@ -2437,11 +3013,17 @@ async function startServer(port) {
 
 startServer(PORT);
 
-process.on("exit", clearPortFile);
+process.on("exit", code => {
+  // لا تعتمد على مؤقت تجميع الحفظ: لا تعمل المؤقتات بعد بدء الخروج.
+  if (code === 0 || code === UPDATE_EXIT) finishSession();
+  if (serverStarted) clearPortFile();
+});
+for (const signal of ["SIGHUP", "SIGTERM"]) process.once(signal, () => process.exit(0));
 // المشغّل أُغلق بالقوة: لا يبقى الخادم وحيداً في الخلفية
 if (process.env.HOROOF_SUPERVISED === "1") process.on("disconnect", () => process.exit(0));
 process.on("SIGINT", () => {
   console.log("\n  إيقاف الخادم…");
+  finishSession();
   wss.close();
   server.close(() => process.exit(0));
   setTimeout(() => process.exit(0), 500);

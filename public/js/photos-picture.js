@@ -37,6 +37,19 @@ function extendEdges(img, w, pad) {
   return layer;
 }
 
+// بعض متصفحات التلفاز لا تدعم مرشّح اللوحة. نصغّر على مراحل كي لا تختفي
+// تفاصيل عشوائياً بسبب أخذ عيّنة واحدة، ونمزج أقرب مستويين عند العرض.
+function blurLevels(img, size) {
+  const levels = [img];
+  for (let w = Math.ceil(size / 2); w >= 2; w = Math.floor(w / 2)) {
+    const layer = document.createElement("canvas");
+    layer.width = layer.height = w;
+    layer.getContext("2d").drawImage(levels[levels.length - 1], 0, 0, w, w);
+    levels.push(layer);
+  }
+  return levels;
+}
+
 /**
  * لوحة صورة تُحدَّث من حالة اللعبة: `paint(g, now)` في كل إطار، ولا تعيد الرسم إلا إن تغيّر شيء.
  * `full` = اعرض الصورة كاملة دائماً (لوحة الحكم).
@@ -51,7 +64,9 @@ export function createPhotoCanvas({ size = 1080, full = false, label = "صورة
   let src = "";
   let img = null;
   let padded = null;
+  let levels = null;
   let last = "";
+  let revision = 0;
   let g0 = null;
   let now0 = 0;
 
@@ -60,8 +75,10 @@ export function createPhotoCanvas({ size = 1080, full = false, label = "صورة
     now0 = now;
     if (!g?.photo?.src) return;
     if (g.photo.src !== src) {
+      c.clearRect(0, 0, size, size);
       src = g.photo.src;
       padded = null;
+      levels = null;
       last = "";
       img = load(src, () => {
         last = "";
@@ -76,9 +93,11 @@ export function createPhotoCanvas({ size = 1080, full = false, label = "صورة
     const grid = Math.round(Math.sqrt(count));
     const pieces = hidden && g.mode === "pieces" && count ? Math.min(count, 1 + Math.floor(elapsed / Math.max(1, t.piece * 1000))) : count;
     const blur = hidden && g.mode === "blur" ? Math.max(0, 1 - elapsed / Math.max(1, t.blur * 1000)) : 0;
-    const key = `${src}:${pieces}:${blur.toFixed(3)}`;
+    // قد تعود الصورة نفسها في مباراة جديدة مع قرعة قطع مختلفة.
+    const mask = pieces < count ? `${grid}:${g.tiles.slice(0, pieces).join(",")}` : "";
+    const key = `${src}:${mask}:${blur.toFixed(3)}`;
     if (key === last) return;
-    last = key;
+    last = "";
     c.clearRect(0, 0, size, size);
     c.save();
     if (count && pieces < count) {
@@ -87,7 +106,16 @@ export function createPhotoCanvas({ size = 1080, full = false, label = "صورة
       c.clip();
     }
     const radius = size * 0.065 * blur;
-    if (radius > 0.2) {
+    if (radius > 0.2 && typeof c.filter !== "string") {
+      levels ||= blurLevels(img, size);
+      const scale = Math.min(levels.length - 1, Math.log2(1 + radius * 2));
+      const i = Math.floor(scale);
+      c.drawImage(levels[i], 0, 0, size, size);
+      if (scale > i) {
+        c.globalAlpha = scale - i;
+        c.drawImage(levels[i + 1], 0, 0, size, size);
+      }
+    } else if (radius > 0.2) {
       padded ||= extendEdges(img, size, pad);
       c.filter = `blur(${radius}px)`;
       c.drawImage(padded, -pad, -pad);
@@ -99,7 +127,9 @@ export function createPhotoCanvas({ size = 1080, full = false, label = "صورة
       c.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
     }
     c.restore();
+    last = key;
+    revision++;
   };
 
-  return { canvas, paint };
+  return { canvas, paint, ready: () => !!last, revision: () => revision };
 }

@@ -4,6 +4,9 @@
  */
 import { icon, hydrateIcons, toast, segmented } from "/js/ds.js";
 import { mountBack } from "/js/admin.js";
+import { answerTest } from "./answer-test.js";
+import { photoForms, photoFormsText } from "/shared/answers.js";
+import { PHOTO_ANSWER_LENGTH } from "/shared/photos.js";
 
 hydrateIcons();
 mountBack(document.getElementById("backBtn"), document.getElementById("backLabel"));
@@ -130,6 +133,7 @@ $("moreBtn").addEventListener("click", () => {
 
 /* ---------------- الجواب ---------------- */
 const dlg = $("answerDlg");
+document.addEventListener("answerApproved", () => location.reload());
 const find = (id) => state.answers.find((a) => a.id === id);
 
 function replaceAnswer(a) {
@@ -150,9 +154,13 @@ function openAnswer(id) {
   const a = id ? find(id) : null;
   state.current = a?.id || null;
   $("answerTitle").textContent = a ? a.answer : "جواب جديد";
+  $("fAnswer").maxLength = PHOTO_ANSWER_LENGTH;
   $("fAnswer").value = a?.answer || "";
   fillCategories(a?.category || $("catFilter").value || "");
-  $("fAliases").value = (a?.aliases || []).join("، ");
+  $("fAliases").value = photoFormsText(a?.aliases);
+  $("fNear").value = photoFormsText(a?.near);
+  $("answerTest").replaceChildren(answerTest(() => ({ answer: $("fAnswer").value.trim(), aliases: photoForms($("fAliases").value), near: photoForms($("fNear").value) }),
+    current => ({ cards: [...state.answers.filter(x => x !== a), current] }), PHOTO_ANSWER_LENGTH));
   $("fDifficulty").value = a?.difficulty || "متوسط";
   $("fPrompt").value = a?.prompt || "";
   $("answerDelete").hidden = !a;
@@ -191,6 +199,7 @@ $("answerSave").addEventListener("click", async () => {
       answer: $("fAnswer").value,
       category: $("fCategory").value,
       aliases: $("fAliases").value,
+      near: $("fNear").value,
       difficulty: $("fDifficulty").value,
       prompt: $("fPrompt").value,
     });
@@ -388,8 +397,9 @@ async function cropOne(a, file, progress) {
   $("shotStep").textContent = progress;
   $("shotStep").hidden = !progress;
   setFocus(5);
-  setAudience(a.variants.at(-1)?.audience || "general");
-  fillCredits(a.variants.at(-1));
+  const previous = a.variants[a.variants.length - 1];
+  setAudience(previous?.audience || "general");
+  fillCredits(previous);
   step("crop");
   drawCrop();
   shotDlg.showModal();

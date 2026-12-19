@@ -227,8 +227,9 @@ function scoreboard(st, g) {
   for (const k of ["a", "b"]) {
     const box = $("div", `ds-team ds-team--stack ds-team-${k}`);
     if (g.mode === "rapid" && ["rapid", "handoff"].includes(g.phase)) {
-      box.classList.toggle("is-turn", g.turn === k);
-      box.classList.toggle("is-waiting", g.turn !== k);
+      const turn = g.phase === "handoff" ? "b" : g.turn;
+      box.classList.toggle("is-turn", turn === k);
+      box.classList.toggle("is-waiting", turn !== k);
     }
     box.append($("div", "ds-team-name", tName(st)(k)), $("div", "ds-score", String(g.score[k])));
     // تعديل يدوي (+١ / −١) — يعمل بعد النهاية أيضاً ويُعيد الفائز ونقطة السهرة

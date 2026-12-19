@@ -335,6 +335,7 @@ body.ds-page {
   background-size: var(--pattern) var(--pattern);
   animation: dsDrift 30s linear infinite;
 }
+.ds-tvroot::before,
 .ds-page::before {
   position: fixed;
 }
@@ -652,7 +653,7 @@ body.ds-page {
 /* الجرس الكبير (أجراس اللاعبين): كرة لامعة على قاعدة */
 .ds-buzzer {
   /* يتقلّص مع ارتفاع الشاشة كي يبقى الجرس ظاهراً دون تمرير */
-  --size: clamp(150px, min(62vw, 32svh), calc(280px * var(--scale)));
+  --size: clamp(150px, min(62vw, 32vh), calc(280px * var(--scale)));
   position: relative;
   width: var(--size);
   height: var(--size);
@@ -684,6 +685,9 @@ body.ds-page {
     transform var(--dur-1) var(--ease-out),
     box-shadow var(--dur-1) var(--ease-out);
   animation: dsBreathe 2.6s ease-in-out infinite;
+}
+@supports (height: 1svh) {
+  .ds-buzzer { --size: clamp(150px, min(62vw, 32svh), calc(280px * var(--scale))); }
 }
 .ds-buzzer:active {
   --d: 1px;
@@ -1505,6 +1509,93 @@ body.ds-page {
 .ds-modal.is-open .ds-card {
   transform: none;
 }
+#pairingGate, #modeGate {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+/* قد تبقى الصفحة بطولها عند فتح لوحة الأرقام رغم انكماش الجزء المرئي. */
+#pairingGate[data-typing] {
+  box-sizing: border-box;
+  max-height: var(--pair-height, 100%);
+  padding: var(--sp-2);
+}
+#pairingGate[data-typing] #pairingForm {
+  gap: var(--sp-2);
+  padding: var(--sp-3);
+}
+#pairingGate[data-typing] .ds-badge-icon,
+#pairingGate[data-typing] .ds-center p { display: none; }
+#pairingGate[data-typing] input.ds-code {
+  font-size: var(--fs-xl);
+  padding-inline: var(--sp-1);
+}
+@media (max-height: 480px) {
+  #modeGate, #pairingGate { padding: var(--sp-2); }
+  #modeGate .ds-card, #pairingForm { gap: var(--sp-2); padding: var(--sp-3); }
+}
+/* ملاحظات التحديث الطويلة تُمرَّر داخل النافذة ويبقى زرّا القرار ظاهرين. */
+.ds-update {
+  padding: var(--sp-3);
+}
+.ds-update > .ds-card {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: min(560px, 100%);
+  max-height: 92vh;
+  max-height: 92dvh;
+  overflow: hidden;
+}
+.ds-update > .ds-card > * {
+  flex: none;
+}
+.ds-update .ds-update-body {
+  flex: 0 1 auto;
+  align-self: stretch;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+  text-align: start;
+}
+#reviewPanel .ds-card {
+  max-height: 85vh;
+  max-height: 85dvh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+#reviewPanel.ds-modal { padding: var(--sp-3); }
+#reviewPanel.ds-modal .ds-card {
+  padding: var(--sp-3);
+  max-height: 90vh;
+  max-height: 90dvh;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+/* العداد والتصويت ثابتان حتى مع المحاولات الطويلة ولوحة المفاتيح المفتوحة. */
+#reviewPanel .ds-card > .ds-center {
+  width: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  grid-template-columns: minmax(0, 1fr);
+}
+#reviewPanel .ds-text { overflow-wrap: anywhere; }
+#reviewPanel .ds-duo { width: 100%; }
+#reviewPanel .ds-duo .ds-btn { padding-inline: var(--sp-2); }
+.ds-tvroot #reviewPanel .ds-card { width: min(90vw, 72rem); }
+.ds-tvroot #reviewPanel .ds-card > .ds-center[data-picture] {
+  grid-template-columns: 20vh minmax(0, 1fr);
+  grid-template-columns: 20dvh minmax(0, 1fr);
+  align-items: center;
+}
+.ds-tvroot #reviewPanel .ds-text, .ds-tvroot #reviewPanel .ds-label {
+  font-size: min(var(--fs-md), 3.3vh);
+  font-size: min(var(--fs-md), 3.3dvh);
+  line-height: 1.4;
+}
+#reviewPanel .ds-phone-picture { width: min(100%, 20vh); width: min(100%, 20dvh); }
 
 /* ================================================================
    لعبة «حروف مع حسين» — الخلايا السداسية واللوحة
@@ -1785,7 +1876,7 @@ button.ds-hex:focus-visible {
 .ds-cluster > .ds-timebar {
   flex: 1 1 8em;
 }
-.ds-fit > .ds-cluster:has(> .ds-timebar) {
+.ds-fit > .ds-cluster--timer {
   width: min(100%, 48rem);
 }
 .ds-fit > .ds-qpanel--center {
@@ -2348,6 +2439,11 @@ button.ds-hex:focus-visible {
   z-index: 8;
 }
 /* العمود الجانبي في «حروف مع حسين»: الحرف والسؤال والجولة والنتيجة (يمين الشاشة) */
+/* أثناء حركة الدخول يصبح الغلاف مرجعاً للتموضع بدلاً من المسرح. */
+#huroofLayer {
+  position: absolute;
+  inset: 0;
+}
 .ds-tvside {
   position: absolute;
   inset-block: 0;
@@ -2356,6 +2452,7 @@ button.ds-hex:focus-visible {
   box-sizing: border-box;
   padding: var(--sp-12) var(--sp-8);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr) auto auto;
   gap: var(--sp-4);
   z-index: 2;
@@ -2364,6 +2461,14 @@ button.ds-hex:focus-visible {
   min-height: 0;
   overflow: hidden;
 }
+.ds-tvside .ds-answer {
+  max-width: 100%;
+  border-radius: var(--r-xl);
+}
+.ds-tvside .ds-answer-label { flex: none; }
+.ds-tvside .ds-banner-text,
+#qAnswerValue { overflow-wrap: anywhere; }
+#qText, #qAnswerValue { transition-property: none; }
 .ds-tvmain {
   width: 100%;
   min-height: 0;
@@ -2382,6 +2487,24 @@ button.ds-hex:focus-visible {
   inset-inline: 0;
   margin-inline: auto;
   width: max-content;
+}
+.ds-tvjoin {
+  inset-inline: var(--sp-4) auto;
+  width: max-content;
+  --qr: 145px;
+}
+/* اترك للرمز عموداً بعيداً عن القواعد والمنتظرين. لوحة حروف تعليماتها على اليمين. */
+.ds-tvstage[data-join-code] > .ds-tvlayer { inset-inline-start: 20%; }
+/* احسب الملاءمة فوق شارة الاتصال، خصوصاً مع تلميح طويل أو تفسير المعلومة السابقة. */
+#truthScreen, #codenamesScreen, #fibScreen, #drawScreen, #photosScreen { padding-block-end: var(--sp-16); }
+/* خمس بطاقات وقائمة المنتظرين: اترك شريط الاتصال أسفل القواعد خالياً. */
+#truthScreen .ds-rule { padding: var(--sp-3); }
+#truthScreen .ds-rules { gap: var(--sp-4); }
+#truthScreen .ds-rule-text { font-size: var(--fs-lg); }
+#truthScreen .ds-tvbody { gap: var(--sp-4); min-width: 0; overflow-wrap: anywhere; }
+[data-game="huroof"] .ds-tvjoin {
+  inset-inline: auto var(--sp-4);
+  inset-block-end: calc(5rem * var(--scale));
 }
 
 /* لوحة التلفاز: SVG مرسوم من اللوحة الأصلية (مقاس 1920×1080). الألوان كلها من المتغيّرات. */
@@ -2591,7 +2714,7 @@ input.ds-code {
   transform: translateY(calc(-1 * var(--lift-sm)));
 }
 /* على التلفاز: أصغر قليلاً ليتّسع زر النسخ وروابط الشاشة */
-.ds-tvlayer:has(.ds-qr) {
+.ds-tvlayer--qr {
   padding-block: var(--sp-5);
   gap: var(--sp-4);
 }
@@ -3044,6 +3167,20 @@ input.ds-code {
   border-end-end-radius: 0;
   transform: translateY(40px);
 }
+.ds-sheet--scroll > .ds-card {
+  max-height: 95vh;
+  max-height: 95dvh;
+  padding-block-end: max(var(--sp-6), env(safe-area-inset-bottom));
+}
+.ds-sheet--scroll > .ds-card > .ds-stack {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--sp-2);
+}
+.ds-sheet--scroll > .ds-card > .ds-stack > * {
+  flex: none;
+}
 @media (min-width: 900px) {
   .ds-sheet {
     place-items: center;
@@ -3113,10 +3250,32 @@ input.ds-code {
   gap: var(--sp-6);
   width: 100%;
   transform-origin: center;
+  /* يجب تطبيق مقياس الملاءمة قبل أول إطار، حتى مع تفضيل تقليل الحركة. */
+  transition-property: none;
 }
 .ds-fit > .ds-qpanel {
   max-width: 100%;
 }
+#ghareebScreen .ds-fit {
+  align-items: stretch;
+  gap: var(--sp-2);
+}
+#ghareebScreen, #ghareebPhone {
+  overflow-wrap: anywhere;
+}
+#drawPhone, #drawScreen, #drawPhone .ds-word, #drawScreen .ds-word,
+#hostLetters, #tabooScreen, #tabooPhone {
+  overflow-wrap: anywhere;
+}
+#drawScreen > .ds-tvdraw, #drawScreen > .ds-tvmain, #photosScreen > .ds-tvmain {
+  grid-row: 1 / -1;
+}
+#drawScreen > .ds-tvmain { justify-content: center; }
+#drawScreen .ds-tvdraw-side {
+  min-height: 100%;
+  align-self: center;
+}
+#drawScreen .ds-tvdraw-side > .ds-stack { max-width: 100%; }
 /* بطاقة مع من اختارها تحتها */
 .ds-option-slot {
   display: grid;
@@ -3662,6 +3821,155 @@ button.ds-option:disabled:not([aria-pressed="true"]):not(.is-right) {
 .ds-brushring[hidden] {
   display: none;
 }
+.ds-phone-picture, .ds-photo-judge img {
+  display: block;
+  margin-inline: auto;
+  width: min(100%, 32vh);
+  width: min(100%, 32dvh);
+  aspect-ratio: 1;
+  object-fit: contain;
+}
+.ds-letter-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--sp-1);
+  direction: ltr;
+}
+.ds-letter-grid .ds-btn { padding-inline: 0; min-width: 0; }
+/* اترك الجرس في الوسط والساعة بجانب الحرف حتى مع اسم لاعب طويل. */
+#hostLetters { gap: var(--sp-2); text-align: center; }
+#hostLetters[data-typing] > .ds-text { max-height: 7.5em; overflow: auto; }
+/* احجز سطر الردّ الخاص قبل فتح لوحة المفاتيح كي لا يظهر تحت حافتها. */
+#hostLetters form output { min-height: 1.5em; line-height: 1.5; }
+#hostLetters .ds-buzzer { align-self: center; font-size: var(--fs-xl); }
+@media (max-height: 600px) {
+  .ds-phone[data-letters] { padding: var(--sp-2); gap: var(--sp-1); }
+  #hostLetters { gap: var(--sp-1); }
+  #hostLetters > .ds-title { font-size: var(--fs-lg); }
+  #hostLetters .ds-buzzer { --size: clamp(120px, 26vh, 150px); font-size: var(--fs-lg); }
+  #hostLetters .ds-letter-grid .ds-btn { min-height: var(--tap); padding-block: var(--sp-1); }
+}
+/* تحجز أدوات الإدارة والتصويت مساحتها من الصورة، وتبقى أزرار التصحيح أسفل الجوال. */
+.ds-phone[data-photo-view="judge"] {
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  padding: var(--sp-2) var(--sp-3) max(var(--sp-3), env(safe-area-inset-bottom));
+  gap: var(--sp-2);
+}
+.ds-phone:is([data-photo-view], [data-letters], [data-fact], [data-taboo]) > header { flex-wrap: nowrap; gap: var(--sp-2); }
+.ds-phone:is([data-photo-view], [data-letters], [data-fact], [data-taboo]) > header > div { flex: none; }
+.ds-phone:is([data-photo-view], [data-letters], [data-fact], [data-taboo]) #teamName { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* سبب الاعتراض وزرّه في صف واحد، واترك مساحة لعودة البطاقة مع قرار المحاكمة. */
+[data-taboo] #tabooPhone select { flex: 1; min-width: 0; width: auto; padding-inline: var(--sp-2); }
+[data-taboo] #tabooPhone .ds-btn { padding-inline: var(--sp-2); }
+@media (max-height: 640px) {
+  .ds-phone[data-taboo], [data-taboo] #tabooPhone .ds-card { padding: var(--sp-2); }
+  .ds-phone[data-taboo], [data-taboo] #tabooPhone, [data-taboo] #tabooPhone :is(.ds-stack, .ds-center, .ds-cluster) { gap: var(--sp-1); }
+  [data-taboo] #tabooPhone :is(.ds-chip, .ds-pill) { padding-inline: var(--sp-2); }
+  [data-taboo] #tabooPhone .ds-title { font-size: var(--fs-lg); }
+  [data-taboo] #tabooPhone .ds-banner { font-size: var(--fs-md); padding: var(--sp-1); }
+}
+/* تعرض الجوالات المعلومة كاملة، ويجتمع الوقت والرصيد فوقها في سطر. */
+[data-fact] #truthPhone { text-align: center; gap: var(--sp-3); overflow-wrap: anywhere; }
+[data-fact] #truthPhone .ds-duo .ds-btn { padding-inline: var(--sp-2); }
+[data-fact] #truthPhone .ds-cluster { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+[data-fact] #truthPhone .ds-pill { justify-content: center; padding-inline: var(--sp-1); }
+@media (max-height: 640px) {
+  .ds-phone[data-fact] { padding: var(--sp-2); gap: var(--sp-1); }
+  [data-fact] #truthPhone { gap: var(--sp-2); }
+  [data-fact] #truthPhone .ds-title, [data-fact] #truthPhone .ds-pill--lg { font-size: var(--fs-lg); }
+  [data-fact] #truthPhone .ds-qpanel { padding: var(--sp-2); }
+  [data-fact] #truthPhone .ds-qpanel-text { font-size: var(--fs-md); }
+}
+.ds-phone[data-photo-view] #matchRequest { padding: var(--sp-2); gap: var(--sp-1); text-align: center; }
+.ds-phone[data-photo-view] #matchRequest .ds-duo { gap: var(--sp-2); }
+[data-photo-view="judge"] #photosPhone { flex: 1; min-height: 18rem; }
+.ds-photo-judge {
+  display: grid;
+  flex: 1;
+  min-height: 0;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 2fr) auto minmax(0, 1fr) auto;
+  gap: var(--sp-2);
+  text-align: center;
+}
+.ds-photo-judge img { height: 100%; min-height: 0; width: 100%; }
+.ds-photo-judge .ds-pill { justify-content: center; }
+.ds-photo-judge .ds-btn:disabled { transform: none; }
+.ds-photo-judge .ds-label { overflow: auto; max-height: 2.8em; overflow-wrap: anywhere; }
+.ds-photo-judge .ds-text { overflow: auto; overflow-wrap: anywhere; }
+/* على الجوال القصير يتجاور الوقت والرصيد بدل دفع أزرار المصحح خارج الشاشة. */
+@media (max-height: 540px) {
+  .ds-phone[data-photo-view="judge"], .ds-photo-judge { gap: var(--sp-1); }
+  [data-photo-view="judge"] #photosPhone { min-height: 12rem; }
+  .ds-photo-judge {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 2fr) auto minmax(0, 1fr) auto;
+  }
+  .ds-photo-judge > .ds-pill { padding-inline: var(--sp-2); }
+  .ds-photo-judge > span.ds-label { align-self: center; }
+  .ds-photo-judge > :not(span) { grid-column: 1 / -1; }
+}
+#photosPhone .ds-banner-text,
+#photosScreen .ds-tvdraw-side { overflow-wrap: anywhere; }
+#photosScreen .ds-photo-result { min-height: 100%; align-self: center; gap: var(--sp-2); }
+.ds-photo-result .ds-answer {
+  max-width: 100%;
+  margin-top: 0;
+  border-radius: var(--r-lg);
+  line-height: 1.3;
+}
+.ds-photo-result .ds-answer-label { flex: none; }
+.ds-phone[data-photo-view="picture"],
+[data-photo-view="picture"] #photosPhone { gap: var(--sp-2); }
+@media (max-height: 540px) {
+  .ds-phone[data-photo-view="picture"] { padding: var(--sp-2); gap: var(--sp-1); }
+  [data-photo-view="picture"] #photosPhone { gap: var(--sp-1); }
+}
+[data-photo-view="picture"] .ds-buzzer { --size: clamp(125px, 22vh, 210px); font-size: var(--fs-xl); }
+@supports (height: 1dvh) {
+  [data-photo-view="picture"] .ds-buzzer { --size: clamp(125px, 22dvh, 210px); }
+}
+#photosPhone[data-typing] .ds-phone-picture { width: min(100%, var(--typing-width)); scroll-margin-top: var(--sp-1); }
+/* مع لوحة المفاتيح نُبقي الصورة والمهلة والرد الخاص معاً، وتبقى النقاط على التلفاز. */
+#photosPhone[data-typing] > .ds-banner, #photosPhone[data-typing] > .ds-label { display: none; }
+#photosPhone[data-typing] form output { min-height: 1.5em; line-height: 1.5; }
+#fibPhone[data-typing] > .ds-stack { gap: var(--sp-1); }
+#fibPhone[data-typing] .ds-cluster--timer { scroll-margin-top: var(--sp-2); }
+#fibPhone[data-typing] .ds-qpanel { padding: var(--sp-2); }
+#fibPhone[data-typing] .ds-qpanel-text { font-size: var(--fs-md); max-height: 7em; overflow: auto; }
+/* الإعلان عن المضاعف موجود أيضاً فوق العدّاد. اترك عرض السؤال كاملاً للكاتب. */
+#fibPhone[data-typing] .ds-qpanel .ds-x2, #fibPhone[data-typing] .ds-banner-sub { display: none; }
+#fibPhone[data-typing] .ds-banner--sm { padding-block: var(--sp-1); }
+#fibPhone form .ds-btn { padding-inline: var(--sp-2); }
+/* يبقى المفتاح فوق التلميح ويمكن الرجوع إليه بالتمرير. قرّب العدّاد من حقل الكتابة. */
+#codenamesPhone[data-typing] .ds-spywrap { order: -1; }
+#codenamesPhone[data-typing] { gap: var(--sp-1); }
+#codenamesPhone[data-typing] > .ds-cluster { scroll-margin-top: var(--sp-1); }
+#codenamesPhone[data-typing] form {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: var(--sp-1);
+}
+#codenamesPhone[data-typing] form > :not(span):not(.ds-stepper) { grid-column: 1 / -1; }
+#codenamesPhone[data-typing] form .ds-hint { min-height: 1.5em; }
+#ghareebPhone[data-typing] { gap: var(--sp-1); }
+#ghareebPhone[data-typing] > .ds-card { order: -1; }
+#ghareebPhone[data-typing] > .ds-pill--sun { scroll-margin-top: var(--sp-1); }
+#ghareebPhone[data-typing] > .ds-banner { padding: var(--sp-2); font-size: var(--fs-md); }
+.ds-phone--draw form, #photosPhone form, #hostLetters form, #fibPhone form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+.ds-phone--draw form output, #photosPhone form output, #hostLetters form output { grid-column: 1 / -1; }
+.ds-phone--draw #drawPhone > .ds-canvas {
+  width: min(100%, var(--typing-width, 100%));
+  scroll-margin-top: var(--sp-2);
+  margin-inline: auto;
+}
 /* شاشة الرسّام: أضيق مسافات كي تتّسع على 360×640 بلا تمرير */
 .ds-phone--draw {
   touch-action: pan-y; /* إصبعان لا يكبّران الصفحة؛ الزوم للورقة وحدها */
@@ -3677,6 +3985,9 @@ button.ds-option:disabled:not([aria-pressed="true"]):not(.is-right) {
 }
 .ds-letters-word {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: 100%;
   gap: var(--sp-1);
 }
 .ds-letterbox {
@@ -4025,6 +4336,7 @@ button.ds-spycard:disabled {
 .ds-tvspy {
   display: grid;
   grid-template-columns: minmax(0, 1fr) calc(19rem * var(--scale));
+  grid-template-rows: minmax(0, 1fr);
   gap: var(--sp-8);
   align-items: center;
   width: 100%;

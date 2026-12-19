@@ -95,6 +95,7 @@
 
     <script type="module">
       import { initWordPacks } from "/js/word-packs.js";
+      import { ghareebPairIssue } from "/shared/ghareeb.js";
       initWordPacks({
         api: "/api/ghareeb",
         noun: "مجال",
@@ -106,7 +107,7 @@
         check(row) {
           const [base, near = ""] = row.map((c) => c.trim());
           if (!near) return { error: "ينقصها الكلمة القريبة" };
-          return base === near ? { error: "الكلمتان متطابقتان" } : {};
+          return { error: ghareebPairIssue(base, near) };
         },
       });
     </script>

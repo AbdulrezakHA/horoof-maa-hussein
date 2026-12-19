@@ -10,10 +10,13 @@ import { DRAW_RULES, DRAW_LEVELS, DRAW_HINT_NAMES, drawNextHint, drawPoints, dra
 import { icon, confetti, replay } from "/js/ds.js";
 import { createDrawPad } from "/js/draw-pad.js";
 import { createDrawFeed } from "/js/draw-link.js";
-import { $, withIcon, btn, banner, badge, center, cluster, teamPill, levelName, pointsText, resultText, hintsNode, guessChips, drawTime, timebar, createViewer } from "/js/draw-view.js";
+import { roleReady, deadlinePill, phoneDeadline } from "./role-ready.js";
+import { DRAW_ANSWER_LENGTH } from "/shared/answers.js";
+import { $, withIcon, btn, banner, badge, center, cluster, teamPill, levelName, pointsText, resultText, hintsNode, guessChips, drawTime, timebar, createViewer, keepTyping, fitWhileTyping } from "/js/draw-view.js";
 
 let ctx = null; // { me, myTeam, transport, sfx, remainingMs, getState }
 let root = null;
+let resetTyping;
 let feed = null;
 let pad = null;
 let padTurn = -1;
@@ -29,6 +32,7 @@ const RULE_ICONS = ["hush", "hand", "no-letters", "phone", "target", "sparkle"];
 export function initDrawPhone(context) {
   ctx = context;
   root = document.getElementById("drawPhone");
+  resetTyping = fitWhileTyping(root, ".ds-canvas", 0.58);
   feed = createDrawFeed(ctx.transport);
   return feed;
 }
@@ -37,6 +41,7 @@ export function initDrawPhone(context) {
 export function hideDrawPhone() {
   if (!layout) return;
   layout = null;
+  resetTyping();
   root.replaceChildren();
   pad?.lock(true);
   feed.use(null);
@@ -48,14 +53,25 @@ export function renderDrawPhone(st) {
   if (!root || !st) return;
   const d = st.draw;
   sounds(st);
+  if (st.session?.readiness?.game === "draw") {
+    hideDrawPhone();
+    root.replaceChildren(roleReady(st, { me: ctx.me, sendRaw: m => ctx.transport.sendRaw(m) }));
+    if (d.phase === "rules") root.append(...DRAW_RULES.map(rule => dim(rule)));
+    return;
+  }
   const stage = drawStage(d);
   const role = roleOf(st);
-  const key = JSON.stringify([stage, role, d.mode, d.turn, d.drawer?.id, d.answerer?.id, d.phase === "paused" && stage !== "turn", d.winner, d.result, d.card?.word, d.choices.map((c) => c.id), d.swapUsed, d.score, st.teams.a.name, st.teams.b.name]);
+  const until = phoneDeadline(st, d.nextAt);
+  const key = JSON.stringify([stage, role, d.mode, d.turn, until, d.drawer?.id, d.answerer?.id, d.phase === "paused" && stage !== "turn", d.winner, d.result, d.card?.word, d.choices.map((c) => c.id), d.swapUsed, d.score, st.teams.a.name, st.teams.b.name]);
   if (layout?.key !== key) {
+    resetTyping();
     root.replaceChildren();
-    layout = { key, update: build(st, stage, role) };
+    layout = { key, update: build(st, stage, role, until) };
   }
   layout.update?.(st);
+  const note = root.querySelector("form output");
+  const last = d.guesses[d.guesses.length - 1];
+  if (note) note.textContent = last?.status === "near" && last.stage === d.phase ? "اقتربت · حاول ضمن الوقت المتبقي" : "";
   if (!tick && d.timer.running) {
     tick = setInterval(() => {
       const now = ctx.getState();
@@ -72,6 +88,7 @@ export function renderDrawPhone(st) {
 
 function roleOf(st) {
   const d = st.draw;
+  if (d.participants && !d.participants.includes(ctx.me)) return "watcher";
   if (d.drawer?.id === ctx.me) return "drawer";
   if (ctx.myTeam() === d.turnTeam) return "mate";
   return d.answerer?.id === ctx.me ? "answerer" : "foe";
@@ -119,18 +136,20 @@ function answerForm(placeholder, label) {
   const form = $("form", "ds-stack ds-stack--tight");
   form.autocomplete = "off";
   const input = $("input", "ds-input");
-  input.maxLength = 60;
+  input.maxLength = DRAW_ANSWER_LENGTH;
   input.placeholder = placeholder;
   input.setAttribute("aria-label", placeholder);
   input.enterKeyHint = "send";
   const send = btn(label, "ds-btn--primary ds-btn--block", null, { icon: "check" });
   send.type = "submit";
-  form.append(input, send);
+  keepTyping(input, send);
+  form.append(input, send, $("output", "ds-hint"));
+  const { turn, phase } = ctx.getState().draw;
   form.addEventListener("submit", (e) => {
     e.preventDefault();
     const text = input.value.trim();
     if (!text) return;
-    ctx.transport.sendRaw({ t: "drawGuess", text });
+    ctx.transport.sendRaw({ t: "drawGuess", text, turn, phase });
     input.value = "";
     ctx.sfx.play("toggleOff");
   });
@@ -146,7 +165,7 @@ function hintButton() {
       armed = { index: next.taken, until: Date.now() + 4000 };
     } else {
       armed = null;
-      ctx.transport.sendRaw({ t: "drawHint", index: next.taken });
+      ctx.transport.sendRaw({ t: "drawHint", index: next.taken, turn: ctx.getState().draw.turn, phase: "turn" });
     }
     update(ctx.getState());
   });
@@ -192,7 +211,7 @@ function scores(st) {
 }
 
 /** يبني تخطيط المرحلة في root ويعيد دالة التحديث. */
-function build(st, stage, role) {
+function build(st, stage, role, until) {
   const d = st.draw;
   const tName = (k) => st.teams[k]?.name || "";
   const add = (...kids) => root.append(...kids.filter(Boolean));
@@ -200,6 +219,13 @@ function build(st, stage, role) {
   armed = null;
 
   if (!["turn", "choose"].includes(stage)) pad?.lock(true);
+
+  if (role === "watcher" && ["choose", "turn", "steal"].includes(stage)) {
+    add(scores(st), dim("أنت تتابع هذه المباراة · يمكنك المشاركة في التالية"));
+    if (d.mode === "typing" && stage !== "choose") add(watch().node);
+    else feed.use(null);
+    return null;
+  }
 
   if (stage === "setup") {
     add(center(badge("brush", "ds-float"), title("خربشة"), dim("بانتظار الحكم…")));
@@ -249,11 +275,11 @@ function build(st, stage, role) {
       b.type = "button";
       b.disabled = !live;
       b.append($("span", "ds-pick-word", card.word), $("span", "ds-pick-meta", `${levelName(card.level)} · ${hints[card.level]}`), $("span", "ds-pick-points", String(DRAW_LEVELS[card.level].points)));
-      b.addEventListener("click", () => ctx.transport.sendRaw({ t: "drawChoose", level: card.level }));
+      b.addEventListener("click", () => ctx.transport.sendRaw({ t: "drawChoose", level: card.level, turn: d.turn }));
       add(b);
     }
     const used = d.swapUsed[d.turnTeam];
-    add(btn(used ? "استعمل فريقك التبديل" : "بدّل الكلمات (مرة واحدة)", "ds-btn--block", () => ctx.transport.sendRaw({ t: "drawSwap" }), { icon: "swap", disabled: used || !live }));
+    add(btn(used ? "استعمل فريقك التبديل" : "بدّل الكلمات (مرة واحدة)", "ds-btn--block", () => ctx.transport.sendRaw({ t: "drawSwap", turn: d.turn }), { icon: "swap", disabled: used || !live }));
     return c.update;
   }
 
@@ -273,6 +299,7 @@ function build(st, stage, role) {
     if (role === "drawer") {
       pad ||= createDrawPad({ transport: ctx.transport, feed });
       add(cluster("ds-cluster--between", value, $("div", "ds-word", d.card?.word || "…"), c.pill), c.bar, pad.node, hintBox);
+      if (d.participants && d.mode === "voice") add(btn("فريقي أجاب صح", "ds-btn--success ds-btn--block", () => ctx.transport.sendRaw({ t: "drawRight", turn: d.turn, phase: d.phase })));
       if (padTurn !== d.turn) {
         padTurn = d.turn;
         pad.start();
@@ -282,7 +309,7 @@ function build(st, stage, role) {
         common(now);
         const n = now.draw;
         pad.lock(n.phase !== "turn");
-        // بعد الاستئناف يُعاد إرسال ما قد فات الخادم أثناء التوقف
+        // استعادة الخطوط التي ثبّتها الخادم عند التوقف
         if (was === "paused" && n.phase === "turn") feed.rewatch();
         was = n.phase;
         fillHints(String(n.hints.length), () => (n.hints.length ? [banner("info", "bolt", n.hints.length === 1 ? "كُشف لفريقك تلميح" : `كُشفت لفريقك ${n.hints.length} تلميحات`), hintsNode(n.hints)] : null));
@@ -298,8 +325,8 @@ function build(st, stage, role) {
     const fillGuesses = slot(guessBox);
     if (role === "mate") {
       if (!typing) add(center(badge("megaphone", "ds-float"), title(`${d.drawer?.name || ""} يرسم، خمّنوا بصوت عالٍ!`)));
-      add(hintBox);
       if (typing) add(answerForm("اكتب تخمينك", "أرسل"), guessBox);
+      add(hintBox);
       hint = hintButton();
       add(hint.node);
     } else {
@@ -312,7 +339,7 @@ function build(st, stage, role) {
       fillPaused(n.phase, () => (n.phase === "paused" ? paused() : null));
       fillHints(String(n.hints.length), () => hintsNode(n.hints));
       hint?.update(now);
-      if (typing && role === "mate") fillGuesses(String(n.guesses.length), () => guessChips(n.guesses.filter((g) => g.stage === "turn")));
+      if (typing && role === "mate") fillGuesses(JSON.stringify(n.guesses), () => guessChips(n.guesses.filter((g) => g.stage === "turn")));
       viewer?.stopped(false);
     };
   }
@@ -333,10 +360,13 @@ function build(st, stage, role) {
     add(scores(st), foul, head, cluster("ds-cluster--center", c.pill), c.bar, state);
     if (typing && role !== "drawer") add(watch().node);
     else feed.use(null);
-    add(hintBox);
     if (typing && role === "answerer") add(answerForm("جوابكم", "أرسل الجواب"));
+    else if (!typing && d.participants && role === "drawer") add(dim(`الجواب: ${d.card.word}`),
+      btn("الخصم أجاب صح", "ds-btn--success", () => ctx.transport.sendRaw({ t: "drawRight", turn: d.turn, phase: d.phase })),
+      btn("إجابة خاطئة", "ds-btn--danger", () => ctx.transport.sendRaw({ t: "drawWrong", turn: d.turn, phase: d.phase })));
     else if (typing && chance) add(dim(d.answerer ? `${d.answerer.name} يجيب عنكم` : "بانتظار الحكم ليعيّن المجيب"));
     else if (!typing && chance) add(dim("تشاوروا، ثم قولوا جواباً واحداً بصوت عالٍ"));
+    add(hintBox);
     return (now) => {
       c.update(now);
       const n = now.draw;
@@ -349,7 +379,7 @@ function build(st, stage, role) {
   feed.use(null);
 
   if (stage === "turnEnd") {
-    add(scores(st));
+    add(scores(st), until && deadlinePill(until, ctx.now));
     if (d.foul) add(banner("danger", "ban", `مخالفة: ${d.foul.label}`));
     add(center(
       badge(d.result?.team ? "check" : "timer"),

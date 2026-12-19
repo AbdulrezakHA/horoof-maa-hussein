@@ -17,6 +17,8 @@
         <h1 class="ds-title ds-title--sm"><span data-i="eye"></span> بنك الصور</h1>
         <a class="ds-btn ds-btn--sm" id="backBtn" href="/"><span data-i="arrow"></span><span id="backLabel">رجوع</span></a>
       </header>
+      <details class="ds-card" id="suggestions" data-bank="photos" hidden></details>
+      <script type="module" src="/js/answer-suggestions.js"></script>
 
       <details class="ds-card ds-collapse">
         <summary class="ds-card-title"><span data-i="info"></span> كيف يعمل البنك؟</summary>
@@ -57,10 +59,13 @@
           <button class="ds-btn ds-btn--icon ds-btn--sm" id="answerClose" type="button" aria-label="إغلاق"><span data-i="close"></span></button>
         </div>
         <div class="ds-grid ds-grid--2">
-          <label class="ds-field"><span class="ds-label">الجواب</span><input class="ds-input" id="fAnswer" maxlength="60" /></label>
+          <label class="ds-field"><span class="ds-label">الجواب</span><input class="ds-input" id="fAnswer" /></label>
           <label class="ds-field"><span class="ds-label">القسم</span><select class="ds-select" id="fCategory"></select></label>
         </div>
         <label class="ds-field"><span class="ds-label">أسماء أخرى مقبولة (بفاصلة)</span><input class="ds-input" id="fAliases" placeholder="ماوس، فأرة" /></label>
+        <label class="ds-field"><span class="ds-label">صيغ قريبة (بفاصلة)</span><input class="ds-input" id="fNear" /></label>
+        <p class="ds-hint">إذا احتوى الاسم نفسه على فاصلة، ضعه بين علامتي اقتباس مثل <bdi>"Symphony in White, No. 1"</bdi>.</p>
+        <div id="answerTest"></div>
         <div class="ds-grid ds-grid--2">
           <label class="ds-field"><span class="ds-label">الصعوبة</span>
             <select class="ds-select" id="fDifficulty"><option>سهل</option><option selected>متوسط</option><option>صعب</option></select>

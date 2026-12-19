@@ -4,8 +4,9 @@
    النتيجة والرسّام والعدّاد وما طُلب من تلميحات.
    ================================================================== */
 import { DRAW_FOULS, drawNextHint, drawPoints, drawStage } from "/shared/draw.js";
-import { icon, ring } from "/js/ds.js";
+import { icon, ring, fitInside } from "/js/ds.js";
 import { createDrawFeed } from "/js/draw-link.js";
+import { roleReady, deadlinePill } from "./role-ready.js";
 import { $, withIcon, banner, badge, center, cluster, teamPill, levelName, pointsText, resultText, hintsNode, guessChips, drawTime, timebar, createViewer } from "/js/draw-view.js";
 
 let ctx = null; // { sfx, transport, remainingMs, getState, confetti(color) }
@@ -35,7 +36,7 @@ export function initDrawScreen(context) {
   intro = $("div", "ds-stack ds-tvmain");
   board = $("div", "ds-tvdraw");
   viewer = createViewer();
-  side = $("div", "ds-tvdraw-side");
+  side = $("div", "ds-tvdraw-side ds-fit");
   board.append(viewer.node, side);
   board.hidden = true;
   root.append(intro, board);
@@ -47,11 +48,20 @@ export function renderDrawScreen(st) {
   if (!intro || !st) return;
   const d = st.draw;
   sounds(st);
+  if (st.session?.readiness?.game === "draw") {
+    feed.use(null);
+    board.hidden = true;
+    intro.hidden = false;
+    layout = null;
+    intro.replaceChildren(center(title("خربشة", "brush"), roleReady(st)));
+    return;
+  }
   feed.use(viewer.receive);
   const stage = drawStage(d);
-  const key = JSON.stringify([stage, d.phase === "paused", d.turn, d.drawer?.id, d.answerer?.id, d.score, d.winner, d.result, d.foul, d.stealOver, st.teams.a.name, st.teams.b.name, d.target, d.startTeam]);
+  const key = JSON.stringify([stage, d.phase === "paused", d.turn, d.nextAt, st.session?.review?.active, d.drawer?.id, d.answerer?.id, d.score, d.winner, d.result, d.foul, d.stealOver, st.teams.a.name, st.teams.b.name, d.target, d.startTeam]);
   if (layout?.key !== key) layout = { key, update: build(st, stage) };
   layout.update?.(st);
+  if (!board.hidden && !side.dsFit) fitInside(side);
   if (!tick && d.timer.running) {
     tick = setInterval(() => {
       const now = ctx.getState();
@@ -181,6 +191,7 @@ function build(st, stage) {
     locked.appendChild(lockedText);
     const head = $("div", "ds-stack ds-stack--tight");
     head.append($("h2", "ds-title ds-title--xs", `${d.drawer?.name || ""} يرسم`), value);
+    if (d.participants) head.append(dim(d.mode === "typing" ? "اكتبوا تخميناتكم تحت الرسم على الجوال" : "خمّنوا بصوت عالٍ · الرسّام يؤكد الإجابة"));
     side.append(head, c.node, hintBox, guessBox, locked);
     if (d.phase === "paused") side.append(banner("info", "pause", "متوقف مؤقتاً"));
     return (now) => {
@@ -223,8 +234,9 @@ function build(st, stage) {
     word,
     withIcon("span", `ds-pill ds-pill--lg ${d.result?.team ? "ds-pill--mint" : "ds-pill--dark"}`, null, resultText(st)),
     guessBox,
-    dim(d.tiebreak ? "تعادل! دور إضافي لكل فريق" : `التالي: ${tName(next)}`),
+    dim(d.participants ? "يمكنكم طلب المراجعة من الجوال" : d.tiebreak ? "تعادل! دور إضافي لكل فريق" : `التالي: ${tName(next)}`),
   );
+  if (d.nextAt && !st.session?.review?.active) side.append(deadlinePill(d.nextAt, ctx.now));
   return lists;
 }
 

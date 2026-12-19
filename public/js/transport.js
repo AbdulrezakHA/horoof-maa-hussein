@@ -5,7 +5,7 @@
 
 export class Transport {
   /**
-   * @param {'screen'|'referee'|'buzzer'} role
+   * @param {'screen'|'referee'|'player'|'buzzer'} role
    * @param {string} room اسم الغرفة
    * @param {string} pairCode رمز الاقتران (للحكم فقط)
    * @param {object} extra حقول إضافية تُرسل مع hello (مثل team لجرس اللاعب)
@@ -16,7 +16,7 @@ export class Transport {
     this.pairCode = pairCode;
     this.extra = extra;
     this.ws = null;
-    this.queue = [];
+    this.ready = false;
     this.retry = 0;
     this.closed = false;
     this.serverOffset = 0; // فرق الوقت بين الخادم والمتصفح
@@ -44,10 +44,24 @@ export class Transport {
       return;
     }
     this.ws = ws;
+    // قد يبقى المقبس مفتوحاً محلياً بعد انقطاع الشبكة، حتى عند محاولة إغلاقه.
+    const disconnect = () => {
+      if (this.ws !== ws) return;
+      clearTimeout(openTimer);
+      clearInterval(this.heartbeat);
+      this.ready = false;
+      this.ws = null;
+      ws.onopen = ws.onmessage = ws.onclose = ws.onerror = null;
+      try { ws.close(); } catch {}
+      this.onStatus("offline");
+      this.scheduleReconnect();
+    };
+    const openTimer = setTimeout(disconnect, 10000);
+    let missed = 0;
 
     ws.onopen = () => {
+      clearTimeout(openTimer);
       this.retry = 0;
-      this.onStatus("online");
       // منشئ الغرفة (أونلاين) يحمل مفتاحها على جهازه: شاشته ترى رمز الحكم، ولوحة حكمه تدخل بلا رمز
       let hostKey;
       if (this.role === "screen" || this.role === "referee") {
@@ -56,15 +70,18 @@ export class Transport {
         } catch {}
       }
       ws.send(JSON.stringify({ t: "hello", role: this.role, room: this.room, pairCode: this.pairCode, hostKey, ...this.extra }));
-      // نبض دوري: يُبقي الاتصال حيّاً عبر وسطاء الاستضافة، ويمنع نوم الخادم أثناء الجلسة
-      clearInterval(this.heartbeat);
+      this.onStatus("online");
+      // نبض المتصفح الأصلي غير مرئي للصفحة. افحص ردّ الخادم دون الاعتماد على ساعة الجوال
+      // حتى لا تُحتسب مدة نوم الصفحة على أنها نبضات فائتة.
       this.heartbeat = setInterval(() => {
+        if (missed >= 2) return disconnect();
+        missed++;
         if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ t: "ping" }));
-      }, 25000);
-      while (this.queue.length) ws.send(this.queue.shift());
+      }, 2000);
     };
 
     ws.onmessage = (ev) => {
+      missed = 0;
       let msg;
       try {
         msg = JSON.parse(ev.data);
@@ -72,6 +89,7 @@ export class Transport {
         return;
       }
       if (msg.t === "state") {
+        this.ready = true;
         this.serverOffset = msg.serverTime - Date.now();
         this.onState(msg);
       } else if (msg.t === "pong") {
@@ -89,16 +107,7 @@ export class Transport {
       }
     };
 
-    ws.onclose = () => {
-      clearInterval(this.heartbeat);
-      this.ws = null;
-      this.onStatus("offline");
-      this.scheduleReconnect();
-    };
-
-    ws.onerror = () => {
-      try { ws.close(); } catch {}
-    };
+    ws.onclose = ws.onerror = disconnect;
   }
 
   scheduleReconnect() {
@@ -109,24 +118,16 @@ export class Transport {
 
   /** يرسل إجراءً للحكم (يتجاهله الخادم إن كان الدور ليس referee). */
   send(action) {
-    const payload = JSON.stringify({ t: "action", action });
-    if (this.ws && this.ws.readyState === WebSocket.OPEN) {
-      this.ws.send(payload);
-    } else {
-      this.queue.push(payload);
-      if (this.queue.length > 40) this.queue.shift();
-    }
+    return this.sendRaw({ t: "action", action });
   }
 
   /** يرسل رسالة خام كما هي (يستخدمها جرس اللاعب: { t: "buzz" }). */
   sendRaw(msg) {
-    const payload = JSON.stringify(msg);
-    if (this.ws && this.ws.readyState === WebSocket.OPEN) {
-      this.ws.send(payload);
-    } else {
-      this.queue.push(payload);
-      if (this.queue.length > 40) this.queue.shift();
-    }
+    // لا نرحّل جرساً أو قراراً من الدور القديم. ننتظر حالة الخادم قبل أي مشاركة.
+    if (!this.ready || this.ws?.readyState !== WebSocket.OPEN) return false;
+    if ((msg.t === "pictureFrame" || msg.t === "pictureShown") && this.ws.bufferedAmount > 65536) return false;
+    this.ws.send(JSON.stringify(msg));
+    return true;
   }
 
   /** يرسل ضغطة جرس. */

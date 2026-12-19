@@ -14,6 +14,7 @@
  * العشوائية (الكلمات، الرسّام، المجيب، موضع الحرف) يجهّزها الخادم ويمرّرها في payload.
  */
 import { cleanText, stripPrefixes, toBaseLetter } from "./letters.js";
+import { matchAnswer, limitedAttempt, DRAW_ANSWER_LENGTH } from "./answers.js";
 
 export const DRAW_LEVELS = { 1: { name: "سهلة", points: 2 }, 2: { name: "متوسطة", points: 3 }, 3: { name: "صعبة", points: 4 } };
 export const DRAW_HINTS = ["topic", "count", "letter"];
@@ -48,6 +49,7 @@ export function createDraw() {
     target: 20,
     drawSeconds: 90,
     mode: "voice", // voice | typing
+    participants: null, nextAt: 0, retried: false,
     hintsOn: true,
     packs: [], // المواضيع المفعّلة (فارغة = الكل)
     score: { a: 0, b: 0 },
@@ -181,6 +183,8 @@ const validChoices = (list) =>
   Array.isArray(list) && list.length === 3 && [1, 2, 3].every((l) => list.some((c) => c?.level === l && c.word));
 
 function clearTurn(d) {
+  d.nextAt = 0;
+  d.retried = false;
   d.choices = [];
   d.card = null;
   d.hints = [];
@@ -211,6 +215,11 @@ function beginSteal(d, answerer, foul = null) {
   if (d.mode === "typing") setPerson(d, answerer, "answered", "answerer");
   d.timer = startTimer(DRAW_STEAL_SECONDS);
   d.phase = "steal";
+  if (d.participants) {
+    d.timer = { ...IDLE, total: DRAW_STEAL_SECONDS, remaining: DRAW_STEAL_SECONDS * 1000 };
+    d.phase = "paused";
+    d.pausedFrom = "steal";
+  }
 }
 
 /** يعلن الفائز إن تساوت الأدوار وبلغ الأعلى حدّ الفوز؛ والتعادل عند الحدّ يمدّد. */
@@ -241,7 +250,8 @@ function endTurn(d, name, team, points, how) {
   d.pausedFrom = null;
   d.stealOver = false;
   d.phase = "turnEnd";
-  if (checkWin(d)) return { text: `${name(d.winner)} فاز بـ «خربشة»!`, tone: "win", icon: "trophy" };
+  if (d.participants) d.nextAt = Date.now() + 6000;
+  if (!d.participants && checkWin(d)) return { text: `${name(d.winner)} فاز بـ «خربشة»!`, tone: "win", icon: "trophy" };
   if (!team) return { text: "انتهى الدور بلا نقاط", tone: "info", icon: "timer" };
   return { text: `${name(team)} +${points} — «${d.result.word}»`, tone: team, icon: "check" };
 }
@@ -280,6 +290,7 @@ export function applyDraw(st, type, p = {}) {
 
     case "drawBegin": {
       if (d.phase !== "rules") return null;
+      d.participants = p.participants || null;
       d.turnTeam = d.startTeam || "a";
       clearTurn(d);
       setPerson(d, p.drawer, "drawn", "drawer");
@@ -359,7 +370,7 @@ export function applyDraw(st, type, p = {}) {
         return { text: `انتهى وقت الرسم — فرصة ${name(other(d.turnTeam))}`, tone: other(d.turnTeam), icon: "timer" };
       }
       if (d.phase === "steal") {
-        if (d.mode === "typing") return endTurn(d, name, null, 0, "none");
+        if (d.mode === "typing" || d.participants) return endTurn(d, name, null, 0, "none");
         d.timer = { ...IDLE, total: d.timer.total };
         d.stealOver = true;
       }
@@ -370,13 +381,16 @@ export function applyDraw(st, type, p = {}) {
     case "drawGuess": {
       if (d.mode !== "typing" || (d.phase !== "turn" && d.phase !== "steal")) return null;
       const pl = st.players?.[p.playerId];
-      const text = cleanText(String(p.text || "")).slice(0, 60);
-      if (!pl || !drawAnswerKey(text)) return null;
+      const raw = String(p.text || "").trim();
+      const text = d.participants ? raw : cleanText(raw);
+      if (!pl || text.length > DRAW_ANSWER_LENGTH || !drawAnswerKey(text)) return null;
       const steal = d.phase === "steal";
       if (steal ? p.playerId !== d.answerer?.id || pl.team === d.turnTeam : pl.team !== d.turnTeam || p.playerId === d.drawer?.id) return null;
-      const ok = drawMatches(d.card, text);
-      d.guesses.push({ playerId: p.playerId, name: pl.name || "لاعب", team: pl.team, text, stage: d.phase, ok });
-      if (d.guesses.length > GUESS_KEEP) d.guesses.shift();
+      const status = d.participants ? matchAnswer(d.card, text, { index: p.indexBank }).status : drawMatches(d.card, text) ? "correct" : "wrong";
+      const ok = status === "correct";
+      d.guesses.push({ playerId: p.playerId, name: pl.name || "لاعب", team: pl.team, text, stage: d.phase, ok, status, at: p.now ?? Date.now(), points: steal ? DRAW_STEAL_POINTS : drawPoints(d.card, d.hints) });
+      if (!d.participants && d.guesses.length > GUESS_KEEP) d.guesses.shift();
+      if (steal && limitedAttempt(status, d.retried)) { d.retried = true; return null; }
       if (steal) return endTurn(d, name, ok ? pl.team : null, DRAW_STEAL_POINTS, ok ? "steal" : "none");
       return ok ? endTurn(d, name, d.turnTeam, drawPoints(d.card, d.hints), "draw") : null;
     }
@@ -416,7 +430,7 @@ export function applyDraw(st, type, p = {}) {
 
     case "drawResume": {
       if (d.phase !== "paused" || !d.pausedFrom) return null;
-      const ms = Math.max(1000, d.timer.remaining || 1000);
+      const ms = d.participants ? d.timer.remaining : Math.max(1000, d.timer.remaining || 1000);
       d.timer = { running: true, total: d.timer.total, endsAt: Date.now() + ms, remaining: 0 };
       d.phase = d.pausedFrom;
       d.pausedFrom = null;
@@ -425,6 +439,10 @@ export function applyDraw(st, type, p = {}) {
 
     case "drawNextTurn": {
       if (d.phase !== "turnEnd") return null;
+      if (d.participants && checkWin(d)) {
+        d.nextAt = 0;
+        return { text: `${name(d.winner)} فاز بـ «خربشة»!`, tone: "win", icon: "trophy" };
+      }
       d.turnTeam = other(d.turnTeam || d.startTeam || "a");
       clearTurn(d);
       setPerson(d, p.drawer, "drawn", "drawer");

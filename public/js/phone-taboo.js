@@ -6,7 +6,9 @@
    (الخادم نفسه لا يرسل لكل جوال إلا ما يحقّ له رؤيته)
    كل العناصر من مكتبة نظام التصميم (ds-*)، والرموز من /icons.svg.
    ================================================================== */
-import { TABOO_RULES, skipsLeft } from "/shared/taboo.js";
+import { TABOO_RULES, TABOO_FOULS, skipsLeft } from "/shared/taboo.js";
+import { roleReady, deadlinePill } from "./role-ready.js";
+import { btn } from "./draw-view.js";
 import { icon, confetti, replay } from "/js/ds.js";
 
 let ctx = null; // { me, myTeam, sendRaw, sfx, remainingMs, getState }
@@ -61,7 +63,7 @@ export function renderTabooPhone(st) {
   if (!root || !st) return;
   const t = st.taboo;
   sounds(st);
-  const key = JSON.stringify([t.phase, t.score, t.skips, t.turnTeam, t.describer, t.card, t.turnLog.length, t.foul, t.winner, ctx.myTeam(), st.teams]);
+  const key = JSON.stringify([t.phase, t.nextAt, t.score, t.skips, t.turnTeam, t.describer, t.card, t.turnLog.length, t.foul, t.winner, ctx.myTeam(), st.teams, st.session?.readiness, t.trial, t.verdict, t.cardNo]);
   if (key !== lastKey) {
     lastKey = key;
     draw(st);
@@ -93,10 +95,12 @@ function draw(st) {
   for (const k of ["a", "b"]) {
     score.appendChild(withIcon("span", `ds-pill ds-pill--team ds-team-${k}`, k === mine ? "user" : null, `${tName(k)} ${t.score[k]}`));
   }
-  head.append(score, withIcon("span", "ds-pill ds-pill--dark", "target", `أول فريق يصل ${t.target} يفوز`));
+  head.append(score);
+  const playing = t.participants && t.phase === "turn";
+  if (!playing) head.append(withIcon("span", "ds-pill ds-pill--dark", "target", `أول فريق يصل ${t.target} يفوز`));
   root.appendChild(head);
 
-  const body = $("div", "ds-stack");
+  const body = $("div", playing ? "ds-stack ds-stack--tight" : "ds-stack");
   root.appendChild(body);
   const center = (...kids) => {
     const c = $("div", "ds-center");
@@ -110,6 +114,28 @@ function draw(st) {
   };
   const title = (text, iconName) => withIcon("h2", "ds-title ds-title--sm", iconName, text);
   const dim = (text) => $("p", "ds-text ds-text--dim", text);
+  const act = (type, data) => ctx.sendRaw({ t: type, turn: t.turn, cardNo: t.cardNo, ...data });
+  if (st.session?.readiness?.game === "taboo") {
+    body.append(roleReady(st, ctx));
+    if (t.phase !== "rules") return;
+  }
+  if (t.trial) {
+    const q = t.trial;
+    body.append(title("محاكمة الكلمة الممنوعة", "judge"), dim(TABOO_FOULS[q.reason]), deadlinePill(q.until, ctx.now));
+    if (q.canVote) {
+      const votes = $("div", "ds-duo");
+      votes.append(btn("ثبتت المخالفة", "ds-btn--danger", () => act("tabooVote", { foul: true })),
+        btn("لا توجد مخالفة", "ds-btn--success", () => act("tabooVote", { foul: false })));
+      body.append(votes);
+    }
+    else body.append(dim(isDescriber ? "ناقشوا الاعتراض · الشارح لا يصوّت" : "بانتظار نتيجة التصويت السري"));
+    return;
+  }
+  if (t.verdict) body.append(banner("info", "judge", t.verdict));
+  if (t.phase === "turn" && t.participants && !t.participants.includes(ctx.me)) {
+    body.append(banner("info", "eye", "أنت تتابع هذه المباراة", "يمكنك المشاركة في التالية"));
+    return;
+  }
 
   if (t.phase === "setup") {
     body.appendChild(center(badge("hush", "ds-float"), title("الكلمة الممنوعة"), dim("بانتظار الحكم…")));
@@ -150,8 +176,9 @@ function draw(st) {
     const row = $("div", "ds-cluster ds-cluster--between");
     row.appendChild(clock);
     const got = t.turnLog.filter((l) => l.result === "right").length;
+    if (playing) score.insertBefore(clock, score.lastElementChild);
     row.appendChild($("span", `ds-pill ds-pill--team ds-team-${t.turnTeam}`, `هذا الدور +${got}`));
-    body.appendChild(row);
+    if (!playing) body.appendChild(row);
     if (t.phase === "paused") body.appendChild(banner("info", "pause", "متوقف مؤقتاً"));
 
     if (isDescriber) {
@@ -165,10 +192,15 @@ function draw(st) {
       skip.addEventListener("click", () => {
         if (skip.disabled) return;
         skip.disabled = true;
-        ctx.sendRaw({ t: "tabooSkip" });
+        act("tabooSkip");
         ctx.sfx.play("toggleOff");
       });
-      body.appendChild(skip);
+      if (playing) {
+        const actions = $("div", "ds-duo");
+        skip.textContent = left === Infinity ? "تخطّي" : `تخطّي (${left})`;
+        actions.append(btn("إجابة صحيحة", "ds-btn--success", () => act("tabooRight"), { icon: "check" }), skip);
+        body.append(actions);
+      } else body.appendChild(skip);
     } else if (myTurn) {
       body.appendChild(center(badge("question", "ds-float"), title(`${t.describer?.name || ""} يشرح`), dim("خمّنوا بصوت عالٍ!"), topicChip(t.card)));
     } else {
@@ -177,17 +209,26 @@ function draw(st) {
           title(`راقبوا ${t.describer?.name || ""}!`, "eye"),
           topicChip(t.card),
           forbiddenChips(t.card),
-          banner("danger", "megaphone", "إن قال أي كلمة منها أو خالف القوانين اصرخوا: ممنوع!"),
-          dim(REMINDER)
+          playing ? $("p", "ds-hint", REMINDER) : banner("danger", "megaphone", "إن قال أي كلمة منها أو خالف القوانين اصرخوا: ممنوع!"),
+          playing ? null : dim(REMINDER)
         )
       );
     }
+    if (t.canChallenge) {
+      const reasons = $("select", "ds-input");
+      reasons.setAttribute("aria-label", "سبب الاعتراض");
+      for (const [reason, label] of Object.entries(TABOO_FOULS)) reasons.add(new Option(label, reason));
+      const objection = $("div", "ds-cluster ds-cluster--tight");
+      objection.append(reasons, btn("اعتراض", "ds-btn--danger", () => act("tabooChallenge", { reason: reasons.value })));
+      body.append(objection, $("p", "ds-hint", `اختر سبب الاعتراض · المرفوضة: ${t.myFailures} من 3`));
+    } else if (t.myFailures >= 3) body.append(dim("انتهى حقك في الاعتراض لهذه المباراة. يمكنك التصويت."));
   }
 
   if (t.phase === "turnEnd") {
     if (t.foul) body.appendChild(banner("danger", "ban", `ممنوع: ${t.foul.label} (⁦-1⁩)`));
     const got = t.turnLog.filter((l) => l.result === "right").length;
     body.appendChild(center(title(`انتهى دور ${tName(t.turnTeam)}: +${got}`)));
+    if (t.nextAt) body.append(deadlinePill(t.nextAt, ctx.now));
     const chips = $("div", "ds-cluster ds-cluster--center");
     for (const l of t.turnLog) {
       const [cls, ic] = CHIP[l.result] || ["", "shapes"];

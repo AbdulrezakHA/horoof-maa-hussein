@@ -4,7 +4,7 @@
  */
 import { shuffleBoardLetters, normalizeBoardLetters, randomBoardLetters, createState, applyAction, teamsLocked } from "../shared/engine.js";
 import { fibDoubleOdds } from "../shared/fib.js";
-import { drawWordLetters, drawMatches, drawNextHint, pickDrawPlayer } from "../shared/draw.js";
+import { drawWordLetters, drawMatches, drawNextHint, pickDrawPlayer, drawAnswerKey } from "../shared/draw.js";
 import { createDrawDealer, loadDrawWords, parseDrawWords, serializeDraw, listDrawPacks } from "../server/draw-words.js";
 import { createLog, applyDraw, packSpans, unpackSpans, LIMITS } from "../shared/draw-log.js";
 import { createDrawChannel } from "../server/draw-channel.js";
@@ -46,6 +46,7 @@ function connect(role, room = "main", pairCode = "", extra = {}) {
     ws.onmessage = (e) => ws.states.push(JSON.parse(e.data));
     ws.onopen = () => {
       ws.send(JSON.stringify({ t: "hello", role, room, pairCode, ...extra }));
+      if (role === "referee") ws.send(JSON.stringify({ t: "chooseMode", mode: "referee" }));
       resolve(ws);
     };
     ws.onerror = reject;
@@ -57,12 +58,39 @@ const last = (ws) => ws.states[ws.states.length - 1];
 /** آخر رسالة من نوع معيّن (لأن رسائل الحالة تتخلّل ردود الخادم) */
 const lastOf = (ws, t) => [...ws.states].reverse().find((m) => m.t === t);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function waitState(ws, check = () => true) {
+  const end = Date.now() + 5000;
+  while (Date.now() < end) {
+    const message = lastOf(ws, "state");
+    if (message && check(message.state)) return message;
+    await sleep(20);
+  }
+  throw new Error("لم تصل حالة اللعبة المنتظرة خلال خمس ثوانٍ");
+}
 
 /** اختبارات منطق خالصة (بلا خادم): الفرق، «في بينا غريب»، وقاعدة «ال». */
 function unitTests() {
   log("\n\x1b[36m— توزيع الفرق و«في بينا غريب» —\x1b[0m");
   const board = JSON.parse(readFileSync(new URL("../data/board.json", import.meta.url), "utf8"));
   const run = (st, type, payload = {}) => applyAction(st, board, { type, payload });
+
+  const letters = run(createState(board), "setGame", { game: "huroof" });
+  const open = run(letters, "buzzOpen");
+  const away = (s, now) => run(s, "setGame", { game: "fib", now });
+  const back = (s, now) => run(s, "setGame", { game: "huroof", now });
+  const hidden = away(open, open.current.buzz.openedAt + 550);
+  const again = back(hidden, 90000);
+  check("لا جرس خلف لعبة أخرى ولا يُحسب غياب حروف من سرعة الضغطة", !hidden.current.buzz.open && again.current.buzz.open && again.current.buzz.openedAt === 89450);
+  const pressed = run(again, "playerBuzz", { id: "team:a", at: 90200 });
+  const held = away(pressed, pressed.current.timer.endsAt - 1440);
+  const resumed = back(away(held, 50000), 91000);
+  check("التبديل مرتين يحفظ صاحب الجرس و١٤٤٠ مللي ثانية من محاولته", !held.current.timer.running && resumed.current.timer.running &&
+    resumed.current.timer.endsAt === 92440 && resumed.current.timer.stage === "answer" && resumed.current.buzz.player?.id === "team:a");
+  const teamTurn = run(resumed, "buzzWrong");
+  const teamBack = back(away(teamTurn, teamTurn.current.timer.endsAt - 837), 110000);
+  const lastTry = back(away(teamBack, 110800), 150000);
+  check("التبديل المتكرر يحفظ دور الخصم حتى آخر ٣٧ مللي ثانية", lastTry.current.timer.endsAt === 150037 &&
+    lastTry.current.buzz.allowed === "b" && lastTry.current.timer.stage === "team" && run(lastTry, "timerEnd").current.buzz.phase === "all");
 
   let st = createState(board);
   for (const [i, name] of ["أحمد", "بدر", "تالا", "ثامر", "جود"].entries()) {
@@ -152,6 +180,10 @@ function fibUnitTests() {
   st = vote(st, "p3", shared);
   st = vote(st, "p4", shared);
   st = vote(st, "p1", shared); // جوابه هو
+  const late = st.fib.timer.endsAt - 1;
+  const lastVote = run(st, "fibVote", { playerId: "p2", optionId: opt(st, "right").id, online: ids, now: late });
+  const undone = run(lastVote, "fibUnvote", { playerId: "p2", now: late });
+  check("إلغاء آخر صوت دون اختصار مسبق لا يمدّد التصويت", lastVote.fib.votes.p2 && !undone.fib.votes.p2 && undone.fib.timer.endsAt === st.fib.timer.endsAt);
   st = vote(st, "p2", opt(st, "right"));
   check("لا يغيّر اللاعب اختياره", vote(st, "p2", shared).fib.votes.p2 === opt(st, "right").id);
   check("الحكم يلغي اختياراً فتعود المدة", (() => { const u = run(st, "fibUnvote", { playerId: "p2" }); return !u.fib.votes.p2 && !u.fib.grace && u.fib.timer.endsAt - 1000 >= 8000; })());
@@ -372,7 +404,7 @@ function drawGameUnitTests() {
 async function drawServerTests() {
   log("\n\x1b[36m— «خربشة»: الخادم —\x1b[0m");
   const port = Number(PORT) + 41;
-  const server = spawn(process.execPath, [fileURLToPath(new URL("../server/index.js", import.meta.url)), "--port", String(port), "--host", "127.0.0.1", "--no-tunnel", "--no-save"], { stdio: "ignore" });
+  const server = spawn(process.execPath, [fileURLToPath(new URL("../server/index.js", import.meta.url)), "--port", String(port), "--host", "127.0.0.1", "--no-tunnel", "--no-save", "--no-port-file"], { stdio: "ignore" });
   const sockets = [];
   const open = async (hello) => {
     const ws = new WebSocket(`ws://127.0.0.1:${port}/ws?room=main`);
@@ -381,7 +413,8 @@ async function drawServerTests() {
     await new Promise((ok, fail) => { ws.onopen = ok; ws.onerror = fail; });
     sockets.push(ws);
     ws.send(JSON.stringify({ t: "hello", room: "main", ...hello }));
-    await sleep(150);
+    if (hello.role === "referee") ws.send(JSON.stringify({ t: "chooseMode", mode: "referee" }));
+    await waitState(ws, st => hello.role !== "referee" || st.session.mode === "referee");
     return ws;
   };
   const send = async (ws, msg) => { ws.send(JSON.stringify(msg)); await sleep(150); };
@@ -485,6 +518,21 @@ function drawChannelTests() {
   check("لا يعود للرسّام ما أرسله", kinds(artist) === "sync");
   channel.leave(artist);
   check("انقطاع الرسّام يثبّت ما رسمه", kinds(tv).endsWith("end") && channel.log.ops.length === 1 && !channel.log.live);
+  const replacement = conn();
+  const line = { k: "begin", c: 1, w: 10, pts: [10, 20] };
+  channel.join(artist, true);
+  channel.write(artist, line);
+  channel.join(replacement, true);
+  channel.write(replacement, line);
+  channel.leave(replacement);
+  check("بعد خروج البديل لا تعيد دفعة متأخرة القلم للاتصال الأقدم",
+    !channel.write(artist, { k: "undo" }) && !channel.write(artist, line) && channel.log.ops.length === 3 && !channel.log.live);
+  channel.join(artist, true);
+  check("يمكن استئناف الرسم بعد مزامنة الورقة", artist.got.at(-1).ops.length === 3 && channel.write(artist, line));
+  channel.leave(artist);
+  channel.clear();
+  check("يُقبل أول خط لرسام الدور التالي قبل الاشتراك", channel.write(late, line) && !channel.log.ops.length);
+  channel.leave(late);
   const flood = conn();
   channel.join(flood, true);
   for (let i = 0; i < 1700 && flood.open; i++) channel.handle(flood, { k: "pts", pts: [1, 1] }, 20);
@@ -498,7 +546,7 @@ async function onlineTests() {
   const base = `http://127.0.0.1:${port}`;
   const server = spawn(
     process.execPath,
-    [fileURLToPath(new URL("../server/index.js", import.meta.url)), "--online", "--port", String(port), "--no-save"],
+    [fileURLToPath(new URL("../server/index.js", import.meta.url)), "--online", "--port", String(port), "--no-save", "--no-port-file"],
     { stdio: "ignore", env: { ...process.env, ADMIN_PASSWORD: "test-admin-pass" } },
   );
   const sockets = [];
@@ -509,6 +557,7 @@ async function onlineTests() {
     await new Promise((ok, fail) => { ws.onopen = ok; ws.onerror = fail; });
     sockets.push(ws);
     ws.send(JSON.stringify({ t: "hello", room, ...hello }));
+    if (hello.role === "referee") ws.send(JSON.stringify({ t: "chooseMode", mode: "referee" }));
     await sleep(200);
     return ws;
   };
@@ -583,12 +632,16 @@ async function onlineTests() {
     await act(ref, "setGame", { game: "fib" });
     await act(ref, "fibSettings", { doubleChance: 0 });
     await act(ref, "fibStart", { question: { text: "مدسوس", answer: "x" } });
+    // تحميل البنك الأول قد يستغرق أكثر من مهلة إرسال الأمر على جهاز مشغول.
+    await Promise.all([ref, host, player, second].map(ws => waitState(ws, st => st.fib.phase === "write" && st.fib.question)));
     const q = fib(ref).question;
     check("السؤال يختاره الخادم لا العميل", fib(ref).phase === "write" && q.text !== "مدسوس" && Boolean(q.answer), q.text);
     check("الشاشة والجوال بلا جواب أثناء الكتابة", [host, player].every((ws) => fib(ws).question.text === q.text && !fib(ws).question.answer && !fib(ws).question.fakes));
     await send(player, { t: "fibSubmit", text: q.answer });
     check("من كتب الصحيح يُخبَر وحده", fib(player).myFound === true && fib(second).myFound === false && !Object.keys(fib(host).found).length);
+    check("رد الصيغة الصحيحة خاص بالكاتب", fib(player).myRejected === q.answer && [host, second].every(ws => !fib(ws).myRejected && !Object.keys(fib(ws).rejected).length));
     await send(player, { t: "fibSubmit", text: "كذبة أولى" });
+    check("التسليم يمحو تنبيه الرفض ويبقي معرفة الحل", !fib(player).myRejected && fib(player).myFound);
     check("جواب غيره لا يراه إلا صاحبه والحكم", fib(player).myText === "كذبة أولى" && !JSON.stringify(fib(second)).includes("كذبة أولى") && !JSON.stringify(fib(host)).includes("كذبة أولى") && JSON.stringify(fib(ref)).includes("كذبة أولى"));
     await send(second, { t: "fibSubmit", text: "كذبة ثانية" });
     await sleep(3400);
@@ -678,8 +731,7 @@ async function main() {
 
   // --- الاتصال ---
   const screen = await connect("screen");
-  await sleep(300);
-  const pairCode = last(screen).pairing.code;
+  const pairCode = (await waitState(screen)).pairing.code;
   {
     // شاشة من غير كمبيوتر المشغِّل (رابط الإنترنت، أو صفحة موقع آخر) لا ترى رمز الحكم
     const from = async (headers) => {
@@ -688,7 +740,7 @@ async function main() {
       ws.onmessage = (e) => ws.states.push(JSON.parse(e.data));
       await new Promise((ok, fail) => { ws.onopen = ok; ws.onerror = fail; });
       ws.send(JSON.stringify({ t: "hello", role: "screen", room: "main" }));
-      await sleep(250);
+      await waitState(ws);
       ws.close();
       return lastOf(ws, "state").pairing;
     };
@@ -701,11 +753,16 @@ async function main() {
     check("الرابط القصير /tv يفتح الشاشة", (await fetch(`${BASE}/tv`)).ok);
   }
   const ref = await connect("referee", "main", pairCode);
-  await sleep(300);
+  await waitState(ref, st => st.session.mode === "referee");
+
+  async function resetBoard(ws) {
+    const rev = lastOf(ws, "state").state.rev;
+    ws.send(JSON.stringify({ t: "action", action: { type: "reset" } }));
+    await Promise.all([ws, screen].map(client => waitState(client, st => st.rev > rev)));
+  }
 
   // جولة نظيفة (الخادم قد يكون مستخدماً من تشغيل سابق)
-  ref.send(JSON.stringify({ t: "action", action: { type: "reset" } }));
-  await sleep(250);
+  await resetBoard(ref);
 
   check("الشاشة استلمت لقطة الحالة", last(screen).t === "state");
   check("الحكم استلم لقطة الحالة", last(ref).t === "state");
@@ -744,8 +801,7 @@ async function main() {
   // (اللوحة تعرض الحروف من الحالة state.cells، لا من board.cells الثابتة)
   const orderFrom = (msg) => msg.board.cells.map((c) => msg.state.cells[c.id]?.letter ?? "").join("");
   const liveOrder = orderFrom(last(ref));
-  ref.send(JSON.stringify({ t: "action", action: { type: "reset" } }));
-  await sleep(300);
+  await resetBoard(ref);
   const liveOrder2 = orderFrom(last(ref));
   check("لوحة الشاشة مبنية من الحالة (25 حرفاً)", liveOrder.length === 25 && liveOrder2.length === 25);
   check("إعادة الجولة تخلط الحروف من جديد", liveOrder !== liveOrder2);
@@ -758,8 +814,7 @@ async function main() {
   // الدوران: مع عدّة جولات يجب أن تظهر حروف كانت خارج الشبكة في جولة سابقة
   const seenLetters = new Set(board.cells.map((c) => last(ref).state.cells[c.id].letter));
   for (let round = 0; round < 4; round++) {
-    ref.send(JSON.stringify({ t: "action", action: { type: "reset" } }));
-    await sleep(220);
+    await resetBoard(ref);
     for (const c of board.cells) seenLetters.add(last(ref).state.cells[c.id].letter);
   }
   check("الحروف تدور بين الجولات (تظهر حروف كانت مستبعدة)", seenLetters.size > 25,
@@ -840,8 +895,7 @@ async function main() {
   await sleep(250);
   check("تغيير حرف إلى «ؤ» يُحسب «و»", last(ref).state.cells[targetCell].letter === "و",
     `أصبح ${last(ref).state.cells[targetCell].letter}`);
-  ref.send(JSON.stringify({ t: "action", action: { type: "reset" } }));
-  await sleep(250);
+  await resetBoard(ref);
   check("بعد إعادة الجولة تعود الحروف أساسية وبلا تكرار", (() => {
     const g = board.cells.map((c) => last(ref).state.cells[c.id].letter);
     return g.every((l) => GRID_BASE.includes(l)) && new Set(g).size === g.length;
@@ -934,8 +988,7 @@ async function main() {
   check("لعبة انتهت", st.phase === "over");
 
   // --- إعادة الجولة ---
-  ref.send(JSON.stringify({ t: "action", action: { type: "reset" } }));
-  await sleep(300);
+  await resetBoard(ref);
   st = last(ref).state;
   check("الجولة الجديدة تفرّغ اللوحة", Object.values(st.cells).every((c) => c.owner === null));
   check("النقاط صفر", st.teams.a.score === 0 && st.teams.b.score === 0);
@@ -953,15 +1006,14 @@ async function main() {
   ref.close();
   await sleep(400);
   const ref2 = await connect("referee", "main", pairCode);
-  await sleep(300);
+  await waitState(ref2, st => st.session.mode === "referee");
   check("الحكم استعاد الحالة بعد إعادة الاتصال", ref2.states.length >= 1 && last(ref2).t === "state");
   check("الحالة المستعادة مطابقة", last(ref2).state.winner === "b");
 
   /* ---------------- أجراس الجوال (buzzers) ---------------- */
   log("\n\x1b[36m▸ أجراس اللاعبين\x1b[0m");
 
-  ref2.send(JSON.stringify({ t: "action", action: { type: "reset" } }));
-  await sleep(250);
+  await resetBoard(ref2);
 
   const buzzA = await connect("buzzer", "main", "", { team: "a" });
   const buzzB = await connect("buzzer", "main", "", { team: "b" });
@@ -1358,6 +1410,15 @@ async function main() {
     check("🔒 التلفاز لا يرى الكلمة ولا الممنوعة", !cardOf(screen).word && !cardOf(screen).forbidden && !!cardOf(screen).topic);
     check("🔒 الحكم يرى كل شيء", last(ref2).state.taboo.card.word === t.card.word);
 
+    send("setGame", { game: "huroof" });
+    const paused = (await waitState(ref2, s => s.game === "huroof")).state.taboo;
+    send("setGame", { game: "taboo" });
+    await waitState(ref2, s => s.game === "taboo");
+    check("التبديل يوقف دور الشارح على البطاقة نفسها", !paused.timer.running && paused.phase === "paused" && paused.timer.remaining > 0 && st().taboo.card.word === t.card.word);
+    send("tabooResume");
+    const resumed = await waitState(ref2, s => s.taboo.timer.running);
+    check("الحكم يستأنف وقت الشارح المتبقي", Math.abs(resumed.state.taboo.timer.endsAt - resumed.serverTime - paused.timer.remaining) < 250);
+
     // ✅ صح → +1 وبطاقة جديدة
     const firstWord = t.card.word;
     send("tabooRight");
@@ -1550,13 +1611,16 @@ async function main() {
     check("🔒 الجاسوسان والحكم يرون المفتاح", kindsOf(ph.cnA1xyz) === 25 && kindsOf(ph.cnB1xyz) === 25 && kindsOf(ref2) === 25);
     check("الفرق مقفلة أثناء اللعب", teamsLocked(st()));
 
-    ph[guesser].send(JSON.stringify({ t: "codenamesClue", word: "سماء", count: 2 }));
-    ph[rivalSpy].send(JSON.stringify({ t: "codenamesClue", word: "سماء", count: 2 }));
+    // قد تسحب القرعة «سماء» ضمن الشبكة، وعندئذ يجب رفضها حتى من الجاسوس الصحيح.
+    const grid = new Set(c.cards.map(card => drawAnswerKey(card.word)));
+    const clue = ["سماء", "غيمة", "أفق", "مجرة", "تلميحتجريبي"].find(word => !grid.has(drawAnswerKey(word)));
+    ph[guesser].send(JSON.stringify({ t: "codenamesClue", word: clue, count: 2 }));
+    ph[rivalSpy].send(JSON.stringify({ t: "codenamesClue", word: clue, count: 2 }));
     await sleep(250);
     check("التلميح لجاسوس الدور وحده", st().codenames.phase === "clue");
-    ph[spy].send(JSON.stringify({ t: "codenamesClue", word: "سماء", count: 2 }));
+    ph[spy].send(JSON.stringify({ t: "codenamesClue", word: clue, count: 2 }));
     await sleep(250);
-    check("الجاسوس يرسل التلميح من جواله", st().codenames.phase === "guess" && st().codenames.clue?.word === "سماء" && !st().codenames.timer.running);
+    check("الجاسوس يرسل التلميح من جواله", st().codenames.phase === "guess" && st().codenames.clue?.word === clue && !st().codenames.timer.running);
 
     const key = st().codenames.cards;
     const mine = key.map((k, i) => (k.kind === T ? i : -1)).filter((i) => i >= 0);
@@ -1578,7 +1642,7 @@ async function main() {
     await sleep(250);
     check("المحايدة تنهي الدور وتُعلَّم خطأ", st().codenames.turnTeam !== T && st().codenames.phase === "clue" && st().codenames.last?.ok === false);
     const hist = last(screen).state.codenames.history;
-    check("سجل الأدوار: التلميح وعدده والكلمات بألوانها للجميع", hist.length === 1 && hist[0].team === T && hist[0].word === "سماء" && hist[0].count === 2 && hist[0].picks.length === 2 && hist[0].picks[0].kind === T && hist[0].picks[1].kind === "neutral", JSON.stringify(hist));
+    check("سجل الأدوار: التلميح وعدده والكلمات بألوانها للجميع", hist.length === 1 && hist[0].team === T && hist[0].word === clue && hist[0].count === 2 && hist[0].picks.length === 2 && hist[0].picks[0].kind === T && hist[0].picks[1].kind === "neutral", JSON.stringify(hist));
 
     send("undo");
     await sleep(250);
@@ -1762,7 +1826,8 @@ async function main() {
     let g = st().photos.blur;
     check("بدأت «مين شافها أول؟» بصورتين من الخادم", g.phase === "reveal" && g.total === 2 && g.photo?.src?.startsWith("/photos/") && g.photo.answer !== "غش");
     const img = await fetch(BASE + g.photo.src);
-    check("الصورة تُخدم من /photos/", img.ok && (img.headers.get("content-type") || "").includes("webp"));
+    const mime = { ".webp": "image/webp", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png" }[path.extname(g.photo.src).toLowerCase()];
+    check("الصورة تُخدم من /photos/", img.ok && !!mime && img.headers.get("content-type")?.split(";")[0] === mime, g.photo.src);
     check("🔒 الشاشة والجوال لا يريان الجواب قبل الكشف", !lastOf(screen, "state").state.photos.blur.photo.answer && !lastOf(ph.phA1xyz, "state").state.photos.blur.photo.answer && !lastOf(screen, "state").state.photos.blur.queue.length);
     check("🔒 الحكم يرى الجواب", !!g.photo.answer);
     check("الفرق مقفلة أثناء اللعب", teamsLocked(st()));
@@ -2045,8 +2110,7 @@ async function main() {
 
   // --- غرف منفصلة ---
   const otherScreen = await connect("screen", "room2");
-  await sleep(150);
-  const other = await connect("referee", "room2", last(otherScreen).pairing.code);
+  const other = await connect("referee", "room2", (await waitState(otherScreen)).pairing.code);
   await sleep(250);
   check("الغرفة الأخرى معزولة", last(other).state.teams.b.score === 0 && last(other).state.winner === null);
 
