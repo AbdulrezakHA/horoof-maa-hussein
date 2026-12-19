@@ -14,6 +14,7 @@ export function createResultReview(room, { online, update, pass, suggest }) {
   function sync() {
     const { game } = room.state;
     const g = current();
+    if (game === "huroof" && g.skipped) return clear();
     const clue = game === "codenames" && g.phase === "guess" && !g.guesses && !g.awaiting;
     if (room.mode !== "host" || !g?.participants || !clue && !(game === "draw" ? g.phase === "turnEnd" :
         (PHOTO_GAMES[game] || game === "huroof") && g.phase === "result")) return clear();

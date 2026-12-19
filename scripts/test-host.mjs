@@ -1297,11 +1297,14 @@ async function roleGames() {
   cmd(h, "huroofConfig", { ring: 2, first: 3, other: 1, open: 2, result: 1, select: 2 });
   await begin("huroof");
   const phase = p => all(st => st.huroof.phase === p, `حروف: ${p}`);
+  await phase("preview");
+  for (const ws of [tv, ...group]) assert.deepEqual(Object.keys(ws.state.current.question), ["letter"]);
   await phase("ring");
   const q1 = h.state.current.question;
   assert.ok(q1.text && !q1.answer && !q1.hint && !Object.keys(h.state.cells).length);
   await phase("result");
   assert.ok(h.state.current.question.answer);
+  await phase("preview");
   await phase("ring");
   const q2 = h.state.current.question;
   assert.equal(q2.letter, q1.letter);
@@ -1525,20 +1528,25 @@ function timedLetters(board, base, participants) {
   const view = playerId => letterView(room.state, { meta: { role: "player", playerId } });
   const check = (h, phase, until) => assert.deepEqual([h.phase, h.until], [phase, until]);
   assert.deepEqual(room.state.huroof.config, { ring: 30, first: 8, other: 15, open: 20, result: 4, select: 15 });
-  check(act("Start", 1000, { participants }), "ring", 31000);
+  check(act("Start", 1000, { participants }), "preview", 4000);
+  assert.deepEqual(view(first).current.question, { letter: "ب" });
+  check(act("Ring", 3999), "preview", 4000);
+  check(act("Skip", 3999), "preview", 4000);
+  check(act("Tick", 4000), "ring", 34000);
   assert.equal(view(first).current.turn, null);
   const old = room.state.huroof.n;
-  check(act("Ring", 2000), "first", 10000);
+  check(act("Ring", 5000), "first", 13000);
+  assert.equal(room.state.players[first].fastest, 1000);
   assert.equal(view(rival).current.turn, "a");
-  check(act("Answer", 2200, { n: old, text: "بيروت" }), "first", 10000);
-  check(act("Answer", 2250, { text: "بيروت".padEnd(120, "ـ") + "م" }), "first", 10000);
+  check(act("Answer", 5200, { n: old, text: "بيروت" }), "first", 13000);
+  check(act("Answer", 5250, { text: "بيروت".padEnd(120, "ـ") + "م" }), "first", 13000);
   assert.equal(room.state.huroof.attempts.length, 0);
-  check(act("Answer", 2300, { text: "مدينة بيروت" }), "first", 10000);
+  check(act("Answer", 5300, { text: "مدينة بيروت" }), "first", 13000);
   assert.match(view(first).huroof.feedback, /الحرف/);
   assert.equal(view(rival).huroof.feedback, "");
-  act("Pause", 3000);
+  act("Pause", 6000);
   assert.equal(view(first).current.question, null);
-  check(act("Tick", 10000), "first", 10000);
+  check(act("Tick", 13000), "first", 13000);
   check(act("Resume", 20000), "first", 27000);
   check(act("Answer", 20100, { text: "مدينة بيروت" }), "other", 35100);
   assert.equal(view(first).current.turn, "b");
@@ -1556,23 +1564,36 @@ function timedLetters(board, base, participants) {
   Object.assign(room.state.cells.r1c1, { letter: "ق", owner: null });
   assert.deepEqual(unavailable(room), ["ق"]);
   room.bank = { ...room.bank, ق: [{ text: "أداة للكتابة؟", answer: "قلم" }] };
-  check(act("Tick", 59100), "ring", 89100);
+  check(act("Tick", 59100), "preview", 62100);
+  check(act("Tick", 62100), "ring", 92100);
   assert.equal(room.state.current.cellId, "r1c1");
   assert.match(room.state.huroof.note, /لا يوجد بديل/);
-  act("Ring", 60000);
-  check(act("Tick", 68000), "other", 83000);
-  check(act("Answer", 69000, { id: rival, text: "قلم" }), "result", 73000);
+  act("Ring", 63000);
+  check(act("Tick", 71000), "other", 86000);
+  check(act("Answer", 72000, { id: rival, text: "قلم" }), "result", 76000);
   assert.equal(view(first).current.turn, "b");
   assert.equal(room.state.cells.r1c1.owner, null);
-  check(act("Tick", 73000), "select", 88000);
+  check(act("Tick", 76000), "select", 91000);
   assert.equal(view(rival).current.turn, "b");
   assert.equal(room.state.cells.r1c1.owner, "b");
   assert.equal(Object.keys(view(first).cells).length, 0);
   assert.equal(Object.keys(view(rival).cells).length, 25);
   room.state.players.watcher = { team: "b" };
   assert.equal(Object.keys(view("watcher").cells).length, 0);
-  check(act("Tick", 88000), "ring", 118000);
+  check(act("Tick", 91000), "preview", 94000);
+  check(act("Tick", 94000), "ring", 124000);
   assert.equal(room.state.current.cellId, "r0c0");
+  act("Skip", 94010, { id: "watcher" });
+  act("Skip", 94020, { n: old });
+  assert.equal(view(first).huroof.skip.count, 0);
+  act("Skip", 94030);
+  act("Skip", 94040);
+  act("Ring", 94050, { id: rival });
+  assert.deepEqual(view(first).huroof.skip, { voted: true, count: 1, total: participants.length });
+  assert.equal(view(rival).huroof.skip.voted, false);
+  for (const id of participants.slice(1, -1)) check(act("Skip", 94060, { id }), "first", 102050);
+  check(act("Skip", 94070, { id: participants.at(-1) }), "result", 98070);
+  assert.ok(room.state.huroof.skipped && room.state.current.answerRevealed && !room.state.huroof.correct);
   console.log("✓ مدد حروف الست، رسائل قديمة، اقتراب خاص وإعادة واحدة، توقف، نفاد البديل واختيار تلقائي");
 }
 
@@ -2358,6 +2379,8 @@ async function silentDisconnect(dir) {
     await until(ws, st => st.session.readiness?.game === "huroof", "استعداد حروف");
     ready(ws);
   }
+  await until(tv, st => st.huroof.phase === "preview", "استعداد الحرف");
+  await move(tv.state.huroof.until, 2);
   await until(tv, st => st.huroof.phase === "ring", "بدء السؤال");
   const question = tv.state.current.question;
   const step = async ms => {
@@ -2825,6 +2848,8 @@ async function deadlines(dir) {
   }
   console.log("✓ الإيقاف بعد تصحيح سمّيها وخطأ الجرس ومهلته والنتيجة؛ ثبات الكشف والقفل حتى الاستعداد");
   await play("huroof");
+  await all(st => st.huroof.phase === "preview", "الاستعداد للحرف");
+  await move(tv.state.huroof.until, 2);
   await all(st => st.huroof.phase === "ring", "الجرس");
   await move(tv.state.huroof.until);
   await submit(host, "huroofRing", { n: tv.state.huroof.n });
@@ -2844,6 +2869,8 @@ async function deadlines(dir) {
   assert.match(host.state.session.review.message, /انتهت المهلة/);
   assert.ok(!host.state.huroof.void);
   await move(host.state.huroof.until, 2);
+  await all(st => st.huroof.phase === "preview", "الاستعداد للبديل");
+  await move(tv.state.huroof.until, 2);
   await all(st => st.huroof.phase === "ring", "السؤال البديل");
   console.log("✓ المهلة في ألعاب الصور وجرس حروف والتصويت الحاسم: قبول قبل الصفر بملّي ثانية ورفض عنده");
   const question = tv.state.current.question;

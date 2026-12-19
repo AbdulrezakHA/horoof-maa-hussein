@@ -2443,6 +2443,7 @@ wss.onconnection = (conn, req) => {
 
       // ضغطة جرس — من لاعب (/play) أو من جرس فريق قديم (/buzzer?team=a)
       case "huroofRing":
+      case "huroofSkip":
       case "huroofAnswer":
       case "huroofCell": {
         if (room.mode !== "host" || room.state.game !== "huroof" || conn.meta.role !== "player") return;

@@ -19,7 +19,7 @@ export function pauseText(st) {
   } else if (game === "huroof") {
     ms = g.until - g.paused;
     const other = st.players[g.first]?.team === "a" ? "b" : "a";
-    role = { ring: "انتظار الجرس", first: `إجابة ${name(g.first)}`, other: `إجابة ${st.teams[other].name}`,
+    role = { preview: "الاستعداد للسؤال", ring: "انتظار الجرس", first: `إجابة ${name(g.first)}`, other: `إجابة ${st.teams[other].name}`,
       open: "الإجابة للجميع", select: `${name(g.correct)} يختار الحرف` }[g.phase];
   } else if (game === "ghareeb") {
     if (g.phase !== "turn") ms = g.remaining;
@@ -113,11 +113,11 @@ export function phoneDeadline(st, until) {
   return review?.active || review?.message || review?.choices?.length ? 0 : until;
 }
 
-export function deadlinePill(until, now) {
+export function deadlinePill(until, now, compact = false) {
   const pill = $("span", "ds-pill ds-pill--sun");
   const update = () => {
     const seconds = Math.max(0, Math.ceil((until - now()) / 1000));
-    pill.textContent = `الوقت المتبقي: ${seconds} ث`;
+    pill.textContent = compact ? `${seconds} ث` : `الوقت المتبقي: ${seconds} ث`;
     // عند فقد الشبكة يُحجب التطبيق مؤقتاً وقد تعود المرحلة نفسها بعنصر العدّاد نفسه.
     if (seconds && !pill.closest("[hidden]:not(#app, #tvStage)")) setTimeout(() => { if (pill.isConnected) update(); }, 250);
   };

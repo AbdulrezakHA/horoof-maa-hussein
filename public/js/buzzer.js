@@ -27,7 +27,7 @@ import { initPhotosPhone, renderPhotosPhone, hidePhotosPhone, photoFrame } from 
 import { initTruthPhone, renderTruthPhone } from "/js/phone-truth.js";
 import { PHOTO_GAMES } from "/shared/photos.js";
 import { PLAYER_ICONS } from "/shared/engine.js";
-import { renderLetters } from "./host-letters.js";
+import { hideLetters, renderLetters } from "./host-letters.js";
 import { renderReview } from "./result-review.js";
 
 window.__appStarted = true; // انظر /js/diag.js
@@ -623,6 +623,7 @@ function render() {
   };
   const active = playing && (game !== "huroof" || state.session?.mode === "host") && panels[PHOTO_GAMES[game] ? "photos" : game];
   for (const panel of Object.values(panels)) show(panel[0], panel === active);
+  if (active !== panels.huroof && letters.dataset.key) hideLetters(letters);
   el.app.classList.toggle("ds-phone--draw", active === panels.draw);
   el.app.toggleAttribute("data-letters", active === panels.huroof);
   el.app.toggleAttribute("data-fact", active === panels.truth && state.truth.phase === "turn" && !state.truth.pausedAt);
@@ -732,10 +733,13 @@ function transitions(state) {
   }
 
   // إعلان النقطة
-  const at = c.verdict?.at || 0;
-  if (c.verdict && at !== seen.verdictAt) {
+  const h = state.huroof || {};
+  const verdict = state.session?.mode === "host"
+    ? h.phase === "result" && h.correct && { at: h.n, team: state.players[h.correct]?.team } : c.verdict;
+  const at = verdict?.at || 0;
+  if (verdict && at !== seen.verdictAt) {
     seen.verdictAt = at;
-    if (c.verdict.team === myTeam()) {
+    if (verdict.team === myTeam()) {
       flash();
       confettiBurst();
       sfx.play("celebrate");

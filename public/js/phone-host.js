@@ -2,6 +2,7 @@ import { $, btn, withIcon } from "/js/draw-view.js";
 import { TRUTH_LEVELS, TRUTH_LIMITS } from "/shared/truth.js";
 import { PHOTO_GAMES, PHOTO_LIMITS } from "/shared/photos.js";
 import { getRoutes, drawQR } from "/js/qr.js";
+import { minimumLabel } from "/shared/player-count.js";
 
 export function createHostPanel(me, link) {
   const open = document.getElementById("hostOpen");
@@ -76,7 +77,14 @@ export function createHostPanel(me, link) {
       for (const [game, title, icon] of [["huroof", "حروف مع حسين", "hexagon"], ["truth", "كذبة ولا حقيقة؟", "question"], ["fib", "الجواب المخادع", "mask"],
         ["ghareeb", "في بينا غريب", "eye"], ["codenames", "الأسماء السرّية", "lock"], ["taboo", "الكلمة الممنوعة", "hush"], ["draw", "خربشة", "brush"],
         ["photoName", "سمّيها", "timer"], ["photoBlur", "مين شافها أول؟", "sparkle"], ["photoPieces", "قطعة قطعة", "shapes"]]) {
-        const tile = btn(title, selected === game ? "ds-btn--primary" : "", () => { selected = game; build(current); }, { icon });
+        const tile = btn(null, selected === game ? "ds-btn--primary" : "", () => { selected = game; build(current); }, { icon });
+        const label = $("span", "", title);
+        const count = $("small", "", minimumLabel(game));
+        label.append($("br"), count);
+        tile.append(label);
+        tile.setAttribute("aria-label", title);
+        count.id = `min-${game}`;
+        tile.setAttribute("aria-describedby", count.id);
         tile.setAttribute("aria-pressed", String(selected === game));
         games.append(tile);
       }

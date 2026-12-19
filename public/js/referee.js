@@ -2,6 +2,7 @@
    منطق واجهة الحكم (الهاتف)
    ================================================================== */
 import { createBoard } from "/js/board.js";
+import { minimumLabel } from "/shared/player-count.js";
 import { Transport, remainingMs } from "/js/transport.js";
 import { playerIdOnThisPhone, playerKeyOnThisPhone } from "/js/player-identity.js";
 import { drawQR, getRoutes } from "/js/qr.js";
@@ -472,7 +473,8 @@ function renderHub() {
     name.textContent = g.name;
     const desc = document.createElement("span");
     desc.className = "ds-game-tile-tag";
-    desc.textContent = g.desc;
+    desc.textContent = minimumLabel(g.id);
+    b.title = g.desc;
     b.append(art, name, desc);
     if (!g.soon) {
       b.addEventListener("click", () => {

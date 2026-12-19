@@ -56,11 +56,11 @@ export function createBoard(root, board, opts = {}) {
     }
   }
 
-  if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => fit()).observe(root.parentElement || root);
+  const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(fit) : null;
+  observer?.observe(root.parentElement || root);
   window.addEventListener("resize", fit);
   fit();
-  setTimeout(fit, 80);
-  setTimeout(fit, 400);
+  const pending = [setTimeout(fit, 80), setTimeout(fit, 400)];
 
   let owners = null;
 
@@ -91,6 +91,9 @@ export function createBoard(root, board, opts = {}) {
   }
 
   function destroy() {
+    observer?.disconnect();
+    window.removeEventListener("resize", fit);
+    pending.forEach(clearTimeout);
     grid.remove();
   }
 

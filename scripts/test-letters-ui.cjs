@@ -862,6 +862,10 @@ async function run(bank, dir) {
     }
   }
   console.log('✓ معلومة الفريقين وزرّا الحقيقة بالجوال والشفهي وشريط الوقت على التلفاز');
+  assert.equal(await tv.locator('#hubScreen [data-minimum]').count(), 10);
+  assert.equal(await button(h, 'حروف مع حسين').locator('small').textContent(), 'لاعبان أو أكثر');
+  assert.match(await button(h, 'خربشة').locator('small').textContent(), /4/);
+  assert.deepEqual(await clippedText(tv, '#hubScreen'), []);
   await button(h, 'حروف مع حسين').tap();
   if (nearRound) {
     const other = h.locator('#hostTools select').nth(2);
@@ -871,6 +875,35 @@ async function run(bank, dir) {
   }
   await button(h, 'الانتقال إلى الاستعداد').tap();
   await both('مستعد');
+  const preview = async () => {
+    await h.locator('#hostLetters strong').waitFor();
+    await visible(tv, '#timerNum');
+    assert.equal(tv.latest.huroof.phase, 'preview');
+    assert.equal(tv.latest.current.timer.total, 3);
+    assert.equal(await tv.locator('#qText').textContent(), '');
+    for (const p of [h, b]) {
+      await visible(p, '#hostLetters strong');
+      assert.deepEqual(Object.keys(p.latest.current.question), ['letter']);
+      assert.equal(await p.locator('#hostLetters .ds-buzzer').count(), 0);
+    }
+  };
+  await preview();
+  await h.locator('#hostLetters [data-skip]').tap();
+  await b.locator('#hostLetters [data-skip]').filter({ hasText: '1/2' }).waitFor();
+  assert.ok(await h.locator('#hostLetters [data-skip]').isDisabled());
+  const skipped = b.latest.current.question;
+  const skipBell = await visible(b, '#hostLetters .ds-buzzer');
+  await b.touchscreen.tap(skipBell.x + skipBell.width / 2, skipBell.y + skipBell.height / 2);
+  await b.locator('#hostLetters input').waitFor();
+  await b.locator('#hostLetters [data-skip]').tap();
+  await tv.locator('#qAnswerValue').waitFor();
+  assert.ok(tv.latest.huroof.skipped && !tv.latest.session.review && tv.latest.current.question.answer);
+  await preview();
+  await h.locator('#hostLetters .ds-buzzer').waitFor();
+  assert.equal(h.latest.current.question.letter, skipped.letter);
+  assert.notEqual(h.latest.current.question.text, skipped.text);
+  assert.equal(h.latest.huroof.skip.count, 0);
+  console.log('✓ الحرف وحده ثم الجرس، إجماع التخطي عبر مرحلتين ثم الحل والعد والبديل');
   await visible(tv, '#qText');
   const text = await tv.locator('#qText').textContent();
   for (const p of [h, b]) {
@@ -943,18 +976,26 @@ async function run(bank, dir) {
     console.log('✓ اقتربت للكاتب وحده وإعادة الضاغط ومحاولات الخصم والجميع على ٣٢٠×٢٧٥');
   }
   await b.keyboard.insertText(answer);
+  await h.locator('#hostLetters [data-skip]').tap();
+  await b.locator('#hostLetters [data-skip]').filter({ hasText: '1/2' }).waitFor();
+  assert.equal(await field(b).inputValue(), answer);
   await button(b, 'إرسال الإجابة').tap();
   await b.setViewportSize({ width: 320, height: 460 });
+  await b.locator('#hostLetters .ds-banner--success').waitFor();
+  await tv.locator('#buzzBannerText').filter({ hasText: 'أجاب صح' }).waitFor();
+  assert.equal(tv.latest.huroof.phase, 'result');
+  assert.equal(tv.latest.teams.b.score, 0);
   await button(h, `مراجعة إجابتي: ${attempt}`).tap();
   await visible(tv, '#reviewPanel .ds-card');
   assert.ok((await tv.locator('#reviewPanel').textContent()).includes(attempt));
   await both('أوافق على التصحيح');
-  await h.locator('#hostLetters .ds-letter-grid').waitFor();
-  await visible(h, '#hostLetters .ds-letter-grid');
-  assert.equal(await b.locator('#hostLetters .ds-letter-grid').count(), 0);
+  await visible(h, '#hostLetters .ds-board');
+  assert.equal(await h.locator('#hostLetters button.ds-hex').count(), 25);
+  assert.equal(await h.locator('#hostLetters button.ds-hex.is-a:disabled').count(), 1);
+  assert.equal(await b.locator('#hostLetters .ds-board').count(), 0);
   console.log('✓ كتابة الضاغط ومحاولتان متتاليتان للخصم، ثم تصحيح بالتصويت واختيار الخلية من جوال صاحب الإجابة');
   if (!nearRound) {
-    await h.locator('#hostLetters .ds-letter-grid button:enabled').first().tap();
+    await h.locator('#hostLetters .ds-board button:enabled').first().tap();
     await visible(h, '#hostLetters .ds-buzzer');
   } else {
     const night = tv.latest.night;
@@ -964,13 +1005,13 @@ async function run(bank, dir) {
     assert.equal(path.length, 4);
     await tv.setViewportSize({ width: 1024, height: 576 });
     for (const [index, cell] of path.entries()) {
-      await h.locator('#hostLetters .ds-letter-grid').getByRole('button', { name: cell.letter, exact: true }).tap();
+      await h.locator('#hostLetters .ds-board').getByRole('button', { name: cell.letter, exact: true }).tap();
       const solve = async () => {
         const bell = await visible(h, '#hostLetters .ds-buzzer');
         const q = h.latest.current.question;
         assert.equal(q.letter, cell.letter);
         assert.ok(!q.answer && !q.hint);
-        assert.equal(await h.locator('#hostLetters .ds-letter-grid').count(), 0);
+        assert.equal(await h.locator('#hostLetters .ds-board').count(), 0);
         await h.touchscreen.tap(bell.x + bell.width / 2, bell.y + bell.height / 2);
         const card = bank[q.letter].find(row => row.text === q.text);
         const correct = correctForms(card).find(s => letterOfAnswer(s) === q.letter);
@@ -992,7 +1033,7 @@ async function run(bank, dir) {
         await tv.locator('#reviewPanel').getByText(/وافقت أغلبية كل فريق/).waitFor();
         assert.ok(tv.latest.huroof.void && !tv.latest.huroof.correct);
         assert.notEqual(await solve(), original);
-      } else await h.locator('#hostLetters .ds-letter-grid').waitFor();
+      } else await h.locator('#hostLetters .ds-board').waitFor();
     }
     await tv.locator('#winnerOverlay').waitFor();
     assert.equal(tv.latest.winner, 'a');

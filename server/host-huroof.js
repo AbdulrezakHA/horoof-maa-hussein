@@ -4,6 +4,8 @@ import { answerIndex, answerKey, fitsLetter, matchAnswer, HUROOF_ANSWER_LENGTH }
 
 // النتيجة المقترحة مستقلة عن ملكية الخلية حتى انقضاء نافذة المراجعة.
 const defaults = { ring: 30, first: 8, other: 15, open: 20, result: 4, select: 15 };
+const duration = h => h.phase === "preview" ? 3 : h.config[h.phase] || 0;
+const questionLive = h => !h.paused && ["ring", "first", "other", "open"].includes(h.phase);
 export function newHuroof(old) {
   return { phase: "setup", n: (old?.n || 0) + 1, config: { ...defaults, ...old?.config }, until: 0,
     paused: false, attempts: [], participants: null, first: null, correct: null, note: "" };
@@ -33,7 +35,7 @@ export function runHuroof(room, type, p, now = Date.now()) {
   const set = phase => {
     h.phase = phase;
     h.n++;
-    h.until = now + h.config[phase] * 1000;
+    h.until = now + duration(h) * 1000;
   };
   function ask(id) {
     const bank = poolFor(room);
@@ -57,9 +59,8 @@ export function runHuroof(room, type, p, now = Date.now()) {
       do { q = pickQuestion(bank, cell.letter, room.letterPools); } while (q.text === old.text);
     }
     st = applyAction(st, room.board, { type: "select", payload: { cellId: cell.id, question: q } });
-    st.current.revealed = true;
-    Object.assign(h, { first: null, correct: null, retried: false, attempts: [], started: now, void: false });
-    set("ring");
+    Object.assign(h, { first: null, correct: null, retried: false, attempts: [], started: 0, void: false, skipped: false, skipVotes: [] });
+    set("preview");
   }
   function reveal(correct) {
     h.correct = correct;
@@ -81,7 +82,11 @@ export function runHuroof(room, type, p, now = Date.now()) {
     h.paused = false;
   } else if (h.paused || !h.participants) return st;
   else if (type === "huroofTick" && h.until && now >= h.until) {
-    if (h.phase === "first") set("other");
+    if (h.phase === "preview") {
+      st = { ...st, current: { ...st.current, revealed: true } };
+      h.started = now;
+      set("ring");
+    } else if (h.phase === "first") set("other");
     else if (h.phase === "other") set("open");
     else if (h.phase === "select") ask();
     else if (h.phase !== "result") reveal(null);
@@ -96,7 +101,15 @@ export function runHuroof(room, type, p, now = Date.now()) {
     const pl = st.players[p.id];
     if (!pl || p.n !== h.n || !h.participants.includes(p.id) || now >= h.until) return st;
     if (type === "huroofCell" && h.phase === "select" && p.id === h.correct && Object.hasOwn(st.cells, p.cellId) && !st.cells[p.cellId].owner) ask(p.cellId);
-    else if (type === "huroofRing" && h.phase === "ring") {
+    else if (type === "huroofSkip" && questionLive(h)) {
+      // الأصوات للسؤال كله، حتى عند انتقال المحاولة إلى الخصم أو الجميع.
+      if (h.skipVotes?.includes(p.id)) return st;
+      h.skipVotes = [...(h.skipVotes || []), p.id];
+      if (h.participants.every(id => h.skipVotes.includes(id))) {
+        h.skipped = true;
+        reveal(null);
+      }
+    } else if (type === "huroofRing" && h.phase === "ring") {
       h.first = p.id;
       const fastest = Math.min(pl.fastest ?? Infinity, now - h.started);
       st = { ...st, players: { ...st.players, [pl.id]: { ...pl, buzzes: pl.buzzes + 1, fastest } } };
@@ -135,9 +148,12 @@ export function letterView(st, client) {
   const firstTeam = st.players[h.first]?.team;
   const turn = h.phase === "first" ? firstTeam : h.phase === "other" ? (firstTeam === "a" ? "b" : "a") :
     h.phase === "open" ? "open" : ["result", "select"].includes(h.phase) ? st.players[h.correct]?.team || null : null;
-  const timer = { running: !h.paused && !!h.until, endsAt: h.until, total: h.config[h.phase] || 0 };
+  const timer = { running: !h.paused && !!h.until, endsAt: h.until, total: duration(h) };
+  const skip = questionLive(h) ? { count: h.skipVotes?.length || 0, total: h.participants.length,
+    voted: !!h.skipVotes?.includes(id) } : null;
+  const question = h.phase === "preview" ? { letter: c.question.letter } : c.question;
   return { ...st, cells: showBoard ? st.cells : {},
-    huroof: { ...h, attempts: [], retried: undefined, canWrite: !!canWrite(st, id),
+    huroof: { ...h, attempts: [], retried: undefined, skipVotes: undefined, skip, canWrite: !!canWrite(st, id),
       feedback: last?.status === "near" ? last.reason === "راعِ الحرف المطلوب" ? "اقتربت · راعِ الحرف المطلوب" : "اقتربت · حاول ضمن الوقت المتبقي" : last ? "إجابة غير صحيحة" : "" },
-    current: { ...c, turn, timer, ...(h.paused || select ? { question: null, revealed: false, answerRevealed: false } : {}) } };
+    current: { ...c, turn, timer, question, ...(h.paused || select ? { question: null, revealed: false, answerRevealed: false } : {}) } };
 }

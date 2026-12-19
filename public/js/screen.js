@@ -15,6 +15,7 @@ import { initCodenamesScreen, renderCodenamesScreen } from "/js/screen-codenames
 import { initPhotosScreen, renderPhotosScreen } from "/js/screen-photos.js";
 import { PHOTO_GAMES } from "/shared/photos.js";
 import { instruction } from "./host-letters.js";
+import { minimumLabel } from "/shared/player-count.js";
 import { pauseText } from "./role-ready.js";
 import { renderReview } from "./result-review.js";
 import { initTruthScreen, renderTruthScreen } from "/js/screen-truth.js";
@@ -542,7 +543,16 @@ function renderHubScreen() {
   const hosted = state.session?.mode === "host";
   $("hubPrompt").textContent = hosted ? "المضيف يختار اللعبة من جواله…" : state.session?.mode ? "الحكم يختار اللعبة من جواله…" : "اختاروا نظام المضيف أو الحكم من جوال المنظّم…";
   const row = el.hub.querySelector(".ds-game-row");
-  for (const tile of row.children) tile.hidden = hosted && !tile.dataset.hostGame;
+  for (const tile of row.children) {
+    tile.hidden = hosted && !tile.dataset.hostGame;
+    if (tile.dataset.hostGame && !tile.querySelector("[data-minimum]")) {
+      const count = document.createElement("span");
+      count.dataset.minimum = "";
+      count.className = "ds-pill ds-pill--dark";
+      count.textContent = minimumLabel(tile.dataset.hostGame);
+      tile.append(count);
+    }
+  }
   row.style.setProperty("--cols", String(Math.min(5, row.querySelectorAll(":scope > :not([hidden])").length)));
   const box = $("hubNight");
   if (!box || !state) return;
@@ -756,9 +766,11 @@ function renderBuzz() {
   if (state.game === "huroof" && state.session?.mode === "host") {
     const h = state.huroof;
     const turn = state.current.turn;
+    if (h.phase === "result" && h.correct) return setBanner({ tone: "success", iconName: "check", text: instruction(state), sub: state.teams[turn].name });
+    const votes = h.skip?.count ? `تخطي السؤال · ${h.skip.count} من ${h.skip.total}` : "";
     // شارة المرحلة تعرض الوقت، وتفسح مكانها لعدّاد المراجعة عند التصويت.
     return setBanner({ team: turn === "open" ? null : turn, iconName: h.paused ? "pause" : h.phase === "ring" ? "bell" : "timer", text: instruction(state),
-      sub: h.paused ? pauseText(state) : h.phase === "ring" ? h.note : "" });
+      sub: h.paused ? pauseText(state) : votes || (["preview", "ring"].includes(h.phase) ? h.note : "") });
   }
 
   if (!b || !b.enabled) return hideBanner();
@@ -862,8 +874,8 @@ function screenSfx(st) {
     scSfx.winner = null;
   }
 
-  const at = c.verdict?.at || 0;
-  if (c.verdict && at !== scSfx.verdictAt) {
+  const at = st.session?.mode === "host" ? (st.huroof.phase === "result" && st.huroof.correct ? st.huroof.n : 0) : c.verdict?.at;
+  if (at && at !== scSfx.verdictAt) {
     scSfx.verdictAt = at;
     sfx.play("point");
   }
@@ -890,7 +902,8 @@ function renderTimer() {
   }
   const t = state.current.timer;
   const rem = remainingMs(t, transport.serverOffset);
-  if (state.game === "huroof" && !state.session?.review?.active && t.running && rem > 0) {
+  const success = state.session?.mode === "host" && state.huroof?.phase === "result" && state.huroof.correct;
+  if (state.game === "huroof" && !success && !state.session?.review?.active && t.running && rem > 0) {
     el.timerOverlay.hidden = false;
     el.timerNum.textContent = Math.ceil(rem / 1000);
     if (buzzRingOn) buzzRing.set(rem / 1000, Math.max(1, t.total || 1));
@@ -911,7 +924,7 @@ function renderTimer() {
     badge.classList.toggle("ds-pill--sun", turn !== "a" && turn !== "b");
     badge.classList.remove("ds-pill--dark");
     el.timerTurn.textContent = state.session?.mode === "host" ? {
-      ring: "الجرس", first: "الإجابة", other: "الخصم", open: "للجميع", result: "الحل", select: "الاختيار",
+      preview: "استعدوا", ring: "الجرس", first: "الإجابة", other: "الخصم", open: "للجميع", result: "الحل", select: "الاختيار",
     }[state.huroof.phase] : turn === "open" ? "الفرصة للجميع" : "الدور";
   } else {
     el.timerOverlay.hidden = true;

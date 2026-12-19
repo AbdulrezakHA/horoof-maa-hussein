@@ -1,6 +1,7 @@
 import { createMatchConsent } from "./match-consent.js";
 import { PHOTO_GAMES, PHOTO_LIMITS } from "../shared/photos.js";
 import { runHuroof, unavailable } from "./host-huroof.js";
+import { perTeamMinimum, individualMinimum } from "../shared/player-count.js";
 
 /** الاستضافة صلاحية للاعب. لا نستخدم دور الحكم لإرسال حالته أو تنفيذ أوامره. */
 export function betweenMatches(st) {
@@ -132,11 +133,11 @@ export function createHosting(room, { onlineIds, apply, publish, rotatePairCode,
     if (!hosted() || !t || !(["setup", "rules", "ready", "paused", "handoff"].includes(t.phase) || t.pausedAt || t.paused || t.awaiting)) return null;
     const ids = inMatch();
     const teams = t.mode === "ffa" ? [] : t.phase === "handoff" ? ["b"] : t.pausedAt && (!PHOTO_GAMES[game] || t.mode === "rapid") ? [t.turn] : ["a", "b"];
-    const perTeam = ["codenames", "taboo", "draw"].includes(game) ? 2 : game === "ghareeb" ? 3 : 1;
+    const perTeam = perTeamMinimum(game);
     const need = {};
     const absent = [];
     let eligible = ids.filter(id => !teams.length || teams.includes(room.state.players[id].team));
-    let shortage = teams.length ? 0 : Math.max(0, (game === "ghareeb" ? 3 : 2) - ids.length);
+    let shortage = teams.length ? 0 : Math.max(0, individualMinimum(game) - ids.length);
     if (game === "draw" && t.participants) {
       if (t.pausedFrom === "steal") {
         const opponents = ids.filter(id => room.state.players[id].team !== t.turnTeam);
@@ -448,7 +449,7 @@ export function createHosting(room, { onlineIds, apply, publish, rotatePairCode,
       (game === "taboo" && (previous.taboo.cardNo !== t.cardNo || previous.taboo.phase !== t.phase && t.phase !== "trial")) ||
       (game === "draw" && previous.draw.phase !== t.phase) ||
       photoBoundary ||
-      (game === "huroof" && t.phase !== previous.huroof.phase && ["ring", "select", "other", "open"].includes(t.phase));
+      (game === "huroof" && t.phase !== previous.huroof.phase && ["preview", "ring", "select", "other", "open"].includes(t.phase));
     if (boundary || t?.paused !== previous[game]?.paused) ready.clear();
     if (boundary && (pausePending || missingRole())) {
       pausePending = false;
